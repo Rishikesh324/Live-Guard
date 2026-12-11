@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Live Guard for Python",
+  "version": "1.0.0",
+  "description": "Review Python LLM integrations locally. Click the toolbar button, then select a plain code text area.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_title": "Start or stop Live Guard on this tab"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  }
+}

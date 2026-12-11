@@ -1,0 +1,18 @@
+# Python bytecode and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Generated scanner reports and verification artifacts
+llm_sast_reports/
+tmp/
+
+# Local Flask configuration
+.env

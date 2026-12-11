@@ -1,0 +1,135 @@
+{
+  "name": "live-guard-python-llm",
+  "publisher": "nandipati-rishikesh-reddy",
+  "displayName": "Live Guard for Python",
+  "description": "Review Python integrations with OpenAI, Anthropic and Gemini. Trace prompt flows, inspect OWASP 2025 findings and export local project reports.",
+  "version": "1.3.0",
+  "icon": "icon.png",
+  "keywords": [
+    "python",
+    "security",
+    "llm",
+    "langchain",
+    "openai",
+    "static analysis"
+  ],
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onLanguage:python"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "liveGuard",
+          "title": "Live Guard",
+          "icon": "shield.svg"
+        }
+      ]
+    },
+    "views": {
+      "liveGuard": [
+        {
+          "id": "liveGuard.review",
+          "name": "Current file"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "liveGuard.review",
+        "contents": "Open a local Python file to review its LLM integration."
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "liveGuard.applyPreview",
+          "when": "resourceScheme == live-guard && resourceExtname == .py"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "liveGuard.applyPreview",
+          "when": "resourceScheme == live-guard && resourceExtname == .py",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "liveGuard.check",
+          "when": "view == liveGuard.review",
+          "group": "navigation"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "liveGuard.applyPreview",
+        "title": "Live Guard: Apply Previewed Fix",
+        "icon": "$(check)"
+      },
+      {
+        "command": "liveGuard.check",
+        "icon": "$(refresh)",
+        "title": "Live Guard: Check Current File"
+      },
+      {
+        "command": "liveGuard.report",
+        "title": "Live Guard: Export Project Security Report"
+      }
+    ],
+    "configuration": {
+      "title": "Live Guard",
+      "properties": {
+        "liveGuard.assistant": {
+          "type": "string",
+          "scope": "machine",
+          "enum": [
+            "Ollama",
+            "LM Studio"
+          ],
+          "default": "Ollama",
+          "description": "Optional local assistant. Only contacted when you choose Ask local AI."
+        },
+        "liveGuard.model": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Installed local model ID. Leave empty for qwen3.5:4b in Ollama or the first available LM Studio model."
+        },
+        "liveGuard.python": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Optional absolute path to Python 3.11 or newer. Restart the editor or run Live Guard: Check Current File after changing it."
+        }
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rishikesh324/Live-Guard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Rishikesh324/Live-Guard/issues"
+  }
+}

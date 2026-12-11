@@ -1,0 +1,15 @@
+# LLM-SAST - Static Analysis Framework for LLM API Security
+# Python 3.11+
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# HTML report rendering (stdlib html.parser is used, but Jinja2 for templates)
+jinja2>=3.1.2
+
+# CLI colors
+colorama>=0.4.6
+
+# Web dashboard
+flask>=3.0.0

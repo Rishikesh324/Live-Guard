@@ -1,0 +1,48 @@
+const vscode = require('vscode')
+const assert = require('node:assert/strict')
+
+async function until(check) {
+  for (let i=0; i<100; i++) {
+    if (check()) return
+    await new Promise(resolve => setTimeout(resolve,100))
+  }
+  throw Error('Timed out waiting for Live Guard diagnostics')
+}
+
+const source = [
+  'from openai import OpenAI',
+  '',
+  '# Fictional key for review. This example does not need to run.',
+  'client = OpenAI(api_key="demo-key-only")',
+  'question = input("Question: ")',
+  'prompt = f"Summarize: {question}"',
+  'messages = [{"role": "user", "content": prompt}]',
+  'reply = client.chat.completions.create(model="example", messages=messages)',
+  ''
+].join('\n')
+
+exports.run = async function () {
+  const doc = await vscode.workspace.openTextDocument({language:'python', content:source})
+  const editor = await vscode.window.showTextDocument(doc)
+  await vscode.commands.executeCommand('liveGuard.check')
+  const findings = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'Live Guard')
+  const key = () => findings().find(d => d.message.includes('Hardcoded API Key'))
+  await until(key)
+  assert(findings().some(d => d.message.includes('External input')))
+  const flow = findings().find(d => d.code === 'FLOW')
+  assert.deepEqual(flow.relatedInformation.map(step => step.location.range.start.line),[4,5,6,7])
+  const actions = await vscode.commands.executeCommand('vscode.executeCodeActionProvider',doc.uri,key().range)
+  const fix = actions.find(a => a.title.startsWith('Live Guard'))
+  assert(await vscode.workspace.applyEdit(fix.edit))
+  await until(() => !key() && findings().length > 0)
+  assert(doc.getText().includes('os.environ["OPENAI_API_KEY"]'))
+  await editor.edit(edit => edit.insert(new vscode.Position(0,0),'('))
+  await until(() => findings().length === 0)
+  await editor.edit(edit => edit.delete(new vscode.Range(0,0,0,1)))
+  await until(() => findings().length > 0)
+  await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor')
+  if (process.env.LIVE_GUARD_TEST_MARKER) {
+    require('node:fs').writeFileSync(process.env.LIVE_GUARD_TEST_MARKER,'passed')
+  }
+  console.log('LIVE_GUARD_TEST_PASSED')
+}

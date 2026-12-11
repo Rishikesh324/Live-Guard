@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Literal key",
+    "rule": "LLM-SEC-001",
+    "expectedMatch": "api_key = \"fictional-demo-only\"",
+    "expectedClear": "import os\napi_key = os.environ[\"API_KEY\"]"
+  },
+  {
+    "name": "OpenAI output budget",
+    "rule": "LLM-SEC-009",
+    "expectedMatch": "import openai\nclient.chat.completions.create(messages=[])",
+    "expectedClear": "import openai\nclient.chat.completions.create(messages=[], max_completion_tokens=512)"
+  },
+  {
+    "name": "Anthropic output budget",
+    "rule": "LLM-SEC-009",
+    "expectedMatch": "import anthropic\nclient.messages.create(messages=[])",
+    "expectedClear": "import anthropic\nclient.messages.create(messages=[], max_tokens=512)"
+  },
+  {
+    "name": "Gemini input propagation",
+    "rule": "FLOW",
+    "expectedMatch": "import google.generativeai as genai\ntext = input()\nprompt = text\nmodel.generate_content(prompt)",
+    "expectedClear": "import google.generativeai as genai\ntext = input()\nprompt = \"fixed\"\nmodel.generate_content(prompt)"
+  },
+  {
+    "name": "Unconditional loop",
+    "rule": "LLM-SEC-009",
+    "expectedMatch": "import anthropic\nwhile True:\n    client.messages.create(messages=[], max_tokens=128)",
+    "expectedClear": "import anthropic\nremaining = 2\nwhile remaining > 0:\n    client.messages.create(messages=[], max_tokens=128)\n    remaining -= 1"
+  },
+  {
+    "name": "Model output execution",
+    "rule": "LLM-SEC-005",
+    "expectedMatch": "import openai\nreply = client.chat.completions.create(messages=[])\nexec(reply.choices[0].message.content)",
+    "expectedClear": "import openai\nreply = client.chat.completions.create(messages=[])\ntext = reply.choices[0].message.content"
+  }
+]

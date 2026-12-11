@@ -1,0 +1,122 @@
+"""In-memory diagnostics shared by editor integrations."""
+import ast
+import re
+
+from llm_sast.flow import model_flows
+from llm_sast.owasp import OWASPCategory
+
+from llm_sast.rules import RULES, _is_llm_api_call
+from llm_sast.utils import get_attribute_chain
+from llm_sast.integrations import agent_findings, database_findings
+
+# Only offer replacements where we can identify a single literal credential.
+def key_patch(tree, source, line):
+    candidates = []
+    for node in ast.walk(tree):
+        if getattr(node, "lineno", None) != line:
+            continue
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id.upper()
+            if name.endswith("API_KEY"):
+                candidates.append((node.value, name))
+        if isinstance(node, ast.Call):
+            provider = ast.unparse(node.func).split(".")[-1]
+            env = {"OpenAI": "OPENAI_API_KEY", "Anthropic": "ANTHROPIC_API_KEY",
+                   "Client": "GEMINI_API_KEY"}.get(provider, "API_KEY")
+            candidates.extend((kw.value, env) for kw in node.keywords if kw.arg == "api_key")
+    if len(candidates) != 1:
+        return None
+    value, name = candidates[0]
+    if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+        return None
+    if not re.fullmatch("[A-Z_][A-Z_0-9]*", name):
+        return None
+    lines = source.encode().split(b"\n")
+    lines[value.lineno-1:value.end_lineno] = [
+        lines[value.lineno-1][:value.col_offset] + f'os.environ["{name}"]'.encode()
+        + lines[value.end_lineno-1][value.end_col_offset:]]
+    if not any(isinstance(n, ast.Import) and any(a.name == "os" and not a.asname
+               for a in n.names) for n in tree.body):
+        first = tree.body[0]
+        pos = first.lineno - 1
+        if isinstance(first, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and first.decorator_list:
+            pos = first.decorator_list[0].lineno - 1
+        if ast.get_docstring(tree) is not None:
+            pos = first.end_lineno
+        for n in tree.body:
+            if isinstance(n, ast.ImportFrom) and n.module == "__future__":
+                pos = n.end_lineno
+        lines.insert(pos, b"import os")
+    updated = b"\n".join(lines).decode()
+    try:
+        ast.parse(updated)
+    except SyntaxError:
+        return None
+    return {"code": updated, "preview": f'Use os.environ["{name}"] and import os. Set {name} before running. Rotate any exposed key.'}
+
+
+def prompt_paths(tree):
+    for line, path, trusted in model_flows(tree, _is_llm_api_call):
+        if not trusted:
+            yield dict(line=line, title="External input reaches a model request",
+                       severity="REVIEW", patch=None, flow=list(path), rule="FLOW",
+                       detail="Follow lines " + " \u2192 ".join(map(str, path)) + ". Review the boundary around user content.",
+                       advice="Keep trusted instructions separate and check permissions in each tool.")
+
+
+def token_patch(tree, source, line):
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and node.lineno == line and _is_llm_api_call(node)]
+    if len(calls) != 1:
+        return None
+    call = calls[0]
+    method = get_attribute_chain(call.func)
+    if method.endswith(".messages.create"):
+        parameter = "max_tokens"
+    elif method.endswith(".chat.completions.create"):
+        parameter = "max_completion_tokens"
+    else:
+        return None
+    if any(k.arg in (None, "max_tokens", "max_completion_tokens") for k in call.keywords):
+        return None
+    if call.args or not call.keywords:
+        return None
+    first = call.keywords[0]
+    lines = source.encode().split(b"\n")
+    row = lines[first.lineno-1]
+    lines[first.lineno-1] = row[:first.col_offset] + f"{parameter}=512, ".encode() + row[first.col_offset:]
+    updated = b"\n".join(lines).decode()
+    try:
+        ast.parse(updated)
+    except SyntaxError:
+        return None
+    return {"code": updated,
+            "preview": f"Set {parameter}=512. Check model support and adjust the limit to your budget."}
+
+
+def analyze(source):
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as error:
+        return {"pending": error.lineno or 1, "items": []}
+    items = list(prompt_paths(tree))
+    items.extend(agent_findings(tree))
+    items.extend(database_findings(tree, source))
+    for rule in RULES:
+        for finding in rule.check(tree, ""):
+            line = finding.line_number
+            patch = key_patch(tree, source, line) if rule.rule_id == "LLM-SEC-001" else None
+            if rule.rule_id == "LLM-SEC-009" and "without max_tokens" in finding.description:
+                patch = token_patch(tree, source, line)
+            items.append(dict(line=line, rule=rule.rule_id, title=finding.vulnerability, severity=finding.severity.name,
+                              owasp=finding.owasp_category.value, flow=finding.flow or None,
+                              detail=finding.description, advice=finding.recommendation, patch=patch))
+    categories = {"FLOW": OWASPCategory.LLM01, "AGENT-001": OWASPCategory.LLM06}
+    for item in items:
+        if item["rule"] in categories:
+            item["owasp"] = categories[item["rule"]].value
+        elif item["rule"] == "SQL-001":
+            item["owasp"] = "CWE-89 (supplementary SQL check)"
+    return {"items": sorted(items, key=lambda item: item["line"])}
+
+

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM-SAST | Security Scanner Dashboard</title>
+    <meta name="description" content="Upload Python files and scan for LLM API security misconfigurations with interactive reports and charts.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="spinner"></div>
+        <p>Scanning files for security issues...</p>
+    </div>
+
+    <div class="container">
+
+        <!-- Header -->
+        <header class="header">
+            <h1>&#128274; LLM-SAST</h1>
+            <p>Static Analysis for LLM API Security Misconfigurations</p>
+        </header>
+
+        <!-- Input Section -->
+        <section class="upload-section">
+            <div class="paste-section">
+                <label for="code-input">Paste Python code</label>
+                <textarea id="code-input" spellcheck="false" placeholder="Paste your Python code here, then click Scan Code..."></textarea>
+                <p>Nothing is uploaded to the internet - analysis runs on this computer.</p>
+            </div>
+            <div class="input-divider"><span>or scan files</span></div>
+            <div class="upload-zone" id="upload-zone">
+                <span class="upload-icon">&#128230;</span>
+                <h3>Drag &amp; drop Python files here</h3>
+                <p>or <span class="browse-link">browse your computer</span> to select files</p>
+                <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">Only .py files are accepted</p>
+                <input type="file" id="file-input" multiple accept=".py">
+            </div>
+
+            <div class="file-list" id="file-list"></div>
+
+            <div style="text-align: center;">
+                <button class="scan-btn" id="scan-btn" disabled>
+                    &#128269; Scan Code
+                </button>
+            </div>
+        </section>
+
+        <!-- Error Banner -->
+        <div class="error-banner" id="error-banner"></div>
+
+        <!-- Results Section (hidden until scan completes) -->
+        <section class="results-section" id="results-section">
+
+            <!-- Score Gauge + Executive Summary -->
+            <div class="score-section">
+                <div class="gauge-container">
+                    <svg viewBox="0 0 160 160">
+                        <circle class="gauge-bg" cx="80" cy="80" r="65"/>
+                        <circle class="gauge-fill" id="gauge-fill" cx="80" cy="80" r="65"
+                            stroke="#10b981"
+                            stroke-dasharray="408.4"
+                            stroke-dashoffset="408.4"/>
+                    </svg>
+                    <div class="gauge-text">
+                        <div class="gauge-score" id="gauge-score">--</div>
+                        <div class="gauge-label">/ 100</div>
+                    </div>
+                </div>
+                <div class="score-info">
+                    <div class="risk-badge" id="risk-badge">--</div>
+                    <p class="executive-summary-text" id="executive-summary">Loading...</p>
+                    <span class="dedup-badge" id="dedup-badge" style="display:none;"></span>
+                </div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="card-label">Files Scanned</div>
+                    <div class="card-value" id="card-files">0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Total Findings</div>
+                    <div class="card-value" id="card-findings">0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Unique Issues</div>
+                    <div class="card-value" id="card-correlated">0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Scan Duration</div>
+                    <div class="card-value" id="card-duration">0s</div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Severity Distribution</h3>
+                    <div class="chart-wrapper" style="height: 280px;">
+                        <canvas id="severityChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>OWASP Category Breakdown</h3>
+                    <div class="chart-wrapper" style="height: 280px;">
+                        <canvas id="owaspChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>Findings by File</h3>
+                    <div class="chart-wrapper" style="height: 280px;">
+                        <canvas id="fileChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>Risk Breakdown by Type</h3>
+                    <div class="chart-wrapper" style="height: 280px;">
+                        <canvas id="riskChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Findings -->
+            <div class="findings-section">
+                <div class="findings-header">
+                    <h2>Findings (<span id="findings-count">0</span>)</h2>
+                    <div class="filter-group">
+                        <button class="filter-btn active" data-filter="ALL" onclick="filterFindings('ALL')">All</button>
+                        <button class="filter-btn" data-filter="CRITICAL" onclick="filterFindings('CRITICAL')" style="border-color:#dc2626;">Critical</button>
+                        <button class="filter-btn" data-filter="HIGH" onclick="filterFindings('HIGH')" style="border-color:#ea580c;">High</button>
+                        <button class="filter-btn" data-filter="MEDIUM" onclick="filterFindings('MEDIUM')" style="border-color:#ca8a04;">Medium</button>
+                        <button class="filter-btn" data-filter="LOW" onclick="filterFindings('LOW')" style="border-color:#2563eb;">Low</button>
+                        <button class="filter-btn" data-filter="INFO" onclick="filterFindings('INFO')" style="border-color:#6b7280;">Info</button>
+                    </div>
+                </div>
+                <div id="findings-container"></div>
+            </div>
+
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            LLM-SAST v1.0.0 &mdash; Static Analysis Framework for LLM API Security Misconfigurations
+        </footer>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

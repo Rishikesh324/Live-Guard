@@ -1,0 +1,25 @@
+# Live Guard for Python
+
+Review Python LLM integrations directly in VS Code. Live Guard analyzes OpenAI, Anthropic and Gemini calls, follows external input into prompts, and reports risks using the OWASP 2025 taxonomy. It runs offline with Python 3.11 or later and desktop VS Code 1.85 or later.
+
+## Review a file
+
+Open a local Python file or create an unsaved document in Python language mode. Click the shield in the Activity Bar. Each finding links to a source line. Expand a traced request to follow the input through assignments or message construction. Read **Why this matters** for the rule, category and suggested change. Findings also appear in **View → Problems**.
+
+Where available, **Preview fix** compares the original text with a proposed change. Apply the preview using the check mark, or use Quick Fix on the original line. Undo works normally. Selected literal credentials, token limits and simple parameterized SQLite comparisons have built-in edits. Set the indicated environment variable when moving a key out of source.
+
+## Export a project report
+
+Save the files you want to include. Open the Command Palette and run **Live Guard: Export Project Security Report**. Choose the workspace folder if prompted, select HTML or JSON and choose a filename. Reports include the nine core security rules and identify incomplete analysis. They may contain local paths and source excerpts. Review them before sharing.
+
+## Ask a local model
+
+Deterministic findings and built-in fixes work independently of the model. To get additional guidance, start a local Ollama server with a locally installed model or load a model in LM Studio and start its local server on port 1234. Select the provider in **Live Guard: Assistant**. Enter the installed model ID under **Live Guard: Model**. Ollama defaults to `qwen3.5:4b`. LM Studio can use its first loaded model.
+
+**Ask local model** sends the finding's rule evidence and recommendation to the loopback server. **Explain with source lines…** shows the exact excerpt and asks before sending it. Excerpts can include credentials. Use local model weights and disable cloud routing in your model server. Suggestions open as read-only text.
+
+## Analysis scope
+
+Live checks accept local or unsaved Python documents up to 256 KiB and pause while syntax is incomplete. Project scans read saved Python files, skip common dependency and build directories, and analyze each file separately. Cross-file aliases, complex control flow and runtime behavior require manual review. Supplemental SQL and agent diagnostics appear in the current-file review. The extension has no telemetry or source-history store.
+
+If Python cannot be found, set **Live Guard: Python** to the full interpreter path in User Settings and run **Live Guard: Check Current File**. For source, issue reports and release instructions, visit the [Live Guard repository](https://github.com/Rishikesh324/Live-Guard).

@@ -1,0 +1,41 @@
+name: Verify Live Guard
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild and compare package contents
+        run: |
+          cp LiveGuard.vsix "$RUNNER_TEMP/release.vsix"
+          python vscode/build.py
+          python - "$RUNNER_TEMP/release.vsix" <<'PY'
+          from sys import argv
+          from zipfile import ZipFile
+          with ZipFile(argv[1]) as release, ZipFile('LiveGuard.vsix') as rebuilt:
+              assert set(release.namelist()) == set(rebuilt.namelist())
+              assert all(release.read(n) == rebuilt.read(n) for n in release.namelist())
+          PY
+      - name: Test the packaged extension in desktop VS Code
+        run: |
+          curl -fsSL --retry 3 'https://update.code.visualstudio.com/latest/linux-x64/stable' -o "$RUNNER_TEMP/code.tar.gz"
+          tar -xzf "$RUNNER_TEMP/code.tar.gz" -C "$RUNNER_TEMP"
+          LIVE_GUARD_CODE="$RUNNER_TEMP/VSCode-linux-x64/code" xvfb-run -a python vscode/verify.py
