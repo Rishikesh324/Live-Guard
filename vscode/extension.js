@@ -2,9 +2,10 @@ const vscode = require('vscode')
 const {createReview} = require('./review')
 const { execFile } = require('node:child_process')
 
-const {exportReport, pythonExecutable} = require('./project')
+const {exportReport, pythonExecutable, registerFileReports} = require('./project')
 
 function activate(context) {
+  registerFileReports(context)
   const diagnostics = vscode.languages.createDiagnosticCollection('Live Guard')
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 30)
   status.command = 'liveGuard.review.focus'

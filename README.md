@@ -8,7 +8,8 @@ Live Guard reviews Python applications that call OpenAI, Anthropic or Google Gem
 2. Download [LiveGuard.vsix](https://github.com/Rishikesh324/Live-Guard/raw/refs/heads/main/LiveGuard.vsix). In VS Code open Extensions, select **… → Install from VSIX**, and select the file.
 3. Open a local project folder and a Python file. Click the Live Guard shield or open **View → Problems**. Expand a finding to see its line, rule, severity and remediation. Follow a flow to the source line that introduced the input.
 4. Use **Preview fix** on a supported finding and inspect the diff before applying it. VS Code Undo restores the previous text. A credential replacement requires setting the named environment variable before running your application.
-5. To scan saved files across the folder, run **Live Guard: Export Project Security Report** from the Command Palette. Select HTML for a readable report or JSON for processing. The report includes file coverage, analysis errors, severity, OWASP mappings and a heuristic project score.
+5. To review individual files, choose **Scan files and view report…** in the shield sidebar. Select one or more saved Python files to open a combined report inside VS Code. The save icon exports HTML or JSON.
+6. To scan saved files across the folder, run **Live Guard: Export Project Security Report** from the Command Palette. Select HTML for a readable report or JSON for processing. The report includes file coverage, analysis errors, severity, OWASP mappings and a heuristic project score.
 
 If the status bar asks for Python, set **Live Guard: Python** in User Settings to the interpreter's absolute path and run **Live Guard: Check Current File**. Check [the extension guide](vscode/README.md) for limits and optional model guidance.
 

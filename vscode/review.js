@@ -20,10 +20,11 @@ function createReview(context, jobs) {
         if (node) return node.children || []
         const doc = vscode.window.activeTextEditor?.document
         const job = jobs.get(doc)
-        if (!job) return []
+        const scanFiles = row('Scan files and view report…','files','liveGuard.fileReport')
+        if (!job) return [scanFiles]
         const order = ['CRITICAL','HIGH','MEDIUM','LOW','REVIEW']
         const items = [...(job.items || [])].sort((a,b) => order.indexOf(a.severity) - order.indexOf(b.severity))
-        return items.map(item => {
+        return [scanFiles, ...items.map(item => {
           const entry = {doc,job,item}
           const icon = {CRITICAL:'error',HIGH:'warning',MEDIUM:'warning',REVIEW:'git-branch'}[item.severity] || 'info'
           const titles = {'LLM-SEC-001':'Key in source',FLOW:'Prompt input','AGENT-001':'Agent input'}
@@ -48,7 +49,7 @@ function createReview(context, jobs) {
           parent.children.push(row('Ask local model','comment','liveGuard.explain',[entry]))
           parent.children.push(row('Explain with source lines\u2026','code','liveGuard.explain',[entry,true]))
           return parent
-        })
+        })]
       }
     }
   })

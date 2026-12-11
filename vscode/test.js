@@ -25,6 +25,8 @@ exports.run = async function () {
   const doc = await vscode.workspace.openTextDocument({language:'python', content:source})
   const editor = await vscode.window.showTextDocument(doc)
   await vscode.commands.executeCommand('liveGuard.check')
+  const commands = await vscode.commands.getCommands(true)
+  assert(commands.includes('liveGuard.fileReport') && commands.includes('liveGuard.saveFileReport'))
   const findings = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'Live Guard')
   const key = () => findings().find(d => d.message.includes('Hardcoded API Key'))
   await until(key)

@@ -55,3 +55,27 @@ def test_project_reports_and_incomplete_scan(tmp_path):
         assert "broken.py" in report and "LLM01:2025" in report
         if ext == "json":
             assert any(f["flow"] == [1, 2] for f in json.loads(report)["findings"])
+
+
+def test_selected_files_report_preserves_paths_and_skips_neighbors(tmp_path):
+    first = tmp_path / "a" / "client.py"
+    second = tmp_path / "b" / "client.py"
+    for path in [first, second]:
+        path.parent.mkdir()
+    first.write_text("api_key = 'fictional-release-test'")
+    second.write_text("pass")
+    (tmp_path / "unselected.py").write_text("def unfinished(")
+    missing = tmp_path / "removed.py"
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps([str(p) for p in (first, second, first, missing)]))
+    html = tmp_path / "report.html"
+    worker = Path(__file__).resolve().parents[1] / "vscode/report.py"
+    result = subprocess.run([sys.executable, "-I", "-B", "-S", str(worker), str(selection), str(html), "--selected"],
+                            capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == {"files": 2, "findings": 1, "errors": 1}
+    data = json.loads(html.with_suffix(".json").read_text(encoding="utf8"))
+    assert data["files"] == [str(first), str(second), str(missing)]
+    assert data["findings"][0]["filename"] == str(first)
+    rendered = html.read_text(encoding="utf8")
+    assert all(str(p) in rendered for p in (first, second, missing))
+    assert "unselected.py" not in rendered

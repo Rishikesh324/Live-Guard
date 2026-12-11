@@ -535,6 +535,7 @@ _HTML_TEMPLATE = """\
 
         <!-- Risk Assessment Gauge -->
         {analysis_notice}
+        {file_inventory}
         {risk_assessment_html}
 
         <!-- Severity Breakdown -->
@@ -597,7 +598,7 @@ def generate_html_report(
         escaped_desc = html.escape(finding.description)
         escaped_snippet = html.escape(finding.code_snippet) if finding.code_snippet else ""
         escaped_rec = html.escape(finding.recommendation)
-        basename = os.path.basename(finding.filename)
+        filename = finding.filename
         owasp_desc = html.escape(get_owasp_description(finding.owasp_category))
 
         snippet_html = ""
@@ -612,7 +613,7 @@ def generate_html_report(
             f'  </div>'
             f'  <dl class="finding-meta">'
             f'    <dt>Rule</dt><dd>{html.escape(finding.rule_id)}</dd>'
-            f'    <dt>File</dt><dd>{html.escape(basename)}:{finding.line_number}</dd>'
+            f'    <dt>File</dt><dd>{html.escape(filename)}:{finding.line_number}</dd>'
             f'    <dt>OWASP</dt><dd>{html.escape(finding.owasp_category.value)}</dd>'
             f'    <dt>Description</dt><dd>{escaped_desc}</dd>'
             f'  </dl>'
@@ -713,6 +714,9 @@ def generate_html_report(
         severity_bars=severity_bars_html,
         findings_html=findings_html,
         analysis_notice=analysis_notice,
+        file_inventory=("<details><summary>Scanned files</summary><ul>" +
+                        "".join("<li>" + html.escape(r.filepath) + "</li>" for r in scan_result.parse_results)
+                        + "</ul></details>") if scan_result.parse_results else "",
         risk_assessment_html=risk_assessment_html,
     )
 

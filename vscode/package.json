@@ -3,7 +3,7 @@
   "publisher": "nandipati-rishikesh-reddy",
   "displayName": "Live Guard for Python",
   "description": "Review Python integrations with OpenAI, Anthropic and Gemini. Trace prompt flows, inspect OWASP 2025 findings and export local project reports.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "icon": "icon.png",
   "keywords": [
     "python",
@@ -53,23 +53,26 @@
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "liveGuard.review",
-        "contents": "Open a local Python file to review its LLM integration."
-      }
-    ],
     "menus": {
       "commandPalette": [
         {
           "command": "liveGuard.applyPreview",
           "when": "resourceScheme == live-guard && resourceExtname == .py"
+        },
+        {
+          "command": "liveGuard.saveFileReport",
+          "when": "activeWebviewPanelId == 'liveGuard.fileReport'"
         }
       ],
       "editor/title": [
         {
           "command": "liveGuard.applyPreview",
           "when": "resourceScheme == live-guard && resourceExtname == .py",
+          "group": "navigation"
+        },
+        {
+          "command": "liveGuard.saveFileReport",
+          "when": "activeWebviewPanelId == 'liveGuard.fileReport'",
           "group": "navigation"
         }
       ],
@@ -95,6 +98,15 @@
       {
         "command": "liveGuard.report",
         "title": "Live Guard: Export Project Security Report"
+      },
+      {
+        "command": "liveGuard.fileReport",
+        "title": "Live Guard: Scan Files and View Report"
+      },
+      {
+        "command": "liveGuard.saveFileReport",
+        "title": "Live Guard: Save Report As…",
+        "icon": "$(save)"
       }
     ],
     "configuration": {

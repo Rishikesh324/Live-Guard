@@ -8,6 +8,10 @@ Open a local Python file or create an unsaved document in Python language mode. 
 
 Where available, **Preview fix** compares the original text with a proposed change. Apply the preview using the check mark, or use Quick Fix on the original line. Undo works normally. Selected literal credentials, token limits and simple parameterized SQLite comparisons have built-in edits. Set the indicated environment variable when moving a key out of source.
 
+## Scan selected files
+
+Click the Live Guard shield and choose **Scan files and view report…**. Select one or more saved local Python files. A report opens in VS Code with the selected file paths, severity summary, findings, and suggested fixes. This works without opening a workspace folder. To keep a copy, click the save icon in the report tab or run **Live Guard: Save Report As…** while viewing it. Choose HTML or JSON. The scan reads the saved versions on disk.
+
 ## Export a project report
 
 Save the files you want to include. Open the Command Palette and run **Live Guard: Export Project Security Report**. Choose the workspace folder if prompted, select HTML or JSON and choose a filename. Reports include the nine core security rules and identify incomplete analysis. They may contain local paths and source excerpts. Review them before sharing.

@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 from llm_sast.config import ScanConfig
 from llm_sast.correlation import CorrelationResult, correlate
 from llm_sast.detector import DetectionResult, detect
-from llm_sast.parser import ParseResult, parse_directory
+from llm_sast.parser import ParseResult, parse_directory, parse_file
 from llm_sast.report import generate_console_report, generate_html_report, generate_json_report
 from llm_sast.severity import SeverityLevel
 from llm_sast.utils import Finding, setup_logging
@@ -80,6 +80,7 @@ class ScanResult:
             },
             "errors": [{"file": r.filepath, "message": r.error} for r in self.parse_results if r.error]
                       + [{"file": f, "message": msg} for f, msg in self.detection_result.errors],
+            "files": [r.filepath for r in self.parse_results],
             "risk_assessment": self.correlation.to_dict(),
             "findings": [f.to_dict() for f in self.findings],
         }
@@ -103,7 +104,7 @@ class Scanner:
         self.config = config or ScanConfig()
         self.logger = setup_logging(self.config.verbose)
 
-    def run(self) -> ScanResult:
+    def run(self, *, selected_files: Optional[List[str]] = None) -> ScanResult:
         """Execute the full scan pipeline.
 
         Performs:
@@ -115,15 +116,19 @@ class Scanner:
             ScanResult containing all findings and metadata.
         """
         start_time = time.time()
-        target = Path(self.config.target_path).resolve()
+        target = Path(self.config.target_path).resolve() if selected_files is None else "Selected Python files"
 
         self.logger.info("Starting LLM-SAST scan on: %s", target)
 
         # Phase 1: Parse
-        parse_results = parse_directory(
-            str(target),
-            exclude_dirs=set(self.config.exclude_dirs) if self.config.exclude_dirs else None,
-        )
+        if selected_files is None:
+            parse_results = parse_directory(
+                str(target),
+                exclude_dirs=set(self.config.exclude_dirs) if self.config.exclude_dirs else None,
+            )
+        else:
+            paths = dict.fromkeys(Path(name).resolve() for name in selected_files)
+            parse_results = [parse_file(str(path)) for path in paths]
 
         files_scanned = len(parse_results)
         files_parsed = sum(1 for r in parse_results if r.success)
