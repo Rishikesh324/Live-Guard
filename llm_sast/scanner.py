@@ -17,6 +17,7 @@ from llm_sast.correlation import CorrelationResult, correlate
 from llm_sast.detector import DetectionResult, detect
 from llm_sast.parser import ParseResult, parse_directory, parse_file
 from llm_sast.report import generate_console_report, generate_html_report, generate_json_report
+from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import SeverityLevel
 from llm_sast.utils import Finding, setup_logging
 
@@ -71,7 +72,7 @@ class ScanResult:
                 "files_parsed": self.files_parsed,
                 "parse_errors": self.parse_errors,
                 "analysis_errors": len(self.detection_result.errors),
-                "owasp_edition": 2025,
+                "owasp_edition": OWASP_EDITION,
                 "total_findings": self.total_findings,
                 "duration_seconds": round(self.duration_seconds, 3),
                 "severity_summary": {

@@ -56,6 +56,7 @@ class Finding:
             "description": self.description,
             "severity": self.severity.value,
             "owasp_category": self.owasp_category.value,
+            "owasp_category_2025": self.owasp_category.label_2025,
             "recommendation": self.recommendation,
             "rule_id": self.rule_id,
             "code_snippet": self.code_snippet,

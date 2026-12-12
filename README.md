@@ -15,15 +15,22 @@ If the status bar asks for Python, set **Live Guard: Python** in User Settings t
 
 ## What the analyzer checks
 
-| Integration pattern | Evidence and primary reference |
-| --- | --- |
-| Untrusted prompt construction | Single-file input and assignment traces, including system and developer messages. OWASP LLM01:2025 |
-| Embedded credentials, sensitive context, prompt logging | Literal keys, sensitive variable names, PII patterns and unredacted logging. LLM02:2025. Sensitive references in trusted instructions can also trigger LLM07:2025 |
-| Model output used by another operation | Recognized model-response variables reaching execution, SQL or other sensitive sinks. LLM05:2025 |
-| Broad tool permissions | Tool declarations and selection settings requiring permission review. LLM06:2025 |
-| Unbounded consumption | Model requests in unconditional loops and missing recognized output limits. LLM10:2025 |
+Live Guard 1.5.0 classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
 
-The nine core rules run both in the editor and in project scans. The editor also shows informational prompt and agent paths and a supplementary SQL interpolation check. Project reports summarize the core rules. File-by-file analysis cannot resolve cross-file data flow, dynamic dispatch or every validation function. A clean scan means the enabled rules found no match in the parsed files. Use the [2025 OWASP taxonomy](https://genai.owasp.org/llm-top-10/) to interpret the references.
+| Integration pattern | 2026 category | 2025 ID |
+| --- | --- | --- |
+| Untrusted input reaching model instructions | LLM01 Prompt Injection | LLM01 |
+| Embedded credentials, private context or prompt logging | LLM02 Sensitive Information Disclosure | LLM02 |
+| Broad tool permissions and agent actions | LLM03 Excessive Agency | LLM06 |
+| Unconditional request loops or missing output limits | LLM06 Unbounded Consumption | LLM10 |
+| Sensitive references in trusted instructions | LLM08 Hidden Context Exposure | LLM07 System Prompt Leakage |
+| Unvalidated model output reaching a sensitive operation | LLM10 Improper Output Handling | LLM05 |
+
+The 2026 Hidden Context Exposure category covers more than system prompts. Live Guard checks the trusted-instruction case. The taxonomy lists ten categories. The current rules address the six patterns above, five of which appear in the five-file benchmark.
+
+JSON exports use `scan_metadata.owasp_edition` and `owasp_category` for the current classification. `owasp_category_2025` preserves the historical label on the same finding. Count each alert once. For older exports, parse the year-qualified label or pass `edition=2025` to `owasp_from_string` when reading a bare ID.
+
+The nine core rules run both in the editor and in project scans. The editor also shows informational prompt and agent paths and a supplementary SQL interpolation check. Project reports summarize the core rules. File-by-file analysis cannot resolve cross-file data flow, dynamic dispatch or every validation function. A clean scan means the enabled rules found no match in the parsed files.
 
 ## Command line and dashboard
 
@@ -43,7 +50,7 @@ The checked-in five-file vulnerable fixture produced **41 findings** in this rel
 
 ```sh
 python -m pip install -r requirements.txt
-python -m pytest -q
+python -m pytest tests -q
 python datasets/evaluate.py
 python -m llm_sast.main sample_projects/vulnerable_app --json --html
 python vscode/build.py

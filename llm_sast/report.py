@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict
 
-from llm_sast.owasp import get_owasp_description
+from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import (
     RESET_COLOR,
     SEVERITY_COLORS,
@@ -110,6 +110,7 @@ def generate_console_report(scan_result: ScanResultType) -> None:
         print(f"      Rule   : {finding.rule_id}")
         print(f"      File   : {basename}:{finding.line_number}")
         print(f"      OWASP  : {finding.owasp_category.value}")
+        print(f"      Legacy : {finding.owasp_category.label_2025}")
         print(f"      Detail : {finding.description}")
         if finding.code_snippet:
             # Truncate long snippets
@@ -551,7 +552,7 @@ _HTML_TEMPLATE = """\
         </div>
 
         <div class="footer">
-            LLM-SAST &mdash; OWASP 2025 &mdash; Static Analysis Framework for LLM API Security
+            LLM-SAST &mdash; OWASP {owasp_edition} &mdash; Static Analysis Framework for LLM API Security
         </div>
     </div>
 </body>
@@ -599,7 +600,6 @@ def generate_html_report(
         escaped_snippet = html.escape(finding.code_snippet) if finding.code_snippet else ""
         escaped_rec = html.escape(finding.recommendation)
         filename = finding.filename
-        owasp_desc = html.escape(get_owasp_description(finding.owasp_category))
 
         snippet_html = ""
         if escaped_snippet:
@@ -615,6 +615,7 @@ def generate_html_report(
             f'    <dt>Rule</dt><dd>{html.escape(finding.rule_id)}</dd>'
             f'    <dt>File</dt><dd>{html.escape(filename)}:{finding.line_number}</dd>'
             f'    <dt>OWASP</dt><dd>{html.escape(finding.owasp_category.value)}</dd>'
+            f'    <dt>Legacy</dt><dd>{html.escape(finding.owasp_category.label_2025)}</dd>'
             f'    <dt>Description</dt><dd>{escaped_desc}</dd>'
             f'  </dl>'
             f'  {snippet_html}'
@@ -703,6 +704,7 @@ def generate_html_report(
 
     # Render template
     html_content = _HTML_TEMPLATE.format(
+        owasp_edition=OWASP_EDITION,
         target_path=html.escape(target_display),
         duration=f"{scan_result.duration_seconds:.2f}",
         files_scanned=scan_result.files_scanned,

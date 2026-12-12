@@ -1,6 +1,8 @@
 # Live Guard for Python
 
-Review Python LLM integrations directly in VS Code. Live Guard analyzes OpenAI, Anthropic and Gemini calls, follows external input into prompts, and reports risks using the OWASP 2025 taxonomy. It runs offline with Python 3.11 or later and desktop VS Code 1.85 or later.
+Review Python LLM integrations directly in VS Code. Live Guard analyzes OpenAI, Anthropic and Gemini calls, follows external input into prompts, and reports risks using the OWASP Top 10 for LLM Applications 2026. It runs offline with Python 3.11 or later and desktop VS Code 1.85 or later.
+
+**Version 1.5.0** shows the current identifier in Problems. Open **Why this matters** or a report to compare the 2025 label used in earlier releases. For example, Improper Output Handling moved from LLM05 to LLM10. Each finding counts once. [OWASP 2026 categories](https://genai.owasp.org/top-10-for-llm-applications-2026/)
 
 ## Review a file
 

@@ -80,7 +80,7 @@ function createReview(context, jobs) {
       editor.revealRange(range,vscode.TextEditorRevealType.InCenterIfOutsideViewport)
     }),
     command('guide',({item}) => vscode.window.showTextDocument(page('Guardrail.txt',
-      [item.title,item.rule + ' · ' + item.severity,item.owasp,item.detail,item.advice,item.patch?.preview].filter(Boolean).join('\n\n')),
+      [item.title,item.rule + ' · ' + item.severity,item.owasp,item.owasp_2025 && 'Legacy mapping: ' + item.owasp_2025,item.detail,item.advice,item.patch?.preview].filter(Boolean).join('\n\n')),
       {viewColumn:vscode.ViewColumn.Beside,preserveFocus:true})),
     command('preview',entry => vscode.commands.executeCommand('vscode.diff',entry.doc.uri,
       page('Proposed.py',entry.item.patch.code,entry),'Live Guard · Proposed fix',

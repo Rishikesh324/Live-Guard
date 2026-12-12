@@ -20,6 +20,7 @@ from flask import Flask, render_template, request, jsonify
 
 from llm_sast.config import ScanConfig
 from llm_sast.scanner import Scanner
+from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import SeverityLevel
 
 app = Flask(__name__)
@@ -136,6 +137,7 @@ def scan_files():
         response = {
             "success": True,
             "scan_metadata": {
+                "owasp_edition": OWASP_EDITION,
                 "files_scanned": result.files_scanned,
                 "files_parsed": result.files_parsed,
                 "parse_errors": result.parse_errors,

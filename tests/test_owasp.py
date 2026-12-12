@@ -86,3 +86,31 @@ class TestOWASPFromString:
 
         with pytest.raises(ValueError):
             owasp_from_string("LLM99")
+
+
+@pytest.mark.parametrize("current,previous", [
+    ("LLM01", "LLM01"), ("LLM02", "LLM02"), ("LLM03", "LLM06"),
+    ("LLM04", "LLM03"), ("LLM05", "LLM04"), ("LLM06", "LLM10"),
+    ("LLM07", "LLM09"), ("LLM08", "LLM07"), ("LLM09", "LLM08"),
+    ("LLM10", "LLM05"),
+])
+def test_edition_crosswalk(current, previous):
+    category = OWASPCategory[current]
+    assert category.value.startswith(current + ":2026 ")
+    assert category.label_2025.startswith(previous + ":2025 ")
+    assert owasp_from_string(previous, edition=2025) is category
+    assert owasp_from_string(category.label_2025) is category
+    assert owasp_from_string(category.value) is category
+    assert owasp_from_string(previous + ":2025") is category
+
+
+def test_conflicting_or_ambiguous_identifiers():
+    assert owasp_from_string("LLM05") is OWASPCategory.LLM05
+    assert owasp_from_string("LLM05: Improper Output Handling") is OWASPCategory.LLM10
+    assert owasp_from_string("System Prompt Leakage") is OWASPCategory.LLM08
+    with pytest.raises(ValueError):
+        owasp_from_string("LLM06:2025", edition=2026)
+    with pytest.raises(ValueError):
+        owasp_from_string("LLM06:2026 Excessive Agency")
+    with pytest.raises(ValueError):
+        owasp_from_string("")

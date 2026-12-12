@@ -109,12 +109,15 @@ def analyze(source):
             if rule.rule_id == "LLM-SEC-009" and "without max_tokens" in finding.description:
                 patch = token_patch(tree, source, line)
             items.append(dict(line=line, rule=rule.rule_id, title=finding.vulnerability, severity=finding.severity.name,
-                              owasp=finding.owasp_category.value, flow=finding.flow or None,
+                              owasp=finding.owasp_category.value, owasp_2025=finding.owasp_category.label_2025,
+                              flow=finding.flow or None,
                               detail=finding.description, advice=finding.recommendation, patch=patch))
-    categories = {"FLOW": OWASPCategory.LLM01, "AGENT-001": OWASPCategory.LLM06}
+    categories = {"FLOW": OWASPCategory.LLM01, "AGENT-001": OWASPCategory.LLM03}
     for item in items:
         if item["rule"] in categories:
-            item["owasp"] = categories[item["rule"]].value
+            category = categories[item["rule"]]
+            item["owasp"] = category.value
+            item["owasp_2025"] = category.label_2025
         elif item["rule"] == "SQL-001":
             item["owasp"] = "CWE-89 (supplementary SQL check)"
     return {"items": sorted(items, key=lambda item: item["line"])}

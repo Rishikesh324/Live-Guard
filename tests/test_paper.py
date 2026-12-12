@@ -23,7 +23,8 @@ def test_trusted_instruction_flow(call):
               "history.append({'role':'system','content':instruction})\n" + call)
     found = next(i for i in analyze(source)["items"] if i.get("flow") and i["severity"] == "HIGH")
     assert found["flow"][0] == 1 and found["flow"][-1] == 5
-    assert found["owasp"].startswith("LLM01:2025")
+    assert found["owasp"].startswith("LLM01:2026")
+    assert found["owasp_2025"].startswith("LLM01:2025")
     safe = source.replace("f'Answer in this style: {style}'",
                           "style if style in ('formal', 'casual') else 'formal'")
     assert not any(i.get("flow") for i in analyze(safe)["items"])
@@ -34,7 +35,9 @@ def test_gemini_limit_and_system_disclosure():
               "client.models.generate_content(contents='question', config={'max_output_tokens': 50})")
     assert not any(i["rule"] == "LLM-SEC-009" for i in analyze(source)["items"])
     source = "client.messages.create(system=password, messages=[])"
-    assert any(i['owasp'].startswith('LLM07:2025') for i in analyze(source)['items'])
+    assert any(item["owasp"] == "LLM08:2026 Hidden Context Exposure"
+               and item["owasp_2025"] == "LLM07:2025 System Prompt Leakage"
+               for item in analyze(source)["items"])
 
 
 def test_project_reports_and_incomplete_scan(tmp_path):
@@ -52,9 +55,11 @@ def test_project_reports_and_incomplete_scan(tmp_path):
         assert json.loads(run.stdout)["errors"] == 1
         report = output.read_text(encoding="utf8")
         assert "fictional-release-test" not in report
-        assert "broken.py" in report and "LLM01:2025" in report
+        assert "broken.py" in report and "LLM01:2026" in report and "LLM01:2025" in report
         if ext == "json":
-            assert any(f["flow"] == [1, 2] for f in json.loads(report)["findings"])
+            payload = json.loads(report)
+            assert payload["scan_metadata"]["owasp_edition"] == 2026
+            assert any(f["flow"] == [1, 2] for f in payload["findings"])
 
 
 def test_selected_files_report_preserves_paths_and_skips_neighbors(tmp_path):
@@ -79,3 +84,24 @@ def test_selected_files_report_preserves_paths_and_skips_neighbors(tmp_path):
     rendered = html.read_text(encoding="utf8")
     assert all(str(p) in rendered for p in (first, second, missing))
     assert "unselected.py" not in rendered
+
+
+def test_benchmark_owasp_editions(tmp_path):
+    """Changing identifier editions must not multiply benchmark findings."""
+    from collections import Counter
+
+    root = Path(__file__).resolve().parents[1]
+    report = tmp_path / "benchmark.json"
+    subprocess.run([sys.executable, "-I", "-B", "-S", str(root / "vscode/report.py"),
+                    str(root / "sample_projects/vulnerable_app"), str(report)], check=True)
+    data = json.loads(report.read_text(encoding="utf8"))
+    assert data["scan_metadata"]["owasp_edition"] == 2026
+    pairs = Counter((item["owasp_category"].split()[0], item["owasp_category_2025"].split()[0])
+                    for item in data["findings"])
+    assert pairs == {
+        ("LLM01:2026", "LLM01:2025"): 11,
+        ("LLM02:2026", "LLM02:2025"): 18,
+        ("LLM03:2026", "LLM06:2025"): 1,
+        ("LLM06:2026", "LLM10:2025"): 7,
+        ("LLM10:2026", "LLM05:2025"): 4,
+    }

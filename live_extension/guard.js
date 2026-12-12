@@ -60,7 +60,7 @@
       const label = element('b',item.severity)
       label.style.color = '#a43d19'
       card.append(label, button('Line ' + item.line, () => jump(item.line)),
-        element('h3',item.title), element('p',item.detail), element('b','Suggested guardrail'),
+        element('h3',item.title), element('p',item.owasp), element('p',item.detail), element('b','Suggested guardrail'),
         element('p',item.advice))
       if (item.patch) {
         const preview = element('details','')

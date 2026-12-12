@@ -68,6 +68,10 @@ def test_scan_returns_security_finding(client):
     assert payload["scan_metadata"]["files_scanned"] == 1
     assert payload["scan_metadata"]["total_findings"] >= 1
     assert payload["uploaded_files"] == ["app.PY"]
+    assert payload["scan_metadata"]["owasp_edition"] == 2026
+    assert "LLM02:2026 Sensitive Information Disclosure" in payload["owasp_breakdown"]
+    finding = payload["findings_by_file"]["app.PY"][0]
+    assert finding["owasp_category_2025"].startswith("LLM02:2025")
 
 
 def test_scan_accepts_pasted_code(client):

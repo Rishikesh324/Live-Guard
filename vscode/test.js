@@ -30,6 +30,8 @@ exports.run = async function () {
   const findings = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'Live Guard')
   const key = () => findings().find(d => d.message.includes('Hardcoded API Key'))
   await until(key)
+  assert(key().message.includes('LLM02:2026'))
+  assert(findings().some(d => d.message.includes('LLM06:2026 Unbounded Consumption')))
   assert(findings().some(d => d.message.includes('External input')))
   const flow = findings().find(d => d.code === 'FLOW')
   assert.deepEqual(flow.relatedInformation.map(step => step.location.range.start.line),[4,5,6,7])

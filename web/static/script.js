@@ -527,6 +527,7 @@ function renderFindingCards(findings) {
                     <dt>Rule</dt><dd>${escapeHtml(f.rule_id)}</dd>
                     <dt>File</dt><dd>${escapeHtml(f.filename)}:${f.line_number}</dd>
                     <dt>OWASP</dt><dd>${escapeHtml(f.owasp_category)}</dd>
+                    <dt>Legacy</dt><dd>${escapeHtml(f.owasp_category_2025)}</dd>
                     <dt>Description</dt><dd>${escapeHtml(f.description)}</dd>
                 </dl>
                 ${snippet}

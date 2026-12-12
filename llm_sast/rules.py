@@ -560,7 +560,7 @@ class MissingOutputValidationRule(Rule):
     name = "Missing Output Validation"
     description = "Detects LLM output used in dangerous operations."
     severity = SeverityLevel.CRITICAL
-    owasp_category = OWASPCategory.LLM05
+    owasp_category = OWASPCategory.LLM10
 
     def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
         findings: List[Finding] = []
@@ -683,7 +683,7 @@ class SensitiveDataLeakageRule(Rule):
                     findings.append(self._make_finding(
                         filename, instruction.lineno, "A sensitive value is referenced in trusted model instructions.",
                         "Move credentials and access checks into application code. Treat system instructions as disclosable.",
-                        owasp_category=OWASPCategory.LLM07,
+                        owasp_category=OWASPCategory.LLM08,
                     ))
 
             # Check all arguments and keyword values
@@ -756,7 +756,7 @@ class ExcessiveToolPermissionsRule(Rule):
     name = "Excessive Tool Permissions"
     description = "Detects overly broad tool permissions in LLM integrations."
     severity = SeverityLevel.HIGH
-    owasp_category = OWASPCategory.LLM06
+    owasp_category = OWASPCategory.LLM03
 
     def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
         findings: List[Finding] = []
@@ -957,7 +957,7 @@ class CostAbuseRule(Rule):
     name = "Cost Abuse Pattern"
     description = "Detects patterns that may lead to excessive LLM API costs."
     severity = SeverityLevel.MEDIUM
-    owasp_category = OWASPCategory.LLM10
+    owasp_category = OWASPCategory.LLM06
 
     def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
         findings: List[Finding] = []

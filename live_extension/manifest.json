@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Live Guard for Python",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "Review Python LLM integrations locally. Click the toolbar button, then select a plain code text area.",
   "permissions": [
     "activeTab",
