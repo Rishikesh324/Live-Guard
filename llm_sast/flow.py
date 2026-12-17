@@ -104,6 +104,7 @@ class ProjectFlow:
         self.modules = {}
         self.aliases = {}
         self.active = set()
+        self.globals = {path: {} for path in files}
         for path, tree in files.items():
             self.functions[path] = {n.name: n for n in tree.body
                                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -117,7 +118,7 @@ class ProjectFlow:
         for path, tree in files.items():
             self.remaining = 200_000
             try:
-                self.block(path, tree.body, {}, [])
+                self.block(path, tree.body, self.globals[path], [])
             except (LimitReached, RecursionError):
                 self.facts[path].error = "Data-flow work limit reached"
 
@@ -153,12 +154,19 @@ class ProjectFlow:
 
     def invoke(self, path, function, args, keywords):
         if function in self.active or len(self.active) >= 8:
-            raise LimitReached
+            self.facts[path].error = "Data-flow call depth limit reached"
+            # Preserve evidence and keep checking statements after the call.
+            return replace(join([*args, *keywords.values()]), fixed=False)
         self.active.add(function)
         try:
             params = function.args
             names = [p.arg for p in (*params.posonlyargs, *params.args)]
-            local = dict(zip(names, args))
+            self.remaining -= len(self.globals[path])
+            self.tick()
+            local = self.globals[path].copy()
+            for name in names + [p.arg for p in params.kwonlyargs]:
+                local[name] = UNKNOWN
+            local.update(zip(names, args))
             local.update(keywords)
             returns = []
             if self.block(path, function.body, local, returns):
@@ -284,13 +292,13 @@ class ProjectFlow:
         args = [self.expr(path, child, env) for child in node.args]
         keywords = {kw.arg: self.expr(path, kw.value, env) for kw in node.keywords}
         receiver = self.expr(path, node.func.value, env) if isinstance(node.func, ast.Attribute) else UNKNOWN
-        if name in SOURCES:
-            return Value(external=((path, line),))
         resolved = self.resolve(path, name)
         if resolved and name.partition(".")[0] not in env:
             result = self.invoke(*resolved, [v.at(path, line) for v in args],
                                  {k: v.at(path, line) for k, v in keywords.items()})
             return result.at(path, line)
+        if name in SOURCES:
+            return Value(external=((path, line),))
         if self.matches(node):
             inputs = args.copy()
             for key, value in keywords.items():

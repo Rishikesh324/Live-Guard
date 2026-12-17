@@ -1,6 +1,6 @@
 # Live Guard release gates
 
-Run `python -B tools/validate.py` from the repository root with Python 3.11+, test dependencies and Node. Rebuild the VSIX after source changes. Every checkpoint requires passing Python tests, paired rule checks, JS syntax, a credential disclosure canary in both reports and a reproducible package. Also inspect diffs and CI. The [changelog](CHANGELOG.md) records local results. Release requires green hosted jobs on the candidate and review of residual risks.
+Run `python -B tools/validate.py` from the repository root with Python 3.11+, test dependencies and Node. Rebuild the VSIX after source changes. Every checkpoint requires passing Python tests, paired rule checks, JS syntax, a credential disclosure canary in all three report formats and a reproducible package. Also inspect diffs and CI. The [changelog](CHANGELOG.md) records local results. Release requires green hosted jobs on the candidate and review of residual risks.
 
 ## Scope and acceptance
 
@@ -39,3 +39,13 @@ Phase 4 passed hosted CI. On tools/stress.py the 300-call median went from 37.04
 ## Phase 6 evidence
 
 Phase 5 passed hosted CI. Portable SARIF location, multi-file trace, storage failure, web origin, host, file collision, size and privacy tests passed. The SDK samples passed again. [Operations](SECURITY.md) documents network dependencies, report sensitivity and limits of in-process parsing. Hosted dependency audit and desktop tests must pass before release.
+
+## Phase 7 candidate verification
+
+The [Phase 6 workflow](https://github.com/Rishikesh324/Live-Guard/actions/runs/50012283495) passed all four jobs. The 1.6.0 VSIX passed the Windows desktop test, version and package checks, 296 Python tests, SDK samples and local workload checks. The candidate hash is 061def15d19f12bf3c7d69a2d4c1a1f37e8078a3055f8f4000c20185d7e955e1 (SHA-256). Verify the exact branch commit in [GitHub Actions](https://github.com/Rishikesh324/Live-Guard/actions/workflows/verify.yml) before any release. See [publishing](PUBLISHING.md).
+
+## Ongoing review
+
+The workflow runs on pushes, pull requests and manual dispatch. The Monday schedule runs once merged to the default branch. Triage dependency alerts, failed integrations and benchmark changes. Reproduce each confirmed regression with a small inert test, add an independent negative control and compare with the same runtime and workload. Retain the previous VSIX for rollback. Keep each candidate under review until every required check passes.
+
+Open research work includes independently adjudicated project-level accuracy, loops beyond one iteration, mutable aliases, confidence calibration and framework-specific adapters. Cross-language parsing, runtime enforcement and a trained ranking model each require a separate evaluation. This candidate supports local Python review. It cannot guarantee discovery of previously unseen problems.

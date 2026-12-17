@@ -183,8 +183,9 @@ class HardcodedAPIKeyRule(Rule):
 
         for node in indexed_nodes(ast_tree):
             # Check string assignments: api_key = "sk-..."
-            if isinstance(node, ast.Assign):
-                for target in node.targets:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
                     target_name = ""
                     if isinstance(target, ast.Name):
                         target_name = target.id.lower()

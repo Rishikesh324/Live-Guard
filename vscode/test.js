@@ -44,6 +44,16 @@ exports.run = async function () {
   await until(() => findings().length === 0)
   await editor.edit(edit => edit.delete(new vscode.Range(0,0,0,1)))
   await until(() => findings().length > 0)
+  const replace = text => editor.edit(edit => edit.replace(
+    new vscode.Range(doc.positionAt(0),doc.positionAt(doc.getText().length)), text))
+  const overwrite = "topic = input()\ntopic = 'weather'\nclient.responses.create(input=f'Explain {topic}')"
+  await replace("import openai\n" + overwrite)
+  await until(() => findings().some(d => d.code === 'LLM-SEC-009'))
+  assert(!findings().some(d => ['LLM-SEC-002','LLM-SEC-004','FLOW'].includes(d.code)))
+  await replace("topic = input()\nif flag:\n    topic = 'weather'\nclient.responses.create(instructions=topic)")
+  await until(() => findings().some(d => d.code === 'LLM-SEC-002'))
+  const instruction = findings().find(d => d.code === 'LLM-SEC-002')
+  assert.deepEqual(instruction.relatedInformation.map(step => step.location.range.start.line), [0, 3])
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor')
   if (process.env.LIVE_GUARD_TEST_MARKER) {
     require('node:fs').writeFileSync(process.env.LIVE_GUARD_TEST_MARKER,'passed')

@@ -14,14 +14,23 @@ from llm_sast.integrations import agent_findings, database_findings
 def key_patch(tree, source, line):
     candidates = []
     for node in indexed_nodes(tree):
+        # Avoid inserting os.environ when an existing binding could intercept it.
+        if ((isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id == "os")
+                or (isinstance(node, ast.arg) and node.arg == "os")
+                or (isinstance(node, ast.alias) and node.asname == "os")
+                or (isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "os")):
+            return None
         if getattr(node, "lineno", None) != line:
             continue
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-            name = node.targets[0].id.upper()
+        if isinstance(node, ast.AnnAssign) or (isinstance(node, ast.Assign) and len(node.targets) == 1):
+            target = node.target if isinstance(node, ast.AnnAssign) else node.targets[0]
+            if not isinstance(target, ast.Name):
+                continue
+            name = target.id.upper()
             if name.endswith("API_KEY"):
                 candidates.append((node.value, name))
         if isinstance(node, ast.Call):
-            provider = ast.unparse(node.func).split(".")[-1]
+            provider = get_attribute_chain(node.func).split(".")[-1]
             env = {"OpenAI": "OPENAI_API_KEY", "Anthropic": "ANTHROPIC_API_KEY",
                    "Client": "GEMINI_API_KEY"}.get(provider, "API_KEY")
             candidates.extend((kw.value, env) for kw in node.keywords if kw.arg == "api_key")
@@ -73,13 +82,15 @@ def token_patch(tree, source, line):
         return None
     call = calls[0]
     method = get_attribute_chain(call.func)
-    if method.endswith(".messages.create"):
+    if method.endswith((".messages.create", ".messages.stream")):
         parameter = "max_tokens"
+    elif method.endswith((".responses.create", ".responses.stream")):
+        parameter = "max_output_tokens"
     elif method.endswith(".chat.completions.create"):
         parameter = "max_completion_tokens"
     else:
         return None
-    if any(k.arg in (None, "max_tokens", "max_completion_tokens") for k in call.keywords):
+    if any(k.arg in (None, "max_tokens", "max_completion_tokens", "max_output_tokens") for k in call.keywords):
         return None
     if call.args or not call.keywords:
         return None

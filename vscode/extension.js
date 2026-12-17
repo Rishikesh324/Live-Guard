@@ -94,7 +94,7 @@ function activate(context) {
             diagnostic.relatedInformation = item.flow.map(number =>
               new vscode.DiagnosticRelatedInformation(
                 new vscode.Location(doc.uri,doc.lineAt(number-1).range),
-                'Input flow · line ' + number))
+                'Data flow · line ' + number))
           }
           if (item.patch) job.fixes.push({diagnostic,patch:item.patch})
           return diagnostic

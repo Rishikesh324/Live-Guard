@@ -5,17 +5,17 @@ Live Guard reviews Python applications that call OpenAI, Anthropic or Google Gem
 ## Install and review your project
 
 1. Install desktop VS Code 1.85 or later and Python 3.11 or later. Check the interpreter from a terminal with `python --version` (or `python3 --version`).
-2. Download [LiveGuard.vsix](https://github.com/Rishikesh324/Live-Guard/raw/refs/heads/main/LiveGuard.vsix). In VS Code open Extensions, select **… → Install from VSIX**, and select the file.
+2. Download [LiveGuard.vsix](LiveGuard.vsix). In VS Code open Extensions, select **… → Install from VSIX**, and select the file.
 3. Open a local project folder and a Python file. Click the Live Guard shield or open **View → Problems**. Expand a finding to see its line, rule, severity and remediation. Follow a flow to the source line that introduced the input.
 4. Use **Preview fix** on a supported finding and inspect the diff before applying it. VS Code Undo restores the previous text. A credential replacement requires setting the named environment variable before running your application.
 5. To review individual files, choose **Scan files and view report…** in the shield sidebar. Select one or more saved Python files to open a combined report inside VS Code. The save icon exports HTML or JSON.
-6. To scan saved files across the folder, run **Live Guard: Export Project Security Report** from the Command Palette. Select HTML for a readable report or JSON for processing. The report includes file coverage, analysis errors, severity, OWASP mappings and a heuristic project score.
+6. To scan saved files across the folder, run **Live Guard: Export Project Security Report** from the Command Palette. Select HTML for reading, JSON for processing or SARIF for code scanning. The report includes file coverage, analysis errors, severity, OWASP mappings and a heuristic project score.
 
 If the status bar asks for Python, set **Live Guard: Python** in User Settings to the interpreter's absolute path and run **Live Guard: Check Current File**. Check [the extension guide](vscode/README.md) for limits and optional model guidance.
 
 ## What the analyzer checks
 
-Live Guard 1.5.0 classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
+Live Guard 1.6.0 classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
 
 | Integration pattern | 2026 category | 2025 ID |
 | --- | --- | --- |
@@ -30,33 +30,39 @@ The 2026 Hidden Context Exposure category covers more than system prompts. Live 
 
 JSON exports use `scan_metadata.owasp_edition` and `owasp_category` for the current classification. `owasp_category_2025` preserves the historical label on the same finding. Count each alert once. For older exports, parse the year-qualified label or pass `edition=2025` to `owasp_from_string` when reading a bare ID.
 
-The nine core rules run both in the editor and in project scans. The editor also shows informational prompt and agent paths and a supplementary SQL interpolation check. Project reports summarize the core rules. File-by-file analysis cannot resolve cross-file data flow, dynamic dispatch or every validation function. A clean scan means the enabled rules found no match in the parsed files.
+The nine core rules run both in the editor and in project scans. The editor also shows informational prompt and agent paths and a supplementary SQL interpolation check. Project reports summarize the core rules. Saved-project scans can follow arguments and return values through unambiguous local functions, including selected cross-file imports. Live checks use only the active document. A high prompt alert indicates evidence of input reaching an instruction. Ordinary external content is a review item. Dynamic prompt construction with unresolved ownership is low severity. Model output traces start at the response and end at a sensitive operation. A clean scan means the enabled rules found no match in the parsed files.
 
 ## Command line and dashboard
 
 From the repository root, scan one file or directory:
 
 ```sh
-python -m llm_sast.main ./your_project --json --html --output-dir ./reports
+python -m llm_sast.main ./your_project --json --html --sarif --output-dir ./reports
 ```
 
 The CLI returns 0 for a completed scan without critical or high findings, 1 when it finds critical or high risks, and 2 for an incomplete scan or invalid target. The optional dashboard accepts pasted or uploaded Python files. Start it with `python -m pip install -r requirements.txt` followed by `python run.py`. The existing browser editor integration remains available through `python live_guard.py`.
+
+## Coverage and limits
+
+When JSON reports have `scan_metadata.complete` set to false, the risk assessment is null. HTML and JSON can include local paths. Trace locations use file and line pairs. SARIF uses project-relative paths. Core findings omit source lines. [Operational guidance](SECURITY.md) covers report handling and CI exit codes.
+
+Project budgets are 1 MiB per file, 32 MiB of UTF-8 source, 750,000 AST nodes and 5,000 files. Split larger reviews into related groups and check incomplete results. Live analysis uses 256 KiB per file, up to two worker processes, eight preview attempts and 500 displayed diagnostics. Analysis is bounded and approximates loop bodies once. Review dynamic dispatch, aliases, runtime validation and unsupported frameworks manually. See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Research and verification
 
 This repository implements the single-file Python framework described in [the project paper](IEEE.pdf), *Semantic Flow Analysis Framework for Mitigating Security Misconfigurations in Large Language Model API Integrations*. The paper's Flask case study is covered by a regression test, alongside equivalent OpenAI Responses, Anthropic and Gemini instruction arguments.
 
-The checked-in five-file vulnerable fixture produced **41 findings** in this release, comprising **14 critical, 11 high and 16 medium**. The paper reports **12 critical, 18 high and 11 medium**. Its reported F1 of 0.951 and 92% fix-resolution rate belong to the experiment in the paper. The original per-finding annotations, baseline tool configurations and fix adjudications are unavailable here for independent reproduction.
+The checked-in five-file vulnerable fixture produced **39 findings** in this candidate, comprising **14 critical, 6 high, 17 medium and 2 low**. The paper reports **12 critical, 18 high and 11 medium**. Its reported F1 of 0.951 and 92% fix-resolution rate belong to the experiment in the paper. The original per-finding annotations, baseline tool configurations and fix adjudications are unavailable here for independent reproduction.
 
 ```sh
 python -m pip install -r requirements.txt
-python -m pytest tests -q
-python datasets/evaluate.py
+python -B tools/validate.py
+python -B datasets/check_sdk.py
 python -m llm_sast.main sample_projects/vulnerable_app --json --html
 python vscode/build.py
 python vscode/verify.py
 ```
 
-The evaluation script measures the named rule in each labeled positive/negative pair. These small regression fixtures measure known behavior. The final command launches a disposable desktop VS Code profile and checks the packaged extension. On Linux, point `LIVE_GUARD_CODE` at the VS Code executable if needed and provide a display or use `xvfb-run -a`.
+Local validation requires Node for JavaScript syntax checks. The optional SDK check downloads pinned public examples. See [evaluation details](datasets/README.md) for independent sample limitations. The paired evaluation measures the named rule in each labeled positive/negative pair. These small regression fixtures measure known behavior. The final command launches a disposable desktop VS Code profile and checks the packaged extension. On Linux, point `LIVE_GUARD_CODE` at the VS Code executable if needed and provide a display or use `xvfb-run -a`.
 
 The [publishing guide](PUBLISHING.md) covers the first Marketplace listing and subsequent updates. Source and extension are distributed under the [MIT License](LICENSE).

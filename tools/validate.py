@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from llm_sast import __version__
 from llm_sast.live import analyze
 from llm_sast.parser import parse_directory
 from llm_sast.detector import detect
@@ -32,6 +33,8 @@ def measure(fn, samples):
 
 
 def validate_package():
+    if build.package["version"] != __version__:
+        raise SystemExit("Python and VSIX versions differ")
     with tempfile.TemporaryDirectory() as temp:
         build.target = Path(temp) / "candidate.vsix"
         build.build()

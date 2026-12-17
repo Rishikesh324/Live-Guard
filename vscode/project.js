@@ -7,8 +7,9 @@ const {promisify} = require('node:util')
 const run = promisify(execFile)
 
 function pythonExecutable() {
-  return vscode.workspace.getConfiguration('liveGuard').get('python') ||
-    (process.platform === 'win32' ? 'python.exe' : 'python3')
+  const configured = vscode.workspace.getConfiguration('liveGuard').get('python')
+  if (configured && path.isAbsolute(configured)) return configured
+  return process.platform === 'win32' ? 'python.exe' : 'python3'
 }
 
 function runReport(context, args, signal) {
