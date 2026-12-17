@@ -1,0 +1,84 @@
+"""Immutable evidence and abstract references shared by control-flow states."""
+from dataclasses import dataclass, replace
+
+from llm_sast.control import LimitReached
+
+Trace = tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Value:
+    external: Trace = ()
+    trusted: Trace = ()
+    output: Trace = ()
+    fixed: bool = False
+    providers: frozenset[str] = frozenset()
+    proof: tuple = ()
+    screened: bool = False
+    indirect: bool = False
+    refs: tuple = ()
+    uncertain: bool = False
+    instruction_role: bool = False
+
+    def at(self, path, line):
+        if not (self.external or self.trusted or self.output):
+            return self
+        step = (path, line)
+
+        def extend(trace):
+            if not trace or trace[-1] == step:
+                return trace
+            return (*trace[:63], step)
+        if all(not trace or trace[-1] == step for trace in (self.external, self.trusted, self.output)):
+            return self
+        return Value(extend(self.external), extend(self.trusted), extend(self.output),
+                     self.fixed, self.providers, self.proof, self.screened, self.indirect,
+                     self.refs, self.uncertain, self.instruction_role)
+
+
+UNKNOWN = Value()
+FIXED = Value(fixed=True)
+
+
+def join(values):
+    """Keep a witness for each possible origin. Every path must agree on fixedness."""
+    external = trusted = output = ()
+    fixed = screened = True
+    indirect = False
+    providers = frozenset()
+    refs = ()
+    uncertain = role = False
+    seen = False
+    for value in values:
+        role |= value.instruction_role
+        if value.refs:
+            uncertain |= value.uncertain or (seen and not refs)
+            refs = tuple(dict.fromkeys((*refs, *value.refs)))
+            if len(refs) > 32:
+                raise LimitReached
+        elif refs:
+            uncertain = True
+        seen = True
+        if value.external and (not external or (screened and not value.screened)):
+            external, indirect = value.external, value.indirect
+        trusted = trusted or value.trusted
+        output = output or value.output
+        fixed &= value.fixed
+        if value.external and not value.screened:
+            screened = False
+        if value.providers:
+            providers |= value.providers
+    if not (external or trusted or output or providers or refs or role):
+        return FIXED if fixed else UNKNOWN
+    return Value(external, trusted, output, fixed, providers,
+                 screened=bool(external) and screened, indirect=indirect, refs=refs,
+                 uncertain=uncertain, instruction_role=role)
+
+
+def merge_binding(left, right):
+    if left == right:
+        return left
+    combined = join((left, right))
+    if left.proof and left.proof == right.proof:
+        return replace(combined, proof=left.proof)
+    return combined

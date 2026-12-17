@@ -15,3 +15,14 @@ The frozen engine is 6952a972897a72a868f7fd8d9c6bcb38e179c237. The unit of evalu
 ## Initial measurement
 
 At the freeze, the ten baseline groups yielded 413 direct observations in 16 files. The [record](blind-before.json) contains 179 TP, 12 FP, 8 FN, 26 TN for CodeQL and 31 TP, 25 FP, 45 FN, 87 TN for Pysa. There were 15 additional Pysa issue positions outside the direct observations. Confirmation groups were not downloaded for this run. Reproduce this measurement at the benchmark commit with `python -B datasets/blind.py baseline --check datasets/blind-before.json`. Network access fetches only pinned public files. For offline evaluation pass `--cache path.json` with a Git blob ID to UTF-8 text map.
+
+## Object-state comparison
+
+Reproduce the [after report](blind-after.json) using `python -B datasets/blind.py baseline --check datasets/blind-after.json`. The before and after label digests match. The first comparison triggered review of only newly incorrect observations. The baseline is now development data.
+
+| Source | TP / FP / FN / TN after | Corrected | New disagreements |
+| --- | --- | ---: | ---: |
+| CodeQL | 184 / 10 / 3 / 28 | 8 | 1 |
+| Pysa | 41 / 12 / 35 / 100 | 28 | 5 |
+
+The CodeQL difference concerns passing an entire object containing an external field to a probe. Live Guard reviews the object's reachable contents. Three Pysa differences concern observed writes through helpers or methods where the upstream report did not mark that direct location. Two are clean sibling reads in typed mappings where the upstream comments identify their own positives as false alarms. Keep all six as disagreements. Direct sink positions and call-site reporting can differ. The Pysa snapshot still shows many missed flows. These measurements do not authorize an automatic clean bill of health.

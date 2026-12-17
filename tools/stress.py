@@ -24,6 +24,13 @@ def main():
     if result.errors or len(hits) != 100:
         raise SystemExit("Loop convergence regression")
     print(json.dumps(dict(workload="100 loops", median_ms=measure(lambda: detect(loops), 5))))
+    aliases = [parse_source("root = {}\na = root\n" +
+                            "".join(f"a[{i}] = [input()]\n" for i in range(100)) +
+                            "client.responses.create(instructions=root[99])", "aliases.py")]
+    result = detect(aliases)
+    if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 1:
+        raise SystemExit("Object identity regression")
+    print(json.dumps(dict(workload="100 aliased fields", median_ms=measure(lambda: detect(aliases), 5))))
     files = [parse_source("def plain():\n return 'fixed'", f"src/mod{i}.py") for i in range(500)]
     result = detect(files)
     if result.errors or result.files_analyzed != len(files) or result.findings:

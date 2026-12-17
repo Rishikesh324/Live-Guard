@@ -7,73 +7,13 @@ from pathlib import Path
 from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical
+from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join
+from llm_sast.heap import ANY, Heap, Site, key_of
 from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
 
 CONTENT = {"messages", "contents", "input", "prompt", "message", "tools", "functions", "config"}
 TRUSTED = {"system", "system_instruction", "instructions"}
-Trace = tuple[tuple[str, int], ...]
-
-
-@dataclass(frozen=True, slots=True)
-class Value:
-    external: Trace = ()
-    trusted: Trace = ()
-    output: Trace = ()
-    fixed: bool = False
-    providers: frozenset[str] = frozenset()
-    proof: tuple = ()
-    screened: bool = False
-    indirect: bool = False
-
-    def at(self, path, line):
-        if not (self.external or self.trusted or self.output):
-            return self
-        step = (path, line)
-
-        def extend(trace):
-            if not trace or trace[-1] == step:
-                return trace
-            return (*trace[:63], step)
-        if all(not trace or trace[-1] == step for trace in (self.external, self.trusted, self.output)):
-            return self
-        return Value(extend(self.external), extend(self.trusted), extend(self.output),
-                     self.fixed, self.providers, self.proof, self.screened, self.indirect)
-
-
-UNKNOWN = Value()
-FIXED = Value(fixed=True)
-
-
-def join(values):
-    """Keep a witness for each possible origin. Every path must agree on fixedness."""
-    external = trusted = output = ()
-    fixed = screened = True
-    indirect = False
-    providers = frozenset()
-    for value in values:
-        if value.external and (not external or (screened and not value.screened)):
-            external, indirect = value.external, value.indirect
-        trusted = trusted or value.trusted
-        output = output or value.output
-        fixed &= value.fixed
-        if value.external and not value.screened:
-            screened = False
-        if value.providers:
-            providers |= value.providers
-    if not (external or trusted or output or providers):
-        return FIXED if fixed else UNKNOWN
-    return Value(external, trusted, output, fixed, providers,
-                 screened=bool(external) and screened, indirect=indirect)
-
-
-def merge_binding(left, right):
-    if left == right:
-        return left
-    combined = join((left, right))
-    if left.proof and left.proof == right.proof:
-        return replace(combined, proof=left.proof)
-    return combined
 
 
 @dataclass
@@ -112,13 +52,15 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow:
+class ProjectFlow(Heap):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
         self.matches = matches
         self.facts = {path: Facts() for path in files}
+        self.context = ()
         self.functions = {}
+        self.methods = {}
         self.shadowed = {}
         self.modules = {}
         self.aliases = {}
@@ -127,6 +69,11 @@ class ProjectFlow:
         for path, tree in files.items():
             self.functions[path] = {n.name: n for n in tree.body
                                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            for cls in tree.body:
+                if isinstance(cls, ast.ClassDef):
+                    self.functions[path][cls.name] = cls
+                    self.methods[cls] = {n.name: n for n in cls.body
+                                         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
             parts = Path(path).with_suffix("").parts if path else ()
             if parts and parts[-1] == "__init__":
                 parts = parts[:-1]
@@ -173,27 +120,38 @@ class ProjectFlow:
                 return target, self.functions[target][symbol]
         return None
 
-    def invoke(self, path, function, args, keywords):
+    def invoke(self, path, function, args, keywords, caller=None, site=None):
         if function in self.active or len(self.active) >= 8:
             self.facts[path].error = "Data-flow call depth limit reached"
             # Preserve evidence and keep checking statements after the call.
             return replace(join([*args, *keywords.values()]), fixed=False)
         self.active.add(function)
+        previous = self.context
+        self.context = (*previous, site or function)
         try:
             params = function.args
             names = [p.arg for p in (*params.posonlyargs, *params.args)]
             self.remaining -= len(self.globals[path])
             self.tick()
             local = self.globals[path].copy()
-            for name in names + [p.arg for p in params.kwonlyargs]:
-                local[name] = UNKNOWN
+            if caller is not None and caller is not self.globals[path]:
+                self.charge(len(caller))
+                local.update((k, v) for k, v in caller.items() if isinstance(k, Site))
+            for param in (*params.posonlyargs, *params.args, *params.kwonlyargs):
+                local[param.arg] = UNKNOWN
+                if caller is None and param.arg == "self":
+                    local[param.arg] = self.allocate(local, param, "object", {})
             local.update(zip(names, args))
             local.update(keywords)
             returns = []
             if self.block(path, function.body, local, returns):
                 returns.append(FIXED)
+            if caller is not None:
+                self.charge(len(local))
+                caller.update((k, v) for k, v in local.items() if isinstance(k, Site))
             return join(returns)
         finally:
+            self.context = previous
             self.active.remove(function)
 
     def block(self, path, body, env, returns):
@@ -227,9 +185,7 @@ class ProjectFlow:
                 return
             if target in states:
                 previous = states[target]
-                self.charge(len(previous) + len(state))
-                combined = {k: merge_binding(previous.get(k, UNKNOWN), state.get(k, UNKNOWN))
-                            for k in previous.keys() | state.keys()}
+                combined = self.merge_env(previous, state)
                 if combined == previous:
                     return
                 state = combined
@@ -257,6 +213,13 @@ class ProjectFlow:
             returns.append(states[RETURN]["$return"])
         if module:
             self.globals[path] = states.get(NORMAL, {})
+        elif NORMAL in states or RETURN in states:
+            final = states.get(NORMAL, states.get(RETURN))
+            if NORMAL in states and RETURN in states:
+                final = self.merge_env(states[NORMAL], states[RETURN])
+            if env is not final:
+                env.clear()
+                env.update(final)
         return NORMAL in states
 
     def charge(self, size):
@@ -290,7 +253,8 @@ class ProjectFlow:
             self.expr(path, stmt.exc, env)
             self.expr(path, stmt.cause, env)
         elif kind == "iterator":
-            env[stmt] = self.expr(path, stmt.iter, env).at(path, stmt.lineno)
+            items = self.expr(path, stmt.iter, env)
+            env[stmt] = self.read(env, items, ANY).at(path, stmt.lineno)
         elif kind == "iterate":
             empty = isinstance(stmt.iter, (ast.Tuple, ast.List, ast.Set)) and not stmt.iter.elts
             if not empty:
@@ -299,12 +263,12 @@ class ProjectFlow:
             send(edges[1], env)
             return
         elif kind == "bind":
-            self.bind(stmt.target, env[stmt], env)
+            self.bind(stmt.target, env[stmt], env, path)
         elif kind == "with":
             for item in stmt.items:
                 value = self.expr(path, item.context_expr, env)
                 if item.optional_vars:
-                    self.bind(item.optional_vars, value, env)
+                    self.bind(item.optional_vars, value, env, path)
         elif kind == "subject":
             value = self.expr(path, stmt.subject, env)
             for case in stmt.cases:
@@ -336,7 +300,7 @@ class ProjectFlow:
                 # Read the entire right-hand side before updating any binding.
                 items = [self.expr(path, n, env).at(path, stmt.lineno) for n in stmt.value.elts]
                 for element, item in zip(target.elts, items):
-                    self.bind(element, item, env)
+                    self.bind(element, item, env, path)
                 return
             value = self.expr(path, stmt.value, env).at(path, stmt.lineno)
             if (isinstance(stmt.value, ast.Name) and value.proof
@@ -344,34 +308,50 @@ class ProjectFlow:
                 # A mutable alias may change the policy or verdict later.
                 value = replace(value, proof=())
                 env[stmt.value.id] = value
-            if isinstance(stmt, ast.AugAssign) and isinstance(target, ast.Name):
-                value = join([env.get(target.id, UNKNOWN), value]).at(path, stmt.lineno)
+            if isinstance(stmt, ast.AugAssign):
+                old = self.expr(path, target, env)
+                kinds = {r.kind for r in old.refs}
+                if kinds == {"list"} and isinstance(stmt.op, ast.Add):
+                    self.operation(env, path, stmt, old, "extend", [value], {})
+                    return
+                if kinds == {"dict"} and isinstance(stmt.op, ast.BitOr):
+                    self.operation(env, path, stmt, old, "update", [value], {})
+                    return
+                value = join([old, value]).at(path, stmt.lineno)
             for target in targets:
                 if not paired_result(target, value, env):
-                    self.bind(target, value, env)
+                    self.bind(target, value, env, path)
         elif isinstance(stmt, ast.Delete):
             for item in stmt.targets:
                 if isinstance(item, ast.Name):
                     env.pop(item.id, None)
-                elif isinstance(item, ast.Subscript) and isinstance(item.value, ast.Name):
-                    key = item.value.id
-                    if key in env:
-                        env[key] = replace(env[key], proof=())
+                elif isinstance(item, (ast.Subscript, ast.Attribute)):
+                    owner = self.expr(path, item.value, env)
+                    key = item.attr if isinstance(item, ast.Attribute) else key_of(item.slice)
+                    self.write(env, owner, key, FIXED, delete=True)
+                    if isinstance(item.value, ast.Name) and owner.proof:
+                        env[item.value.id] = replace(owner, proof=())
         elif isinstance(stmt, ast.Expr):
             self.expr(path, stmt.value, env)
 
-    def bind(self, target, value, env):
+    def bind(self, target, value, env, path=""):
         if isinstance(target, ast.Name):
             env[target.id] = value
-        elif isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
-            key = target.value.id
-            env[key] = join((env.get(key, UNKNOWN), value))
+        elif isinstance(target, (ast.Subscript, ast.Attribute)):
+            owner = self.expr(path, target.value, env)
+            key = target.attr if isinstance(target, ast.Attribute) else key_of(target.slice)
+            if owner.refs:
+                self.write(env, owner, key, value)
+            elif isinstance(target.value, ast.Name):
+                env[target.value.id] = join((owner, value))
         elif isinstance(target, ast.Starred):
-            self.bind(target.value, value, env)
+            self.bind(target.value, value, env, path)
         elif isinstance(target, (ast.Tuple, ast.List)):
-            for child in target.elts:
+            exact = value.refs and all(r.kind == "list" for r in value.refs)
+            for i, child in enumerate(target.elts):
                 self.tick()
-                self.bind(child, value, env)
+                item = self.read(env, value, i) if exact and not isinstance(child, ast.Starred) else value
+                self.bind(child, item, env, path)
 
     def tick(self):
         self.remaining -= 1
@@ -381,6 +361,8 @@ class ProjectFlow:
     def expr(self, path, node, env):
         self.tick()
         if node is None or isinstance(node, ast.Constant):
+            if node is not None and node.value in ("system", "developer"):
+                return Value(fixed=True, instruction_role=True)
             return FIXED
         if isinstance(node, ast.Name):
             return env.get(node.id, UNKNOWN)
@@ -390,40 +372,68 @@ class ProjectFlow:
                 env[node.target.id] = value
             return value
         if isinstance(node, ast.IfExp):
+            if isinstance(node.test, ast.Constant):
+                return self.expr(path, node.body if node.test.value else node.orelse, env)
             self.expr(path, node.test, env)
             self.charge(2 * len(env))
             yes, no = split_guard(node.test, env, self.shadowed[path])
-            return join([self.expr(path, node.body, yes), self.expr(path, node.orelse, no)])
+            result = join([self.expr(path, node.body, yes), self.expr(path, node.orelse, no)])
+            merged = self.merge_env(yes, no)
+            env.clear()
+            env.update(merged)
+            return result
         if isinstance(node, (ast.List, ast.Tuple)):
-            items = [self.expr(path, n, env) for n in node.elts]
-            combined = join(items)
+            items = [self.expr(path, n, env).at(path, node.lineno) for n in node.elts]
             if any(item.proof == ("prompt_scanner",) for item in items):
-                return replace(combined, proof=("scanners",))
-            return combined
+                return replace(join(items), proof=("scanners",))
+            return self.allocate(env, node, "list", dict(enumerate(items)), length=len(items))
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
             scope = self.fork(env)
             for generator in node.generators:
                 item = self.expr(path, generator.iter, scope)
-                self.bind(generator.target, item, scope)
+                self.bind(generator.target, self.read(scope, item, ANY), scope, path)
                 for condition in generator.ifs:
                     self.expr(path, condition, scope)
                     self.charge(2 * len(scope))
                     scope, _ = split_guard(condition, scope, self.shadowed[path])
             if isinstance(node, ast.DictComp):
-                return join(self.expr(path, child, scope) for child in (node.key, node.value))
-            return self.expr(path, node.elt, scope)
+                return join(self.contents(scope, self.expr(path, child, scope)) for child in (node.key, node.value))
+            return self.contents(scope, self.expr(path, node.elt, scope))
+        if isinstance(node, ast.Subscript):
+            owner = self.expr(path, node.value, env)
+            self.expr(path, node.slice, env)
+            if isinstance(node.slice, ast.Slice) and owner.refs:
+                fields, length = self.fields_of(env, owner)
+                if node.slice.lower is None and node.slice.upper is None and node.slice.step is None:
+                    return self.allocate(env, node, "list", fields, length=length)
+                return self.contents(env, owner)
+            return self.read(env, owner, key_of(node.slice))
         if isinstance(node, ast.Attribute):
             if canonical(get_attribute_chain(node), self.aliases[path], env) in SOURCES:
                 return Value(external=((path, node.lineno),))
             owner = self.expr(path, node.value, env)
+            if owner.refs:
+                if node.attr == "__dict__" and all(r.kind == "object" for r in owner.refs):
+                    return owner
+                return self.read(env, owner, node.attr)
             return replace(owner, providers=frozenset()) if owner.providers else owner
         if isinstance(node, ast.Call):
             return self.call(path, node, env)
         if isinstance(node, ast.Dict):
-            fields = {get_string_value(k): v for k, v in zip(node.keys, node.values)}
-            values = [self.expr(path, v, env) for v in node.values]
-            return self.container(fields, dict(zip(node.values, values)), join(values))
-        return join(self.expr(path, child, env) for child in ast.iter_child_nodes(node))
+            fields = {}
+            for k, v in zip(node.keys, node.values):
+                value = self.expr(path, v, env).at(path, node.lineno)
+                key = key_of(k)
+                if k is None:
+                    fields.update(self.fields_of(env, value)[0])
+                elif key is ANY:
+                    fields[ANY] = join((fields.get(ANY, UNKNOWN), value))
+                else:
+                    fields[key] = value
+            return self.allocate(env, node, "dict", fields)
+        if isinstance(node, ast.Await):
+            return self.expr(path, node.value, env)
+        return join(self.contents(env, self.expr(path, child, env)) for child in ast.iter_child_nodes(node))
 
     @staticmethod
     def container(fields, values, combined):
@@ -439,15 +449,56 @@ class ProjectFlow:
         facts = self.facts[path]
         line = node.lineno
         args = [self.expr(path, child, env) for child in node.args]
-        keywords = {kw.arg: self.expr(path, kw.value, env) for kw in node.keywords}
+        keywords = {}
+        for kw in node.keywords:
+            arg = self.expr(path, kw.value, env)
+            if kw.arg is None and arg.refs:
+                fields, _ = self.fields_of(env, arg)
+                keywords.update((k, v) for k, v in fields.items() if isinstance(k, str))
+            else:
+                keywords[kw.arg] = arg
         receiver = self.expr(path, node.func.value, env) if isinstance(node.func, ast.Attribute) else UNKNOWN
-        resolved = self.resolve(path, name)
-        if resolved and name.partition(".")[0] not in env:
-            result = self.invoke(*resolved, [v.at(path, line) for v in args],
-                                 {k: v.at(path, line) for k, v in keywords.items()})
+        method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+        resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
+        owners = {r.owner for r in receiver.refs}
+        if len(owners) == 1 and not receiver.uncertain and (owner := next(iter(owners))):
+            target_path, cls = owner
+            member = self.methods[cls].get(method)
+            if member and not member.decorator_list:
+                resolved = (target_path, member)
+                args.insert(0, receiver)
+        if resolved:
+            target_path, function = resolved
+            actual = [v.at(path, line) for v in args]
+            named = {k: v.at(path, line) for k, v in keywords.items() if k is not None}
+            if isinstance(function, ast.ClassDef):
+                init = self.methods[function].get("__init__")
+                if any(get_attribute_chain(b).split(".")[-1] in {"TypedDict", "dict"}
+                       for b in function.bases) and not init:
+                    fields = self.mapping_fields(env, node.args[0], args[0]) if args else {}
+                    fields.update(named)
+                    if None in keywords:
+                        fields[ANY] = keywords[None]
+                    return self.allocate(env, node, "dict", fields, resolved)
+                fields = {}
+                if not init:
+                    # Generated initializers bind declared fields and keyword
+                    # data. Unresolved mapping expansion may affect any field.
+                    declared = [s.target.id for s in function.body
+                                if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)]
+                    fields.update(zip(declared, actual))
+                    fields.update(named)
+                    if None in keywords:
+                        fields[ANY] = keywords[None].at(path, line)
+                    if len(actual) > len(declared):
+                        fields[ANY] = join((*actual[len(declared):], fields.get(ANY, UNKNOWN)))
+                instance = self.allocate(env, node, "object", fields, resolved)
+                if init:
+                    self.invoke(target_path, init, [instance, *actual], named, env, node)
+                return instance
+            result = self.invoke(target_path, function, actual, named, env, node)
             return result.at(path, line)
         qualified = canonical(name, self.aliases[path], env)
-        method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
         if qualified == "llm_guard.input_scanners.PromptInjection":
@@ -465,6 +516,34 @@ class ProjectFlow:
             return Value(external=((path, line),), indirect=kind == "remote")
         if kind and kind != "request":
             return Value(providers=frozenset({kind}))
+        if qualified in {"copy.copy", "copy.deepcopy"} and args:
+            return self.clone(env, node, args[0], qualified == "copy.deepcopy")
+        if qualified in {"getattr", "setattr", "delattr"} and len(args) >= 2 and args[0].refs:
+            key = key_of(node.args[1])
+            if qualified == "getattr":
+                return self.read(env, args[0], key, args[2] if len(args) > 2 else UNKNOWN)
+            if qualified == "delattr" or len(args) == 3:
+                item = args[2].at(path, line) if len(args) > 2 else FIXED
+                self.write(env, args[0], key, item, delete=qualified == "delattr")
+                return FIXED
+        if qualified == "types.SimpleNamespace":
+            return self.allocate(env, node, "object", keywords)
+        if qualified == "vars" and len(args) == 1 and args[0].refs:
+            return args[0]
+        if qualified == "dict":
+            fields = self.mapping_fields(env, node.args[0], args[0]) if args else {}
+            fields.update({ANY if k is None else k: v.at(path, line) for k, v in keywords.items()})
+            return self.allocate(env, node, "dict", fields)
+        if qualified == "list":
+            fields, length = self.fields_of(env, args[0]) if args else ({}, 0)
+            return self.allocate(env, node, "list", fields, length=length)
+        if receiver.refs:
+            handled = self.operation(env, path, node, receiver, method, args, keywords)
+            if handled is not None:
+                return handled
+        args = [self.contents(env, v) for v in args]
+        keywords = {k: self.contents(env, v) for k, v in keywords.items()}
+        receiver = self.contents(env, receiver)
         if kind == "request" or self.matches(node):
             inputs = args.copy()
             for key, value in keywords.items():

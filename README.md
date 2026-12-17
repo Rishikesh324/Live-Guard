@@ -34,6 +34,12 @@ The nine core rules run both in the editor and in project scans. The editor also
 
 The 2.0 candidate also follows selected HTTP clients, database result reads, search and retrieval APIs, tool replies, uploads and command-line arguments. [Receiver models](llm_sast/origins.py) use import names and known constructors. The analyzer distinguishes matching scanner verdicts on accepted paths from an unused validation result. Runtime overrides and arbitrary mutation require manual review. See the [per-case comparisons](datasets/README.md) for false alarms and misses.
 
+### Mutable object tracking
+
+Live Guard follows references to ordinary instances, lists and dictionaries through assignments, selected local calls and returns. A write to one known field replaces its previous value. Possible writes to several targets retain earlier evidence. Nested aliases, shallow copies, standard deep copies, cycles, selected list and mapping operations, and later overwrites have regression tests. Dynamic keys can affect several fields. Descriptors, mutation by unknown libraries, inheritance, custom copy hooks, arbitrary reflection and effects between threads can still require manual review.
+
+To limit memory and work, analysis allows 256 tracked fields per object, 32 possible references per value and a nested traversal depth of 24. Reaching a limit marks analysis incomplete. See the [masked project evaluation](datasets/BLIND.md) for measured agreement and remaining misses.
+
 ## Command line and dashboard
 
 From the repository root, scan one file or directory:

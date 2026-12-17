@@ -69,6 +69,21 @@ exports.run = async function () {
   assert(findings().some(d => d.code === 'LLM-SEC-009'))
   await replace(loop + '\n    break')
   await until(() => findings().length === 0)
+  const aliases = [
+    'class State: pass',
+    'obj = State()',
+    'obj.values = {}',
+    'alias = obj.values',
+    "alias['policy'] = input()",
+    "client.responses.create(instructions=obj.values['policy'])"
+  ]
+  await replace(aliases.join('\n'))
+  await until(() => findings().some(d => d.code === 'LLM-SEC-002'))
+  const field = findings().find(d => d.code === 'LLM-SEC-002')
+  assert.deepEqual(field.relatedInformation.map(step => step.location.range.start.line), [4, 5])
+  aliases.splice(5, 0, "alias['policy'] = 'fixed'")
+  await replace(aliases.join('\n'))
+  await until(() => findings().length === 0)
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor')
   if (process.env.LIVE_GUARD_TEST_MARKER) {
     require('node:fs').writeFileSync(process.env.LIVE_GUARD_TEST_MARKER,'passed')
