@@ -4,6 +4,8 @@ Use the manual upload route for your first release. You need a Microsoft account
 
 ## Candidate verification
 
+The current 2.0 draft has a release hold for a higher miss count on the Pysa confirmation groups. Review the latest paired report before publishing.
+
 Run `python -B datasets/compare.py --release` after reproducing the [project evaluations](datasets/BLIND.md). A failure indicates a higher false-positive or false-negative count. Keep the release in review until it is resolved. CI separately verifies that the recorded results are reproducible.
 
 Keep the Python package and extension versions aligned. Run `python -B tools/validate.py`, `python -B datasets/check_sdk.py` and `python -B datasets/independent.py --check datasets/expected-v2.json`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Use the candidate branch artifact until its commit reaches main. Publishing requires a separate maintainer decision.

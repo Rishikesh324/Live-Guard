@@ -41,11 +41,15 @@ jobs:
       - name: Compare pinned third-party labels with the baseline
         run: python -B datasets/independent.py --check datasets/expected-v2.json
       - name: Reproduce masked project benchmark
-        run: python -B datasets/blind.py baseline --check datasets/blind-after.json
-      - name: Verify the frozen confirmation run and report paired differences
+        run: python -B datasets/blind.py baseline --check datasets/blind-current.json
+      - name: Reproduce current results and report both paired comparisons
         run: |
-          python -B datasets/blind.py confirmation --check datasets/confirmation-after.json
+          python -B datasets/blind.py confirmation --check datasets/confirmation-current.json
+          python -B datasets/compare.py --first
           python -B datasets/compare.py
+      - name: Reject release tags with increased error counts
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/compare.py --release
       - name: Audit resolved dependencies
         run: |
           python -m pip install pip-audit

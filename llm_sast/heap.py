@@ -24,6 +24,7 @@ class Site:
     context: tuple
     kind: str
     owner: tuple = ()
+    columns: tuple = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +39,10 @@ class State:
             raise LimitReached
 
     def index(self, site, key):
+        if site.kind == "record" and isinstance(key, int):
+            fields = site.columns
+            if -len(fields) <= key < len(fields):
+                return fields[key]
         if site.kind == "list" and isinstance(key, int) and key < 0:
             return self.length + key if self.length is not None else ANY
         return key
@@ -76,9 +81,9 @@ class Heap:
                 result[key] = merge_binding(a.get(key, UNKNOWN), b.get(key, UNKNOWN))
         return result
 
-    def allocate(self, env, node, kind, fields, owner=(), length=None):
+    def allocate(self, env, node, kind, fields, owner=(), length=None, columns=()):
         self.charge(len(fields))
-        site = Site(node, self.context, kind, owner)
+        site = Site(node, self.context, kind, owner, columns)
         state = State(fields, length)
         if site in env:
             # A loop can allocate multiple live objects at the same site.
@@ -119,7 +124,15 @@ class Heap:
             state = env[ref]
             index = state.index(ref, key)
             self.charge(len(state.fields) if index is ANY else 1)
-            values.append(state.read(index, default))
+            fallback = default
+            if ref.kind == "object" and ref.owner and index not in state.fields:
+                path, cls = ref.owner
+                shared = env.get(cls, self.globals[path].get(cls, UNKNOWN))
+                if shared.refs:
+                    class_state = env.get(shared.refs[0], self.globals[path].get(shared.refs[0]))
+                    if class_state:
+                        fallback = class_state.read(index, default)
+            values.append(state.read(index, fallback))
         if receiver.uncertain:
             values.append(replace(receiver, refs=(), uncertain=False))
         return join(values) if len(values) != 1 else values[0]
@@ -189,7 +202,7 @@ class Heap:
                     self.charge(len(state.fields))
                     # Reserve the target before copying children. Repeated
                     # references in the same copy keep their shared identity.
-                    target = Site(node, (*self.context, len(memo)), ref.kind, ref.owner)
+                    target = Site(node, (*self.context, len(memo)), ref.kind, ref.owner, ref.columns)
                     memo[ref] = target
                     fields = {k: visit(v, depth + 1) if deep else v for k, v in state.fields.items()}
                     new = State(fields, state.length)

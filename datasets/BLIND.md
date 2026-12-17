@@ -39,3 +39,18 @@ The two engine revisions were fixed at 6952a97 and 2dddfda before fetching the f
 Seven additional Pysa issue positions were outside the direct probes. The Pysa candidate corrected nine FP and three FN but introduced seven FP and six FN. This leaves three additional misses overall. The candidate fails the paired release comparison. No per-case confirmation failure was opened or used to tune the engine. These results should accompany future revisions. Use fresh unseen groups for another independent first measurement.
 
 Run `python -B datasets/blind.py confirmation --check datasets/confirmation-after.json` to verify the frozen candidate. Run `python -B datasets/compare.py` for changes in both directions. With `--release` the comparison exits 1 if either FP or FN increases on either source. Routine CI verifies reproducibility and prints the decision. A reproducible result can still be unsuitable for release.
+
+## Follow-up engine
+
+New local tests identified missing class defaults, argument binding, shared state, method dispatch and positional record access. The updated engine was measured again after these tests passed. This is a repeat measurement. The first confirmation report remains the independent first run. No confirmation programs were manually inspected.
+
+| Comparison | Original TP / FP / FN / TN | Current TP / FP / FN / TN | Original F1 | Current F1 |
+| --- | --- | --- | ---: | ---: |
+| Initial CodeQL | 179 / 12 / 8 / 26 | 184 / 7 / 3 / 31 | 0.9471 | 0.9735 |
+| Initial Pysa | 31 / 25 / 45 / 87 | 41 / 12 / 35 / 100 | 0.4697 | 0.6357 |
+| Confirmation CodeQL | 57 / 8 / 1 / 3 | 57 / 7 / 1 / 4 | 0.9268 | 0.9344 |
+| Confirmation Pysa | 13 / 11 / 5 / 20 | 11 / 11 / 7 / 20 | 0.6190 | 0.5500 |
+
+Run `python -B datasets/blind.py baseline --check datasets/blind-current.json` and `python -B datasets/blind.py confirmation --check datasets/confirmation-current.json`. Run `python -B datasets/compare.py --first` to review the original comparison, or omit `--first` for current results. `python -B datasets/compare.py --release` is expected to fail until the Pysa recall regression is resolved. The workflow checks this on tag pushes. A failed check does not prevent a manual upload outside GitHub.
+
+In the confirmation Pysa groups, ten previous false alarms and three misses were corrected. Ten new false alarms and five misses appeared. The unchanged total of eleven false alarms conceals substantial case turnover. Keep the individual hashed discrepancies for review. Require a fresh blind evaluation on separate held-out projects before broad accuracy claims.

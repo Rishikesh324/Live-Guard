@@ -141,8 +141,21 @@ class ProjectFlow(Heap):
                 local[param.arg] = UNKNOWN
                 if caller is None and param.arg == "self":
                     local[param.arg] = self.allocate(local, param, "object", {})
+            for param, default in self.default_arguments(params):
+                local[param.arg] = local.get(default, UNKNOWN)
             local.update(zip(names, args))
-            local.update(keywords)
+            kw_names = {p.arg for p in (*params.args, *params.kwonlyargs)}
+            if ANY in keywords:
+                for name in kw_names.difference(names[:len(args)]):
+                    local[name] = join((local[name], keywords[ANY]))
+            local.update((k, v) for k, v in keywords.items() if k in kw_names)
+            if params.vararg:
+                extra = args[len(names):]
+                local[params.vararg.arg] = self.allocate(
+                    local, params.vararg, "list", dict(enumerate(extra)), length=len(extra))
+            if params.kwarg:
+                extra = {k: v for k, v in keywords.items() if k not in kw_names}
+                local[params.kwarg.arg] = self.allocate(local, params.kwarg, "dict", extra)
             returns = []
             if self.block(path, function.body, local, returns):
                 returns.append(FIXED)
@@ -283,11 +296,29 @@ class ProjectFlow(Heap):
             self.statement(path, stmt, env)
         send(edges[0], env)
 
+    @staticmethod
+    def default_arguments(params):
+        positional = (*params.posonlyargs, *params.args)
+        yield from zip(reversed(positional), reversed(params.defaults))
+        yield from ((p, d) for p, d in zip(params.kwonlyargs, params.kw_defaults) if d is not None)
+
     def statement(self, path, stmt, env):
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for _, default in self.default_arguments(stmt.args):
+                env[default] = self.expr(path, default, env)
             self.invoke(path, stmt, [], {})
         elif isinstance(stmt, ast.ClassDef):
-            self.block(path, stmt.body, {}, [])
+            local = self.fork(env)
+            self.block(path, stmt.body, local, [])
+            self.charge(len(local))
+            env.update((k, v) for k, v in local.items() if not isinstance(k, str))
+            declared = set()
+            for member in stmt.body:
+                if isinstance(member, (ast.AnnAssign, ast.Assign)):
+                    targets = member.targets if isinstance(member, ast.Assign) else [member.target]
+                    declared.update(n.id for n in targets if isinstance(n, ast.Name))
+            fields = {k: local[k] for k in declared if k in local}
+            env[stmt] = self.allocate(env, stmt, "class", fields, (path, stmt))
         elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             if stmt.value is None:
                 return
@@ -347,7 +378,7 @@ class ProjectFlow(Heap):
         elif isinstance(target, ast.Starred):
             self.bind(target.value, value, env, path)
         elif isinstance(target, (ast.Tuple, ast.List)):
-            exact = value.refs and all(r.kind == "list" for r in value.refs)
+            exact = value.refs and all(r.kind in {"list", "record"} for r in value.refs)
             for i, child in enumerate(target.elts):
                 self.tick()
                 item = self.read(env, value, i) if exact and not isinstance(child, ast.Starred) else value
@@ -365,7 +396,10 @@ class ProjectFlow(Heap):
                 return Value(fixed=True, instruction_role=True)
             return FIXED
         if isinstance(node, ast.Name):
-            return env.get(node.id, UNKNOWN)
+            if node.id in env:
+                return env[node.id]
+            symbol = self.functions[path].get(node.id)
+            return env.get(symbol, UNKNOWN) if isinstance(symbol, ast.ClassDef) else UNKNOWN
         if isinstance(node, ast.NamedExpr):
             value = self.expr(path, node.value, env).at(path, node.lineno)
             if isinstance(node.target, ast.Name):
@@ -455,6 +489,8 @@ class ProjectFlow(Heap):
             if kw.arg is None and arg.refs:
                 fields, _ = self.fields_of(env, arg)
                 keywords.update((k, v) for k, v in fields.items() if isinstance(k, str))
+                if ANY in fields:
+                    keywords[None] = fields[ANY]
             else:
                 keywords[kw.arg] = arg
         receiver = self.expr(path, node.func.value, env) if isinstance(node.func, ast.Attribute) else UNKNOWN
@@ -463,14 +499,19 @@ class ProjectFlow(Heap):
         owners = {r.owner for r in receiver.refs}
         if len(owners) == 1 and not receiver.uncertain and (owner := next(iter(owners))):
             target_path, cls = owner
-            member = self.methods[cls].get(method)
-            if member and not member.decorator_list:
-                resolved = (target_path, member)
-                args.insert(0, receiver)
+            member = self.methods.get(cls, {}).get(method)
+            if member:
+                decorators = {get_attribute_chain(d) for d in member.decorator_list}
+                if decorators in (set(), {"staticmethod"}, {"classmethod"}):
+                    resolved = (target_path, member)
+                    if "classmethod" in decorators:
+                        args.insert(0, env.get(cls, self.globals[target_path].get(cls, UNKNOWN)))
+                    elif not decorators and any(r.kind != "class" for r in receiver.refs):
+                        args.insert(0, receiver)
         if resolved:
             target_path, function = resolved
             actual = [v.at(path, line) for v in args]
-            named = {k: v.at(path, line) for k, v in keywords.items() if k is not None}
+            named = {ANY if k is None else k: v.at(path, line) for k, v in keywords.items()}
             if isinstance(function, ast.ClassDef):
                 init = self.methods[function].get("__init__")
                 if any(get_attribute_chain(b).split(".")[-1] in {"TypedDict", "dict"}
@@ -492,7 +533,10 @@ class ProjectFlow(Heap):
                         fields[ANY] = keywords[None].at(path, line)
                     if len(actual) > len(declared):
                         fields[ANY] = join((*actual[len(declared):], fields.get(ANY, UNKNOWN)))
-                instance = self.allocate(env, node, "object", fields, resolved)
+                record = not init and any(get_attribute_chain(b).split(".")[-1] == "NamedTuple"
+                                          for b in function.bases)
+                instance = self.allocate(env, node, "record" if record else "object", fields,
+                                         resolved, columns=tuple(declared) if record else ())
                 if init:
                     self.invoke(target_path, init, [instance, *actual], named, env, node)
                 return instance
@@ -501,6 +545,22 @@ class ProjectFlow(Heap):
         qualified = canonical(name, self.aliases[path], env)
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
+        if qualified == "collections.namedtuple" and len(node.args) >= 2:
+            fields = node.args[1]
+            names = ()
+            if isinstance(fields, ast.Constant) and isinstance(fields.value, str):
+                names = tuple(fields.value.replace(",", " ").split())
+            elif isinstance(fields, (ast.Tuple, ast.List)):
+                names = tuple(get_string_value(f) for f in fields.elts)
+            if names and all(names):
+                self.charge(len(names))
+                return Value(proof=("record_type", names))
+        factory = env.get(name)
+        if factory and factory.proof and factory.proof[0] == "record_type":
+            columns = factory.proof[1]
+            fields = dict(zip(columns, args))
+            fields.update(keywords)
+            return self.allocate(env, node, "record", fields, columns=columns)
         if qualified == "llm_guard.input_scanners.PromptInjection":
             return Value(proof=("prompt_scanner",))
         if qualified == "llm_guard.scan_prompt":

@@ -34,6 +34,10 @@ The nine core rules run both in the editor and in project scans. The editor also
 
 The 2.0 candidate also follows selected HTTP clients, database result reads, search and retrieval APIs, tool replies, uploads and command-line arguments. [Receiver models](llm_sast/origins.py) use import names and known constructors. The analyzer distinguishes matching scanner verdicts on accepted paths from an unused validation result. Runtime overrides and arbitrary mutation require manual review. See the [per-case comparisons](datasets/README.md) for false alarms and misses.
 
+### Candidate status
+
+The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#follow-up-engine) still reports more missed Pysa observations on the confirmation split than the original engine. Keep the draft under review. First-run results and repeat measurements are recorded separately.
+
 ### Mutable object tracking
 
 Live Guard follows references to ordinary instances, lists and dictionaries through assignments, selected local calls and returns. A write to one known field replaces its previous value. Possible writes to several targets retain earlier evidence. Nested aliases, shallow copies, standard deep copies, cycles, selected list and mapping operations, and later overwrites have regression tests. Dynamic keys can affect several fields. Descriptors, mutation by unknown libraries, inheritance, custom copy hooks, arbitrary reflection and effects between threads can still require manual review.
@@ -67,6 +71,9 @@ python -m pip install -r requirements.txt
 python -B tools/validate.py
 python -B datasets/check_sdk.py
 python -B datasets/independent.py --check datasets/expected-v2.json
+python -B datasets/blind.py baseline --check datasets/blind-current.json
+python -B datasets/blind.py confirmation --check datasets/confirmation-current.json
+python -B datasets/compare.py
 python -m llm_sast.main sample_projects/vulnerable_app --json --html
 python vscode/build.py
 python vscode/verify.py

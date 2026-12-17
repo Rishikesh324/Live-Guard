@@ -37,20 +37,21 @@ def compare(before, after):
     return outcomes
 
 
-def paired(prefix):
+def paired(prefix, version="after"):
     def read(suffix):
         return json.loads((HERE / f"{prefix}-{suffix}.json").read_text(encoding="utf8"))
-    return compare(read("before"), read("after"))
+    return compare(read("before"), read(version))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--release", action="store_true",
                         help="Fail when either error count increases in any comparison")
+    parser.add_argument("--first", action="store_true", help="Show the original frozen comparison")
     args = parser.parse_args()
     failed = False
     for suite in ("blind", "confirmation"):
-        for repo, difference in paired(suite).items():
+        for repo, difference in paired(suite, "after" if args.first else "current").items():
             print(suite, repo, json.dumps(difference, sort_keys=True))
             failed |= difference["regression"]
     if failed:
