@@ -15,10 +15,11 @@ from typing import Dict, List, Optional
 from llm_sast.config import ScanConfig
 from llm_sast.correlation import CorrelationResult, correlate
 from llm_sast.detector import DetectionResult, detect
-from llm_sast.parser import ParseResult, parse_directory, parse_file
+from llm_sast.parser import ParseResult, parse_directory, parse_files
 from llm_sast.report import generate_console_report, generate_html_report, generate_json_report
 from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import SeverityLevel
+from llm_sast.sarif import generate_sarif_report
 from llm_sast.utils import Finding, setup_logging
 
 logger = logging.getLogger("llm_sast")
@@ -58,6 +59,10 @@ class ScanResult:
         """Total number of security findings."""
         return self.detection_result.total_findings
 
+    @property
+    def complete(self) -> bool:
+        return bool(self.files_parsed and not self.parse_errors and not self.detection_result.errors)
+
     def severity_counts(self) -> Dict[SeverityLevel, int]:
         """Count findings by severity level."""
         return self.detection_result.severity_counts()
@@ -68,6 +73,7 @@ class ScanResult:
         return {
             "scan_metadata": {
                 "target_path": self.target_path,
+                "complete": self.complete,
                 "files_scanned": self.files_scanned,
                 "files_parsed": self.files_parsed,
                 "parse_errors": self.parse_errors,
@@ -82,7 +88,7 @@ class ScanResult:
             "errors": [{"file": r.filepath, "message": r.error} for r in self.parse_results if r.error]
                       + [{"file": f, "message": msg} for f, msg in self.detection_result.errors],
             "files": [r.filepath for r in self.parse_results],
-            "risk_assessment": self.correlation.to_dict(),
+            "risk_assessment": self.correlation.to_dict() if self.complete else None,
             "findings": [f.to_dict() for f in self.findings],
         }
 
@@ -129,8 +135,12 @@ class Scanner:
             )
         else:
             paths = dict.fromkeys(Path(name).resolve() for name in selected_files)
-            parse_results = [parse_file(str(path)) for path in paths]
+            parse_results = parse_files(list(paths))
 
+        return self.analyze_snapshots(parse_results, str(target), start_time)
+
+    def analyze_snapshots(self, parse_results, target, start_time):
+        """Run core checks on disk or upload snapshots with identical coverage semantics."""
         files_scanned = len(parse_results)
         files_parsed = sum(1 for r in parse_results if r.success)
         parse_errors = files_scanned - files_parsed
@@ -179,6 +189,9 @@ class Scanner:
         """
         # Always generate console summary
         generate_console_report(scan_result)
+
+        if self.config.generate_sarif:
+            generate_sarif_report(scan_result, Path(self.config.output_dir) / "llm_sast_report.sarif")
 
         # Optional JSON report
         if self.config.generate_json:

@@ -46,6 +46,7 @@ class Finding:
     rule_id: str
     code_snippet: str = ""
     flow: List[int] = field(default_factory=list)
+    locations: List[tuple[str, int]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize the finding to a plain dictionary for JSON output."""
@@ -61,6 +62,7 @@ class Finding:
             "rule_id": self.rule_id,
             "code_snippet": self.code_snippet,
             "flow": self.flow,
+            "locations": [{"file": path, "line": line} for path, line in self.locations],
         }
 
 
@@ -78,6 +80,7 @@ DEFAULT_EXCLUDE_DIRS: Set[str] = {
 def discover_python_files(
     target_path: str,
     exclude_dirs: Optional[Set[str]] = None,
+    *, errors: Optional[List[str]] = None,
 ) -> List[str]:
     """Recursively discover all Python files under the target path.
 
@@ -103,11 +106,17 @@ def discover_python_files(
 
     python_files: List[str] = []
 
-    for root, dirs, files in os.walk(target):
+    def failed(exc):
+        if errors is not None:
+            errors.append(exc.filename or str(target))
+
+    for root, dirs, files in os.walk(target, onerror=failed):
         # Filter out excluded directories in-place to prevent traversal
         dirs[:] = [
-            d for d in dirs
+            d for d in sorted(dirs)
             if d not in exclude_dirs and not d.endswith(".egg-info")
+            and not (Path(root) / d).is_symlink()
+            and not getattr(os.path, "isjunction", lambda p: False)(Path(root) / d)
         ]
 
         for filename in sorted(files):
@@ -139,6 +148,12 @@ def get_source_line(filepath: str, line_number: int) -> str:
     except (OSError, IOError):
         pass
     return ""
+
+
+def indexed_nodes(tree):
+    """Return the parse-time index or walk caller-supplied ASTs directly."""
+    nodes = getattr(tree, "_guard_nodes", None)
+    return nodes if nodes is not None else ast.walk(tree)
 
 
 def get_attribute_chain(node: ast.AST) -> str:

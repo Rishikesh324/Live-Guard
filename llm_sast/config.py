@@ -36,6 +36,8 @@ OPENAI_PATTERN = ProviderPattern(
         "chat.completions.create",
         "ChatCompletion.create",
         "responses.create",
+        "responses.stream",
+        "chat.completions.stream",
         "completions.create",
     ],
     key_param_names=["api_key"],
@@ -67,6 +69,7 @@ ANTHROPIC_PATTERN = ProviderPattern(
     client_classes=["Anthropic", "AsyncAnthropic"],
     chat_methods=[
         "messages.create",
+        "messages.stream",
         "completions.create",
         "complete",
     ],
@@ -215,6 +218,7 @@ class ScanConfig:
     output_dir: str = "./llm_sast_reports"
     generate_json: bool = False
     generate_html: bool = False
+    generate_sarif: bool = False
     verbose: bool = False
     exclude_dirs: List[str] = field(default_factory=lambda: [
         "__pycache__", ".git", ".venv", "venv", "env",

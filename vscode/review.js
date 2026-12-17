@@ -37,9 +37,10 @@ function createReview(context, jobs) {
           parent.children = []
           const lines = item.flow || [item.line]
           lines.forEach((line,index) => {
+            const output = item.rule === 'LLM-SEC-005'
             const label = lines.length === 1 ? 'Go to finding' :
-              index === 0 ? 'External input' : index === lines.length-1 ?
-                (item.rule === 'AGENT-001' ? 'Agent call' : 'Model request') : 'Assignment'
+              index === 0 ? (output ? 'Model response' : 'External input') : index === lines.length-1 ?
+                (output ? 'Sensitive operation' : item.rule === 'AGENT-001' ? 'Agent call' : 'Model request') : 'Flow step'
             const step = row(label,lines.length === 1 ? 'go-to-file' : 'arrow-right','liveGuard.jump',[entry,line])
             step.description = 'L' + line
             parent.children.push(step)

@@ -2,7 +2,7 @@
 
 Review Python LLM integrations directly in VS Code. Live Guard analyzes OpenAI, Anthropic and Gemini calls, follows external input into prompts, and reports risks using the OWASP Top 10 for LLM Applications 2026. It runs offline with Python 3.11 or later and desktop VS Code 1.85 or later.
 
-**Version 1.5.0** shows the current identifier in Problems. Open **Why this matters** or a report to compare the 2025 label used in earlier releases. For example, Improper Output Handling moved from LLM05 to LLM10. Each finding counts once. [OWASP 2026 categories](https://genai.owasp.org/top-10-for-llm-applications-2026/)
+**Version 1.6.0** adds branch and helper tracing, cross-file project reports, streaming request checks and SARIF export. Open **Why this matters** or a report to compare the 2025 label used in earlier releases. For example, Improper Output Handling moved from LLM05 to LLM10. Each finding counts once. [OWASP 2026 categories](https://genai.owasp.org/top-10-for-llm-applications-2026/)
 
 ## Review a file
 
@@ -16,7 +16,7 @@ Click the Live Guard shield and choose **Scan files and view report…**. Select
 
 ## Export a project report
 
-Save the files you want to include. Open the Command Palette and run **Live Guard: Export Project Security Report**. Choose the workspace folder if prompted, select HTML or JSON and choose a filename. Reports include the nine core security rules and identify incomplete analysis. They may contain local paths and source excerpts. Review them before sharing.
+Save the files you want to include. Open the Command Palette and run **Live Guard: Export Project Security Report**. Choose the workspace folder if prompted, select HTML, JSON or SARIF and choose a filename. Reports include the nine core security rules and identify incomplete analysis. HTML and JSON include local paths. SARIF uses project-relative locations. Incomplete scans withhold the score. Review them before sharing.
 
 ## Ask a local model
 
@@ -26,6 +26,6 @@ Deterministic findings and built-in fixes work independently of the model. To ge
 
 ## Analysis scope
 
-Live checks accept local or unsaved Python documents up to 256 KiB and pause while syntax is incomplete. Project scans read saved Python files, skip common dependency and build directories, and analyze each file separately. Cross-file aliases, complex control flow and runtime behavior require manual review. Supplemental SQL and agent diagnostics appear in the current-file review. The extension has no telemetry or source-history store.
+Live checks accept local or unsaved Python documents up to 256 KiB and pause while syntax is incomplete. Project scans read saved Python files, skip common dependency and build directories, and trace direct calls to local functions across included Python files. The editor uses one file at a time. Complex control flow, dynamic imports and runtime behavior require manual review. Per-project limits are 5,000 files, 32 MiB of UTF-8 text and 750,000 AST nodes. Per-file project scans accept 1 MiB. Live checks show at most 500 findings and offer up to eight previews at a time. Supplemental SQL and agent diagnostics appear in the current-file review. The extension has no telemetry or source-history store.
 
 If Python cannot be found, set **Live Guard: Python** to the full interpreter path in User Settings and run **Live Guard: Check Current File**. For source, issue reports and release instructions, visit the [Live Guard repository](https://github.com/Rishikesh324/Live-Guard).

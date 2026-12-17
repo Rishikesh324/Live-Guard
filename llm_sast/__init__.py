@@ -5,5 +5,5 @@ Detects insecure integration patterns in Python applications that use
 Large Language Model APIs (OpenAI, Google Gemini, Anthropic Claude).
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 __author__ = "LLM-SAST Research Team"

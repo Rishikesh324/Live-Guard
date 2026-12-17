@@ -176,8 +176,7 @@ class TestSecureAppScan:
     def test_minimal_high_findings(self) -> None:
         """Secure app should have very few HIGH findings."""
         counts = self.result.severity_counts()
-        # Allow some low/medium from heuristics, but no critical
-        assert counts.get(SeverityLevel.CRITICAL, 0) == 0
+        assert counts.get(SeverityLevel.HIGH, 0) == 0
 
     def test_secure_app_high_score(self) -> None:
         """Secure app should have a project score above 70."""

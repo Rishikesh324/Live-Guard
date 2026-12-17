@@ -10,6 +10,7 @@ Generates three report formats:
 import html
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
 
@@ -45,7 +46,7 @@ def generate_console_report(scan_result: ScanResultType) -> None:
     # Banner
     separator = "=" * 52
     print(f"\n{separator}")
-    print("  LLM-SAST — Scan Complete")
+    print("  LLM-SAST - Scan complete" if scan_result.complete else "  LLM-SAST - Incomplete analysis")
     print(separator)
     print(f"  Files Scanned  : {scan_result.files_scanned}")
     print(f"  Files Parsed   : {scan_result.files_parsed}")
@@ -65,7 +66,7 @@ def generate_console_report(scan_result: ScanResultType) -> None:
     print(separator)
 
     # Risk Assessment section
-    if hasattr(scan_result, 'correlation'):
+    if scan_result.complete:
         corr = scan_result.correlation
         print()
         print(f"  +-- Risk Assessment -------------------------+")
@@ -92,7 +93,8 @@ def generate_console_report(scan_result: ScanResultType) -> None:
         print(separator)
 
     if not findings:
-        print("\n  ✓ No security findings detected.\n")
+        print("No security findings in analyzed files." if scan_result.complete else
+              "No security findings reported. Analysis incomplete.")
         return
 
     # Detailed findings
@@ -145,12 +147,20 @@ def generate_json_report(
     report_data = scan_result.to_dict()
     report_data["report_format"] = "LLM-SAST JSON Report v1.0"
 
-    path = Path(output_path).resolve()
+    return write_report(output_path, json.dumps(report_data, indent=2, ensure_ascii=False))
+
+
+def write_report(output_path, content):
+    """Publish a complete UTF-8 file. Replacing a symlink must not write through it."""
+    path = Path(output_path).absolute()
     path.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, indent=2, ensure_ascii=False)
-
+    temporary = tempfile.NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf8", delete=False)
+    try:
+        with temporary:
+            temporary.write(content)
+        os.replace(temporary.name, path)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)
     return str(path)
 
 
@@ -601,9 +611,10 @@ def generate_html_report(
         escaped_rec = html.escape(finding.recommendation)
         filename = finding.filename
 
-        snippet_html = ""
+        trace = " &rarr; ".join(f"{html.escape(path)}:{line}" for path, line in finding.locations)
+        snippet_html = f'<p>Flow: {trace}</p>' if trace else ""
         if escaped_snippet:
-            snippet_html = f'<div class="code-snippet">{escaped_snippet}</div>'
+            snippet_html += f'<div class="code-snippet">{escaped_snippet}</div>'
 
         findings_parts.append(
             f'<div class="finding-card" style="border-left-color:{color};">'
@@ -627,6 +638,9 @@ def generate_html_report(
         '✅ No security findings detected.</p>'
     )
 
+    if not findings and not scan_result.complete:
+        findings_html = "<p>No security findings reported. Analysis incomplete.</p>"
+
     # Target path — use basename for display
     target_display = os.path.basename(scan_result.target_path) or scan_result.target_path
 
@@ -636,7 +650,7 @@ def generate_html_report(
 
     # Risk Assessment HTML
     risk_assessment_html = ""
-    if hasattr(scan_result, 'correlation'):
+    if scan_result.complete:
         corr = scan_result.correlation
         score = corr.project_score
         risk = html.escape(corr.risk_level)
@@ -694,6 +708,8 @@ def generate_html_report(
     errors = [f"{r.filepath}: {r.error}" for r in scan_result.parse_results if r.error]
     errors.extend(msg for _, msg in scan_result.detection_result.errors)
     analysis_notice = ""
+    if not scan_result.complete and not errors:
+        errors.append("No Python files analyzed or scan coverage incomplete.")
     if errors:
         analysis_notice = "<details open><summary>Incomplete analysis</summary><ul>" + "".join(
             "<li>" + html.escape(error) + "</li>" for error in errors) + "</ul></details>"
@@ -722,9 +738,4 @@ def generate_html_report(
         risk_assessment_html=risk_assessment_html,
     )
 
-    path = Path(output_path).resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(html_content)
-
-    return str(path)
+    return write_report(output_path, html_content)

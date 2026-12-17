@@ -99,7 +99,9 @@ def test_benchmark_owasp_editions(tmp_path):
     pairs = Counter((item["owasp_category"].split()[0], item["owasp_category_2025"].split()[0])
                     for item in data["findings"])
     assert pairs == {
-        ("LLM01:2026", "LLM01:2025"): 11,
+        # A fixed interpolation is no longer a prompt risk. External user
+        # content receives one input review instead of a second injection alert.
+        ("LLM01:2026", "LLM01:2025"): 9,
         ("LLM02:2026", "LLM02:2025"): 18,
         ("LLM03:2026", "LLM06:2025"): 1,
         ("LLM06:2026", "LLM10:2025"): 7,

@@ -98,8 +98,9 @@ function renderFileList() {
         tag.className = "file-tag";
         tag.innerHTML = `
             <span>&#128196; ${escapeHtml(file.name)}</span>
-            <span class="remove-file" onclick="removeFile(${i})">&times;</span>
+            <button type="button" class="remove-file" aria-label="Remove file">&times;</button>
         `;
+        tag.querySelector(".remove-file").addEventListener("click", () => removeFile(i));
         fileList.appendChild(tag);
     });
     scanBtn.disabled = selectedFiles.length === 0 && codeInput.value.trim().length === 0;
@@ -260,218 +261,37 @@ function renderSummaryCards(data) {
 // Charts
 // ============================================================
 
-let chartInstances = {};
+function renderCharts(data) {
+    const files = Object.entries(data.findings_by_file).map(([name, items]) => [name, items.length]);
+    renderBars("severityChart", Object.entries(data.severity_counts));
+    renderBars("owaspChart", Object.entries(data.owasp_breakdown));
+    renderBars("fileChart", files);
+    renderBars("riskChart", Object.entries(data.risk_breakdown));
+}
 
-function destroyChart(id) {
-    if (chartInstances[id]) {
-        chartInstances[id].destroy();
-        delete chartInstances[id];
+function renderBars(id, entries) {
+    const container = document.getElementById(id);
+    container.replaceChildren();
+    const max = Math.max(1, ...entries.map(([, value]) => value));
+    if (!entries.length) container.textContent = "No matches";
+    for (const [label, value] of entries.sort((a, b) => b[1] - a[1])) {
+        const row = document.createElement("div");
+        const name = document.createElement("span");
+        const count = document.createElement("strong");
+        const bar = document.createElement("div");
+        name.textContent = label;
+        count.textContent = value;
+        bar.className = "result-bar";
+        bar.style.width = String(value / max * 100) + "%";
+        bar.style.background = SEVERITY_COLORS[label] || "#4f46e5";
+        row.append(name, count, bar);
+        container.append(row);
     }
 }
 
-function renderCharts(data) {
-    renderSeverityChart(data.severity_counts);
-    renderOwaspChart(data.owasp_breakdown);
-    renderFileChart(data.findings_by_file);
-    renderRiskBreakdownChart(data.risk_breakdown);
-}
-
-function renderSeverityChart(counts) {
-    destroyChart("severityChart");
-    const ctx = document.getElementById("severityChart").getContext("2d");
-    const labels = Object.keys(counts);
-    const values = Object.values(counts);
-    const colors = labels.map((l) => SEVERITY_COLORS[l] || "#6b7280");
-
-    chartInstances["severityChart"] = new Chart(ctx, {
-        type: "doughnut",
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    data: values,
-                    backgroundColor: colors,
-                    borderColor: "#ffffff",
-                    borderWidth: 3,
-                    hoverOffset: 8,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: "65%",
-            plugins: {
-                legend: {
-                    position: "bottom",
-                    labels: {
-                        color: "#475569",
-                        padding: 16,
-                        font: { family: "Inter", size: 12, weight: 600 },
-                        usePointStyle: true,
-                        pointStyle: "rectRounded",
-                    },
-                },
-            },
-        },
-    });
-}
-
-function renderOwaspChart(breakdown) {
-    destroyChart("owaspChart");
-    const ctx = document.getElementById("owaspChart").getContext("2d");
-    const labels = Object.keys(breakdown);
-    const values = Object.values(breakdown);
-
-    chartInstances["owaspChart"] = new Chart(ctx, {
-        type: "bar",
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: "Findings",
-                    data: values,
-                    backgroundColor: "rgba(99, 102, 241, 0.6)",
-                    borderColor: "#6366f1",
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    barPercentage: 0.7,
-                },
-            ],
-        },
-        options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-            },
-            scales: {
-                x: {
-                    ticks: { color: "#64748b", font: { size: 11 } },
-                    grid: { color: "rgba(203, 213, 225, 0.6)" },
-                },
-                y: {
-                    ticks: {
-                        color: "#475569",
-                        font: { size: 11, family: "Inter" },
-                    },
-                    grid: { display: false },
-                },
-            },
-        },
-    });
-}
-
-function renderFileChart(byFile) {
-    destroyChart("fileChart");
-    const ctx = document.getElementById("fileChart").getContext("2d");
-    const labels = Object.keys(byFile);
-    const values = labels.map((f) => byFile[f].length);
-
-    const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-    gradient.addColorStop(0, "rgba(168, 85, 247, 0.7)");
-    gradient.addColorStop(1, "rgba(99, 102, 241, 0.3)");
-
-    chartInstances["fileChart"] = new Chart(ctx, {
-        type: "bar",
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: "Findings",
-                    data: values,
-                    backgroundColor: gradient,
-                    borderColor: "#a855f7",
-                    borderWidth: 1,
-                    borderRadius: 6,
-                    barPercentage: 0.6,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-            },
-            scales: {
-                x: {
-                    ticks: {
-                        color: "#475569",
-                        font: { size: 11, family: "Inter" },
-                    },
-                    grid: { display: false },
-                },
-                y: {
-                    ticks: {
-                        color: "#64748b",
-                        font: { size: 11 },
-                        stepSize: 1,
-                    },
-                    grid: { color: "rgba(203, 213, 225, 0.6)" },
-                },
-            },
-        },
-    });
-}
-
-function renderRiskBreakdownChart(breakdown) {
-    destroyChart("riskChart");
-    const ctx = document.getElementById("riskChart").getContext("2d");
-    const labels = Object.keys(breakdown);
-    const values = Object.values(breakdown);
-
-    chartInstances["riskChart"] = new Chart(ctx, {
-        type: "polarArea",
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    data: values,
-                    backgroundColor: [
-                        "rgba(220, 38, 38, 0.5)",
-                        "rgba(234, 88, 12, 0.5)",
-                        "rgba(202, 138, 4, 0.5)",
-                        "rgba(37, 99, 235, 0.5)",
-                        "rgba(107, 114, 128, 0.5)",
-                        "rgba(168, 85, 247, 0.5)",
-                        "rgba(16, 185, 129, 0.5)",
-                        "rgba(245, 158, 11, 0.5)",
-                        "rgba(99, 102, 241, 0.5)",
-                    ],
-                    borderColor: "#ffffff",
-                    borderWidth: 2,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: "bottom",
-                    labels: {
-                        color: "#475569",
-                        padding: 12,
-                        font: { family: "Inter", size: 10, weight: 500 },
-                        usePointStyle: true,
-                    },
-                },
-            },
-            scales: {
-                r: {
-                    ticks: { display: false },
-                    grid: { color: "rgba(203, 213, 225, 0.6)" },
-                },
-            },
-        },
-    });
-}
-
-// ============================================================
-// Findings
-// ============================================================
+document.querySelectorAll(".filter-btn").forEach(button => {
+    button.addEventListener("click", () => filterFindings(button.dataset.filter));
+});
 
 let allFindings = [];
 let activeFilter = "ALL";
@@ -550,7 +370,3 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
-
-// Make filterFindings available globally for onclick
-window.filterFindings = filterFindings;
-window.removeFile = removeFile;

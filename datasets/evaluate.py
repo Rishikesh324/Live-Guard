@@ -13,8 +13,8 @@ def evaluate(cases):
     for case in cases:
         for variant in ("expectedMatch", "expectedClear"):
             result = analyze(case[variant])
-            if "pending" in result:
-                raise ValueError(f"Invalid Python in {case['name']} ({variant})")
+            if "pending" in result or "error" in result:
+                raise ValueError(f"Incomplete analysis in {case['name']} ({variant})")
             matched = any(item["rule"] == case["rule"] for item in result["items"])
             if variant == "expectedMatch":
                 tp += matched

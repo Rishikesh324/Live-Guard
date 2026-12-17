@@ -2,9 +2,13 @@
 
 Use the manual upload route for your first release. You need a Microsoft account, access to the publisher that will own the listing, and the tested VSIX file. You can upload the package in your browser without creating a personal access token.
 
+## Candidate verification
+
+Keep the Python package and extension versions aligned. Run `python -B tools/validate.py` and `python -B datasets/check_sdk.py`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Use the candidate branch artifact until its commit reaches main. Publishing requires a separate maintainer decision.
+
 ## 1. Check the package and account
 
-The repository's installable file is **LiveGuard.vsix**. Version **1.5.0** uses publisher ID **nandipati-rishikesh-reddy** and extension ID **live-guard-python-llm**, taken from the project's previous Marketplace build. A package containing this ID does not establish ownership of the publisher.
+The repository's installable file is **LiveGuard.vsix**. Version **1.6.0** uses publisher ID **nandipati-rishikesh-reddy** and extension ID **live-guard-python-llm**, taken from the project's previous Marketplace build. A package containing this ID does not establish ownership of the publisher.
 
 1. Sign in at [Manage publishers and extensions](https://marketplace.visualstudio.com/manage).
 2. If **nandipati-rishikesh-reddy** appears in your publisher list, select it. Otherwise use **Create publisher**, enter your display name and an available publisher ID, and complete the form. Copy the exact ID. The visible display name and the publisher ID serve different purposes.
@@ -14,7 +18,7 @@ The repository's installable file is **LiveGuard.vsix**. Version **1.5.0** uses 
 ## 2. Install the exact file you will upload
 
 1. In desktop VS Code select **Profiles → Create a Temporary Profile** from the Command Palette, or use a separate test profile.
-2. Open Extensions with **Ctrl+Shift+X**. In its **…** menu select **Install from VSIX** and select **LiveGuard.vsix**. Confirm that the installed version is **1.5.0**.
+2. Open Extensions with **Ctrl+Shift+X**. In its **…** menu select **Install from VSIX** and select **LiveGuard.vsix**. Confirm that the installed version is **1.6.0**.
 3. Open the repository's `sample_projects/vulnerable_app` folder in that profile and open a Python file. The fixture is intended for static inspection. Open the shield, select a finding and follow its line reference.
 4. Run **Live Guard: Export Project Security Report**, select HTML, save the report and open it. Repeat with JSON if desired. If Python is missing, choose **Preferences: Open User Settings**, find **Live Guard: Python** and enter the full path to Python 3.11 or later.
 5. For an automated check, run `python vscode/verify.py` from the repository root. If you built an alternate file, pass its path as the argument. The verifier uses a separate profile.
@@ -29,6 +33,6 @@ The repository's installable file is **LiveGuard.vsix**. Version **1.5.0** uses 
 
 ## 4. Publish an update
 
-Keep the same publisher and extension IDs. Increase `version` in `vscode/package.json` (for example, from `1.5.0` to `1.5.1`), update the user-facing README where appropriate, run the tests and rebuild the VSIX. In Marketplace management, use the existing listing's **Update** action and upload the higher version. Verify the published version in VS Code.
+Keep the same publisher and extension IDs. Increase `version` in `vscode/package.json` (for example, from `1.6.0` to `1.6.1`), update the user-facing README where appropriate, run the tests and rebuild the VSIX. In Marketplace management, use the existing listing's **Update** action and upload the higher version. Verify the published version in VS Code.
 
 [Microsoft's extension publishing documentation](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)

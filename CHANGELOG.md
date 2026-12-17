@@ -1,0 +1,15 @@
+# Live Guard changelog
+
+## 1.6.0 candidate
+
+Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process editor checks on openai_app.py and nine parse-and-detect passes on the five vulnerable fixtures. They exclude interpreter startup, rendering and the editor delay. Small timing differences may be noise. See [release gates](ROADMAP.md) for methodology. All rows passed local validation.
+
+| Phase | Tests | Fixture alerts | Editor ms | Five files ms | Change |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 245 | 41 | 1.98 | 13.49 | Recorded baseline and added repeatable package, security and quality checks. Six existing pairs cover just one rule each. |
+| 2 | 250 | 41 | 2.12 | 11.72 | Unified rule execution and incomplete-scan handling. Omitted raw source lines. |
+| 3 | 269 | 39 | 2.99 | 9.74 | Added branch, helper, module and output traces. Removed fixed interpolation and a duplicate injection warning. |
+| 4 | 278 | 39 | 1.74 | 10.00 | Added 192 rewrite checks, concurrent isolation tests and a pinned SDK dataset. Covered stream and raw-response calls. |
+| 5 | 286 | 39 | 1.47 | 8.27 | Reused AST indexes and bounded preview, analysis and editor concurrency costs. |
+| 6 | 291 | 39 | 0.92 | 7.25 | Added SARIF, atomic report writes, local charts, host and request controls and CI dependency checks. |
+| 7 | 296 | 39 | 1.00 | 8.50 | Built 1.6.0. Added typed key and Responses fixes, evidence labels, recovery checks and weekly CI. Windows desktop passed. |
