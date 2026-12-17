@@ -171,6 +171,10 @@ class ProjectFlow:
         """Return whether execution may continue past this block."""
         for stmt in body:
             self.tick()
+            if isinstance(stmt, (ast.If, ast.Try, ast.TryStar, ast.For, ast.AsyncFor, ast.While, ast.Match)):
+                paths = 2 + len(getattr(stmt, "cases", ())) + len(getattr(stmt, "handlers", ()))
+                self.remaining -= paths * len(env)
+                self.tick()
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 self.invoke(path, stmt, [], {})
             elif isinstance(stmt, ast.ClassDef):

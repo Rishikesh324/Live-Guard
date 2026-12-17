@@ -7,13 +7,13 @@ from llm_sast.owasp import OWASPCategory
 from llm_sast.rules import _is_llm_api_call
 from llm_sast.detector import detect
 from llm_sast.parser import parse_source
-from llm_sast.utils import get_attribute_chain
+from llm_sast.utils import get_attribute_chain, indexed_nodes
 from llm_sast.integrations import agent_findings, database_findings
 
 # Only offer replacements where we can identify a single literal credential.
 def key_patch(tree, source, line):
     candidates = []
-    for node in ast.walk(tree):
+    for node in indexed_nodes(tree):
         if getattr(node, "lineno", None) != line:
             continue
         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
@@ -67,7 +67,7 @@ def prompt_paths(result):
 
 
 def token_patch(tree, source, line):
-    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+    calls = [node for node in indexed_nodes(tree) if isinstance(node, ast.Call)
              and node.lineno == line and _is_llm_api_call(node)]
     if len(calls) != 1:
         return None
@@ -96,6 +96,10 @@ def token_patch(tree, source, line):
             "preview": f"Set {parameter}=512. Check model support and adjust the limit to your budget."}
 
 
+MAX_DIAGNOSTICS = 500
+MAX_PREVIEWS = 8
+
+
 def analyze(source):
     parsed = parse_source(source)
     if parsed.pending:
@@ -108,13 +112,18 @@ def analyze(source):
     try:
         items.extend(prompt_paths(result))
         items.extend(agent_findings(tree))
-        items.extend(database_findings(tree, source))
+        items.extend(database_findings(tree, source, MAX_PREVIEWS))
     except (ValueError, RecursionError, OverflowError):
         result.errors.append(("", "Supplementary checks incomplete"))
+    attempts = MAX_PREVIEWS - sum(bool(item["patch"]) for item in items)
     for finding in result.findings:
         line = finding.line_number
-        patch = key_patch(tree, source, line) if finding.rule_id == "LLM-SEC-001" else None
-        if finding.rule_id == "LLM-SEC-009" and "without max_tokens" in finding.description:
+        patch = None
+        if attempts and finding.rule_id == "LLM-SEC-001":
+            attempts -= 1
+            patch = key_patch(tree, source, line)
+        elif attempts and finding.rule_id == "LLM-SEC-009" and "without max_tokens" in finding.description:
+            attempts -= 1
             patch = token_patch(tree, source, line)
         items.append(dict(line=line, rule=finding.rule_id, title=finding.vulnerability,
                           severity=finding.severity.name, owasp=finding.owasp_category.value,
@@ -128,7 +137,13 @@ def analyze(source):
             item["owasp_2025"] = category.label_2025
         elif item["rule"] == "SQL-001":
             item["owasp"] = "CWE-89 (supplementary SQL check)"
+    truncated = len(items) > MAX_DIAGNOSTICS
+    if truncated:
+        ranking = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "REVIEW": 4}
+        items = sorted(items, key=lambda i: ranking[i["severity"]])[:MAX_DIAGNOSTICS]
     output = {"items": sorted(items, key=lambda item: item["line"])}
+    if truncated:
+        output["error"] = "Showing 500 findings. Use a project scan for all core rules."
     if result.errors:
         output["error"] = "Incomplete analysis. One or more checks failed."
     return output

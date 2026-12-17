@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 from llm_sast.config import ScanConfig
 from llm_sast.correlation import CorrelationResult, correlate
 from llm_sast.detector import DetectionResult, detect
-from llm_sast.parser import ParseResult, parse_directory, parse_file
+from llm_sast.parser import ParseResult, parse_directory, parse_files
 from llm_sast.report import generate_console_report, generate_html_report, generate_json_report
 from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import SeverityLevel
@@ -134,7 +134,7 @@ class Scanner:
             )
         else:
             paths = dict.fromkeys(Path(name).resolve() for name in selected_files)
-            parse_results = [parse_file(str(path)) for path in paths]
+            parse_results = parse_files(list(paths))
 
         files_scanned = len(parse_results)
         files_parsed = sum(1 for r in parse_results if r.success)

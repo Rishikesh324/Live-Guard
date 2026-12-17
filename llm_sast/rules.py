@@ -31,6 +31,7 @@ from llm_sast.severity import SeverityLevel
 from llm_sast.utils import (
     Finding,
     get_attribute_chain,
+    indexed_nodes,
     get_string_value,
     is_fstring,
     find_keyword_arg,
@@ -101,7 +102,7 @@ class Rule(ABC):
 
 def _file_imports_llm(tree: ast.Module) -> bool:
     """Check whether an AST imports any known LLM provider module."""
-    for node in ast.walk(tree):
+    for node in indexed_nodes(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if any((alias.name == m or alias.name.startswith(m + ".")) for m in ALL_LLM_MODULES):
@@ -118,7 +119,12 @@ def _file_imports_llm(tree: ast.Module) -> bool:
 
 def _get_all_call_nodes(tree: ast.Module) -> List[ast.Call]:
     """Return all Call nodes in the AST."""
-    return [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    return [n for n in indexed_nodes(tree) if isinstance(n, ast.Call)]
+
+
+METHOD_NAMES = frozenset(method.lower() for provider in LLM_PROVIDERS for method in provider.chat_methods)
+METHOD_SUFFIXES = tuple("." + method for method in METHOD_NAMES)
+KEY_NAMES = {name.lower() for name in API_KEY_VARIABLE_NAMES}
 
 
 def _is_llm_api_call(node: ast.Call) -> bool:
@@ -127,10 +133,8 @@ def _is_llm_api_call(node: ast.Call) -> bool:
     chain_lower = chain.lower()
     for wrapper in (".with_raw_response.", ".with_streaming_response."):
         chain_lower = chain_lower.replace(wrapper, ".")
-    for provider in LLM_PROVIDERS:
-        for method in provider.chat_methods:
-            if chain_lower == method.lower() or chain_lower.endswith("." + method.lower()):
-                return True
+    if chain_lower in METHOD_NAMES or chain_lower.endswith(METHOD_SUFFIXES):
+        return True
     # Also check if calling a known client class constructor
     if isinstance(node.func, ast.Attribute):
         if node.func.attr in ALL_CLIENT_CLASSES:
@@ -177,7 +181,7 @@ class HardcodedAPIKeyRule(Rule):
         findings: List[Finding] = []
         seen_lines: Set[int] = set()
 
-        for node in ast.walk(ast_tree):
+        for node in indexed_nodes(ast_tree):
             # Check string assignments: api_key = "sk-..."
             if isinstance(node, ast.Assign):
                 for target in node.targets:
@@ -187,7 +191,7 @@ class HardcodedAPIKeyRule(Rule):
                     elif isinstance(target, ast.Attribute):
                         target_name = target.attr.lower()
 
-                    if target_name in {n.lower() for n in API_KEY_VARIABLE_NAMES}:
+                    if target_name in KEY_NAMES:
                         str_val = get_string_value(node.value)
                         if str_val and len(str_val) > 8:
                             line = node.lineno
@@ -315,7 +319,7 @@ class UnsafeSystemPromptRule(Rule):
         if not _file_imports_llm(ast_tree):
             return findings
 
-        for node in ast.walk(ast_tree):
+        for node in indexed_nodes(ast_tree):
             if not isinstance(node, ast.Call):
                 continue
 
@@ -460,7 +464,7 @@ class SensitiveDataLeakageRule(Rule):
     def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
         findings: List[Finding] = []
 
-        for node in ast.walk(ast_tree):
+        for node in indexed_nodes(ast_tree):
             if not isinstance(node, ast.Call):
                 continue
 
@@ -557,7 +561,7 @@ class ExcessiveToolPermissionsRule(Rule):
     def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
         findings: List[Finding] = []
 
-        for node in ast.walk(ast_tree):
+        for node in indexed_nodes(ast_tree):
             if not isinstance(node, ast.Call):
                 continue
 
@@ -657,7 +661,7 @@ class PromptLoggingRule(Rule):
 
         all_patterns = self.PROMPT_VAR_PATTERNS | self.RESPONSE_VAR_PATTERNS
 
-        for node in ast.walk(ast_tree):
+        for node in indexed_nodes(ast_tree):
             if not isinstance(node, ast.Call):
                 continue
 
@@ -761,7 +765,7 @@ class CostAbuseRule(Rule):
         if not _file_imports_llm(ast_tree):
             return findings
 
-        for node in ast.walk(ast_tree):
+        for node in indexed_nodes(ast_tree):
             if not isinstance(node, ast.Call):
                 continue
 
@@ -808,7 +812,7 @@ class CostAbuseRule(Rule):
         findings: List[Finding],
     ) -> None:
         """Detect LLM API calls inside while-True or unbounded loops."""
-        for node in ast.walk(tree):
+        for node in indexed_nodes(tree):
             is_unbounded = False
             loop_line = 0
 

@@ -8,6 +8,7 @@ graceful error recovery for unparseable files.
 
 import ast
 import logging
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
@@ -35,6 +36,7 @@ class ParseResult:
     source_lines: List[str] = field(default_factory=list)
     error: Optional[str] = None
     pending: int | None = None
+    byte_count: int = 0
 
     @property
     def success(self) -> bool:
@@ -46,25 +48,32 @@ MAX_FILE_BYTES = 1024 * 1024
 MAX_LIVE_BYTES = 256 * 1024
 MAX_NODES = 100_000
 MAX_DEPTH = 160
+MAX_PROJECT_NODES = 750_000
+MAX_PROJECT_BYTES = 32 * 1024 * 1024
+MAX_PROJECT_FILES = 5000
 
 
 def parse_source(source: str, filename: str = "", *, limit: int = MAX_LIVE_BYTES) -> ParseResult:
     """Parse inert text once. Bound work on the resulting tree before rules run."""
     result = ParseResult(filename)
     try:
-        if len(source.encode("utf8")) > limit:
+        result.byte_count = len(source.encode("utf8"))
+        if result.byte_count > limit:
             result.error = "Source exceeds analysis size limit"
             return result
         tree = ast.parse(source, filename=filename or "<editor>")
-        stack = [(tree, 0)]
-        count = 0
+        stack = deque([(tree, 0)])
+        nodes = []
         while stack:
-            node, depth = stack.pop()
-            count += 1
-            if depth > MAX_DEPTH or count > MAX_NODES:
+            node, depth = stack.popleft()
+            if node is not tree:
+                nodes.append(node)
+            if depth > MAX_DEPTH or len(nodes) >= MAX_NODES:
                 result.error = "Source exceeds analysis complexity limit"
                 return result
             stack.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
+        # Immutable scan snapshots share one breadth-first index across rules.
+        tree._guard_nodes = nodes
         result.tree = tree
         result.source_lines = source.splitlines()
     except SyntaxError as exc:
@@ -113,11 +122,26 @@ def parse_directory(
     Returns:
         List of ParseResult objects (one per discovered file).
     """
-    files = discover_python_files(target_path, exclude_dirs)
-    results: List[ParseResult] = []
+    errors = []
+    files = discover_python_files(target_path, exclude_dirs, errors=errors)
+    return parse_files(files) + [ParseResult(str(p), error="Directory could not be read") for p in errors]
 
-    for filepath in files:
+
+def parse_files(files):
+    """Share ceilings between folder and selected-file scans. Never silently truncate."""
+    results = []
+    nodes = size = 0
+    for index, filepath in enumerate(files):
+        if index >= MAX_PROJECT_FILES:
+            results.append(ParseResult(str(filepath), error=f"File limit reached. {len(files)-index} files skipped"))
+            break
         result = parse_file(filepath)
+        if result.success:
+            nodes += len(result.tree._guard_nodes)
+            size += result.byte_count
+            if nodes > MAX_PROJECT_NODES or size > MAX_PROJECT_BYTES:
+                results.append(ParseResult(str(filepath), error=f"Project limit reached. {len(files)-index} files skipped"))
+                break
         if result.success:
             logger.debug("Parsed: %s", filepath)
         else:

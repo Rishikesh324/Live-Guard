@@ -54,6 +54,7 @@ def main():
     os.chdir(ROOT)
     run(sys.executable, "-B", "-m", "pytest", "-q", "tests", "--tb=short", "-p", "no:cacheprovider")
     run(sys.executable, "-B", "datasets/evaluate.py")
+    run(sys.executable, "-B", "tools/stress.py")
     for directory in ["vscode", "live_extension", "web/static"]:
         for script in sorted(Path(directory).glob("*.js")):
             run("node", "--check", str(script))

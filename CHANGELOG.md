@@ -10,3 +10,4 @@ Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process
 | 2 | 250 | 41 | 2.12 | 11.72 | Unified rule execution and incomplete-scan handling. Omitted raw source lines. |
 | 3 | 269 | 39 | 2.99 | 9.74 | Added branch, helper, module and output traces. Removed fixed interpolation and a duplicate injection warning. |
 | 4 | 278 | 39 | 1.74 | 10.00 | Added 192 rewrite checks, concurrent isolation tests and a pinned SDK dataset. Covered stream and raw-response calls. |
+| 5 | 286 | 39 | 1.47 | 8.27 | Reused AST indexes and bounded preview, analysis and editor concurrency costs. |

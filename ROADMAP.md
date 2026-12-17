@@ -31,3 +31,7 @@ Phase 2 passed hosted CI. Branch joins preserve possible input, literal membersh
 ## Phase 4 evidence
 
 Phase 3 passed hosted CI. First development run matched both SDK checks in 2/5 files. After changes 5/5 development and 4/4 held-out files matched, 13 calls in all. [Method and upstream references](datasets/README.md). No examples were executed. These are third-party source samples with locally assigned structural labels. Independent adjudication of vulnerability precision and recall remains open.
+
+## Phase 5 evidence
+
+Phase 4 passed hosted CI. On tools/stress.py the 300-call median went from 37.04 to 16.54 ms. The 120-key workload went from 88.04 to 4.02 ms by offering eight previews instead of 120 and retaining all 120 diagnostics. The 500 pre-parsed trivial modules took 7.46 ms. Medians of three after one warm-up, local machine only. Folder and selection paths stop with an incomplete notice above 5,000 files, 750,000 AST nodes or 32 MiB of decoded UTF-8 text. Discovery still enumerates file names. The editor limits analysis to two workers and 500 visible findings, prioritizing severity.

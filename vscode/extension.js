@@ -11,6 +11,18 @@ function activate(context) {
   status.command = 'liveGuard.review.focus'
   status.tooltip = 'Open the security review for this file'
   const jobs = new Map()
+  const waiting = new Map()
+  let running = 0
+
+  function dispatch() {
+    while (running < 2 && waiting.size) {
+      const focused = vscode.window.activeTextEditor?.document
+      const doc = waiting.has(focused) ? focused : waiting.keys().next().value
+      const start = waiting.get(doc)
+      waiting.delete(doc)
+      start()
+    }
+  }
   const refreshReview = createReview(context,jobs)
 
   function refresh() {
@@ -25,6 +37,7 @@ function activate(context) {
     const job = jobs.get(doc)
     if (!job) return
     jobs.delete(doc)
+    waiting.delete(doc)
     clearTimeout(job.timer)
     job.child?.kill()
     diagnostics.delete(doc.uri)
@@ -38,6 +51,12 @@ function activate(context) {
     jobs.set(doc, job)
     refresh()
     job.timer = setTimeout(() => {
+      waiting.set(doc, start)
+      dispatch()
+    }, delay)
+
+    function start() {
+      if (jobs.get(doc) !== job || doc.isClosed) return
       const source = doc.getText()
       if (Buffer.byteLength(source) > 262144) {
         job.label = 'Skipped · over 256 KB'
@@ -45,9 +64,12 @@ function activate(context) {
       }
       const python = pythonExecutable()
       const script = context.asAbsolutePath('check.py')
+      running++
       job.child = execFile(python, ['-I','-B','-S',script], {
         cwd:context.extensionPath, windowsHide:true, timeout:10000, maxBuffer:8388608
       }, (error, output) => {
+        running--
+        dispatch()
         if (jobs.get(doc) !== job || doc.version !== job.version || doc.isClosed) return
         job.child = undefined
         if (error) {
@@ -84,7 +106,7 @@ function activate(context) {
       })
       job.child.stdin?.on('error', () => {}) // Process exit reports a failed or cancelled check.
       job.child.stdin?.end(source)
-    }, delay)
+    }
   }
 
   const provider = {

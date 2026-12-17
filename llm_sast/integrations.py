@@ -2,7 +2,7 @@
 import ast
 import re
 
-from llm_sast.utils import get_attribute_chain
+from llm_sast.utils import get_attribute_chain, indexed_nodes
 
 
 def sqlite_fix(source, call, query):
@@ -39,10 +39,10 @@ def sqlite_fix(source, call, query):
     return dict(code=updated, preview="Bind the value as a SQLite parameter. Confirm this cursor uses SQLite.")
 
 
-def database_findings(tree, source):
+def database_findings(tree, source, patch_limit=8):
     sqlite = any(isinstance(n, ast.Import) and any(a.name == "sqlite3" for a in n.names)
-                 or isinstance(n, ast.ImportFrom) and n.module == "sqlite3" for n in ast.walk(tree))
-    for call in ast.walk(tree):
+                 or isinstance(n, ast.ImportFrom) and n.module == "sqlite3" for n in indexed_nodes(tree))
+    for call in indexed_nodes(tree):
         if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
                 and call.func.attr == "execute" and call.args):
             continue
@@ -52,20 +52,24 @@ def database_findings(tree, source):
         first = query.values[0]
         if not isinstance(first, ast.Constant) or not re.match(r"\s*(SELECT|UPDATE|DELETE|INSERT|WITH)\b", first.value, re.I):
             continue
+        patch = None
+        if sqlite and patch_limit > 0:
+            patch_limit -= 1
+            patch = sqlite_fix(source, call, query)
         yield dict(rule="SQL-001", line=call.lineno, severity="HIGH", title="Interpolated SQL",
                    detail="Python inserts a value into the SQL text before the database parses it.",
                    advice="Bind values using the database driver's parameters. Allowlist dynamic identifiers. Check access to the requested records separately.",
-                   patch=sqlite_fix(source, call, query) if sqlite else None)
+                   patch=patch)
 
 
 def agent_findings(tree):
     """Follow chat input through assignments, conditional input and context managers."""
-    imports = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+    imports = [n for n in indexed_nodes(tree) if isinstance(n, ast.ImportFrom)]
     factories = {a.asname or a.name for n in imports if (n.module or "").startswith("langchain")
                  for a in n.names if a.name in {"AgentExecutor", "initialize_agent", "create_agent"}}
     if not factories:
         return
-    streamlit = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import)
+    streamlit = {a.asname or a.name for n in indexed_nodes(tree) if isinstance(n, ast.Import)
                  for a in n.names if a.name == "streamlit"}
 
     def trace(expression, inputs):

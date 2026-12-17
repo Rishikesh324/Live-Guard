@@ -1,0 +1,27 @@
+"""Repeatable local workloads, independent of model clients and network access."""
+import json
+from validate import measure
+from llm_sast.live import analyze
+from llm_sast.parser import parse_source
+from llm_sast.detector import detect
+
+
+def main():
+    cases = {
+        "dense": "import openai\n" + "client.responses.create(input='fixed',max_output_tokens=80)\n" * 300,
+        "fixes": "api_key='demo-value-only'\n" * 120,
+    }
+    for name, source in cases.items():
+        result = analyze(source)
+        print(json.dumps(dict(workload=name, median_ms=measure(lambda: analyze(source), 3),
+                              diagnostics=len(result["items"]),
+                              previews=sum(bool(i.get("patch")) for i in result["items"]))))
+    files = [parse_source("def plain():\n return 'fixed'", f"src/mod{i}.py") for i in range(500)]
+    result = detect(files)
+    if result.errors or result.files_analyzed != len(files) or result.findings:
+        raise SystemExit("Unexpected synthetic project result")
+    print(json.dumps(dict(workload="500 pre-parsed modules", median_ms=measure(lambda: detect(files), 3))))
+
+
+if __name__ == "__main__":
+    main()
