@@ -9,6 +9,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 1 | 302 | 39 | 1.05 | 8.96 | Freeze 76 external labels and enforce per-case regression checks in CI. |
 | 2 | 314 | 39 | 0.79 | 6.16 | Add control-flow graphs and fixed-point loop analysis to the 2.0.0 candidate. |
 | 3 | 366 | 39 | 0.84 | 6.49 | Trace indirect inputs through typed receivers, unpacking and comprehensions. Check paired validation verdicts. |
+| 4 | 380 | 39 | 0.90 | 7.22 | Require repeatable request paths for loop alerts, bound graph construction and harden local POST handling. |
 
 ## 1.6.0 candidate
 

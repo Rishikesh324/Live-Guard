@@ -54,6 +54,21 @@ exports.run = async function () {
   await until(() => findings().some(d => d.code === 'LLM-SEC-002'))
   const instruction = findings().find(d => d.code === 'LLM-SEC-002')
   assert.deepEqual(instruction.relatedInformation.map(step => step.location.range.start.line), [0, 3])
+  const loop = [
+    'import openai, httpx',
+    "current = previous = 'fixed'",
+    'while True:',
+    '    client.responses.create(input=previous, max_output_tokens=32)',
+    '    previous = current',
+    '    current = httpx.get(url).text'
+  ].join('\n')
+  await replace(loop)
+  await until(() => findings().some(d => d.code === 'LLM-SEC-004'))
+  const indirect = findings().find(d => d.code === 'LLM-SEC-004')
+  assert.deepEqual(indirect.relatedInformation.map(step => step.location.range.start.line), [5, 4, 3])
+  assert(findings().some(d => d.code === 'LLM-SEC-009'))
+  await replace(loop + '\n    break')
+  await until(() => findings().length === 0)
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor')
   if (process.env.LIVE_GUARD_TEST_MARKER) {
     require('node:fs').writeFileSync(process.env.LIVE_GUARD_TEST_MARKER,'passed')

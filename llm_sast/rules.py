@@ -25,6 +25,7 @@ from llm_sast.config import (
     SENSITIVE_VARIABLE_NAMES,
     UNSAFE_SYSTEM_PROMPT_KEYWORDS,
 )
+from llm_sast.control import repeated_call
 from llm_sast.flow import ProjectFlow
 from llm_sast.owasp import OWASPCategory
 from llm_sast.severity import SeverityLevel
@@ -102,7 +103,8 @@ class Rule(ABC):
 
 def _file_imports_llm(tree: ast.Module) -> bool:
     """Check whether an AST imports any known LLM provider module."""
-    for node in indexed_nodes(tree):
+    imports = getattr(tree, "_guard_imports", None)
+    for node in imports if imports is not None else indexed_nodes(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if any((alias.name == m or alias.name.startswith(m + ".")) for m in ALL_LLM_MODULES):
@@ -760,7 +762,6 @@ class CostAbuseRule(Rule):
     Checks for:
     - Missing max_tokens parameter in API calls
     - LLM API calls inside unbounded loops (while True)
-    - Missing rate limiting around API calls
     """
 
     rule_id = "LLM-SEC-009"
@@ -821,32 +822,16 @@ class CostAbuseRule(Rule):
         filename: str,
         findings: List[Finding],
     ) -> None:
-        """Detect LLM API calls inside while-True or unbounded loops."""
+        """Report requests that can reach the same unconditional header again."""
         for node in indexed_nodes(tree):
-            is_unbounded = False
-            loop_line = 0
-
-            if isinstance(node, ast.While):
-                # while True: or while 1:
-                if isinstance(node.test, ast.Constant):
-                    if node.test.value in (True, 1):
-                        is_unbounded = True
-                        loop_line = node.lineno
-
-            if is_unbounded:
-                # Check if the loop body contains an LLM API call
-                for child in ast.walk(node):
-                    if isinstance(child, ast.Call) and _is_llm_api_call(child):
-                        findings.append(self._make_finding(
-                            filename, loop_line,
-                            "LLM API call inside an unbounded loop "
-                            "(while True). This could result in runaway "
-                            "costs if the loop does not terminate.",
-                            "Add explicit iteration limits, cost tracking, "
-                            "and circuit breakers around LLM API loops.",
-                            severity=SeverityLevel.HIGH,
-                        ))
-                        break
+            if (isinstance(node, ast.While) and isinstance(node.test, ast.Constant)
+                    and node.test.value in (True, 1) and repeated_call(node, is_request)):
+                findings.append(self._make_finding(
+                    filename, node.lineno,
+                    "A model request can repeat in an unbounded loop (while True).",
+                    "Limit iterations and total spending. Stop retries when the budget is exhausted.",
+                    severity=SeverityLevel.HIGH,
+                ))
 
 
 # ---------------------------------------------------------------------------

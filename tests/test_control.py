@@ -180,3 +180,45 @@ def test_loop_output_has_one_stable_trace():
     hits = result.findings_by_rule()["LLM-SEC-002"]
     assert len(hits) == 1
     assert hits[0].locations == [("a.py", 6), ("a.py", 5), ("a.py", 4)]
+
+
+@pytest.mark.parametrize("body, repeated", [
+    ("CALL\nbreak", False),
+    ("break\nCALL", False),
+    ("if ready:\n CALL\n break\nelse:\n continue", False),
+    ("if False:\n CALL", False),
+    ("def later():\n CALL", False),
+    ("try:\n CALL\nfinally:\n break", False),
+    ("CALL\nraise ValueError", False),
+    ("if ready:\n break\nCALL", True),
+    ("CALL\ncontinue", True),
+    ("try:\n CALL\nexcept Exception:\n continue\nelse:\n break", True),
+    ("try:\n break\nfinally:\n CALL\n continue", True),
+])
+def test_cost_warning_requires_a_request_on_a_cycle(body, repeated):
+    from textwrap import indent
+    body = body.replace("CALL", "client.responses.create(input='q', max_output_tokens=100)")
+    source = "import openai\nwhile True:\n" + indent(body, " ")
+    result = detect([parse_source(source)])
+    assert not result.errors
+    assert ("LLM-SEC-009" in result.findings_by_rule()) == repeated
+
+
+def test_one_shot_inner_loop_cannot_borrow_outer_back_edge():
+    source = """
+        import openai
+        while True:
+            while True:
+                client.responses.create(input='q', max_output_tokens=100)
+                break
+    """
+    result = detect([parse_source(dedent(source))])
+    assert not result.errors
+    assert [hit.line_number for hit in result.findings_by_rule()["LLM-SEC-009"]] == [3]
+
+
+def test_graph_build_budget_includes_folded_syntax(monkeypatch):
+    monkeypatch.setattr(control, "MAX_GRAPH_NODES", 4)
+    body = ast.parse("while True:\n" + " break\n" * 20).body
+    with pytest.raises(control.LimitReached):
+        control.Graph(body)

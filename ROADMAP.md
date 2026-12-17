@@ -2,6 +2,10 @@
 
 Run `python -B tools/validate.py` from the repository root with Python 3.11+, test dependencies and Node. Rebuild the VSIX after source changes. Every checkpoint requires passing Python tests, paired rule checks, JS syntax, a credential disclosure canary in all three report formats and a reproducible package. Also inspect diffs and CI. The [changelog](CHANGELOG.md) records local results. Release requires green hosted jobs on the candidate and review of residual risks.
 
+## Candidate status
+
+The [2.0 milestones](#20-milestone-1---independent-validation) follow the historical 1.6 record. Use the [current evaluation](datasets/README.md#indirect-content-comparison) and [results](datasets/expected-v2.json) when checking this candidate.
+
 ## Scope and acceptance
 
 1. **Audit** (baseline verified) — reconcile workspace with upstream, reproduce the two false alarms and record the baseline.
@@ -67,3 +71,11 @@ Next verify control-flow convergence, termination and cleanup semantics, then im
 [Milestone 2 CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50016574083) passed. Receiver models cover selected HTTP, database, retrieval, command-line, tool and chat APIs. The engine uses conservative unpacking for unknown rows, positional binding for literal pairs and isolated comprehension targets. A recognized passing verdict narrows only the missing-validation rule. Operations on aliases, framework-generated agent edges and mutable policies remain approximate. No integration imports a client SDK.
 
 The [prompt comparison](datasets/expected-v2.json) rose from 9 to 19 of 21 positives with 6 of 9 negative files still flagged. F1 was 0.8261. Control agreement remained 45/46. These are now development measurements. Local validation passed 366 tests, package integrity and privacy checks and nine SDK examples. The 100-loop and 500-module medians were 13.86 and 6.99 ms. Next reduce control-flow overhead and check local loopback reliability.
+
+## 2.0 milestone 4 - reliability and candidate checks
+
+[Milestone 3 CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50017658132) passed. The cost rule intersects forward and reverse reachability within each unconditional loop so a request followed by a guaranteed exit does not trigger a repeated-cost warning. Missing output limits remain an independent check. Loop analysis does not infer spending limits from dynamic guards or prove an infinite run. The solver prioritizes loop feedback, indexes imports once and bounds even folded graph construction. The optional browser server rejects ambiguous framing and incomplete bodies, limits socket waits and sends rejection responses before a bounded drain. Repeated origin checks returned the expected errors.
+
+380 tests passed locally, including separate failure controls. Windows desktop VS Code verified the new loop-carried retrieval trace, its removal after a break, fixes and live updates. All nine SDK examples, per-case checks on 76 external labels, JS syntax, report privacy and package reproducibility passed. Local medians were 14.27 ms for dense requests, 4.26 ms for 120 diagnostics, 13.42 ms for 100 loops and 6.72 ms for 500 pre-parsed modules. Compare only like workloads. No cross-platform speed claim follows.
+
+Candidate VSIX SHA-256 is `ce6507e478de9bf7708884d2c070a0258f3f5a0f586e9017e3b90aa84787f0de`. Check both branch and pull-request jobs before promotion. Keep 1.6.0 on main until review. Open work includes blind project-level annotation, implicit agent handoffs, mutable aliases, mitigation review and model-specific calibration. The current external suites are regression checks after development.

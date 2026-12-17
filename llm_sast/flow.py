@@ -1,6 +1,6 @@
 """Bounded forward data flow on structured Python statements. No imports or execution."""
 import ast
-from collections import deque
+from heapq import heappop, heappush
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -35,7 +35,10 @@ class Value:
             if not trace or trace[-1] == step:
                 return trace
             return (*trace[:63], step)
-        return replace(self, external=extend(self.external), trusted=extend(self.trusted), output=extend(self.output))
+        if all(not trace or trace[-1] == step for trace in (self.external, self.trusted, self.output)):
+            return self
+        return Value(extend(self.external), extend(self.trusted), extend(self.output),
+                     self.fixed, self.providers, self.proof, self.screened, self.indirect)
 
 
 UNKNOWN = Value()
@@ -214,7 +217,9 @@ class ProjectFlow:
 
         module = env is self.globals[path]
         states = {}
-        pending = deque()
+        # The graph is built backwards. Process later indices first so loop
+        # feedback is usually merged before visiting the following statements.
+        pending = []
         queued = set()
 
         def send(target, state):
@@ -230,13 +235,13 @@ class ProjectFlow:
                 state = combined
             states[target] = state
             if target >= 0 and target not in queued:
-                pending.append(target)
+                heappush(pending, -target)
                 queued.add(target)
 
         send(graph.entry, env)
         while pending:
             self.tick()
-            index = pending.popleft()
+            index = -heappop(pending)
             queued.remove(index)
             # Only join points need a persistent input. A single-predecessor
             # instruction can take ownership of its state without copying it.

@@ -45,6 +45,9 @@ class Graph:
 
     def __init__(self, body):
         self.nodes = []
+        # Folded branches and jumps also consume work. Nested cleanup paths
+        # can revisit syntax many times without emitting a single graph node.
+        self.remaining = 4 * MAX_GRAPH_NODES
         self.entry = self.suite(body, NORMAL, Targets())
         incoming = Counter([self.entry])
         for node in self.nodes:
@@ -59,11 +62,17 @@ class Graph:
         return len(self.nodes) - 1
 
     def suite(self, body, after, exits):
+        self.remaining -= len(body)
+        if self.remaining < 0:
+            raise LimitReached
         for statement in reversed(body):
             after = self.statement(statement, after, exits)
         return after
 
     def condition(self, test, yes, no, trap):
+        self.remaining -= 1
+        if self.remaining < 0:
+            raise LimitReached
         if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
             return self.condition(test.operand, no, yes, trap)
         if isinstance(test, ast.BoolOp):
@@ -150,3 +159,57 @@ class Graph:
                 handlers.append(routed.raised)
             failure = self.add("dispatch", stmt, *handlers)
         return self.suite(stmt.body, success, replace(routed, raised=failure))
+
+
+def evaluated_expressions(node):
+    """Parts executed at this instruction, excluding nested suites."""
+    stmt = node.syntax
+    if node.kind == "iterator":
+        yield stmt.iter
+    elif node.kind == "with":
+        yield from (item.context_expr for item in stmt.items)
+    elif node.kind == "subject":
+        yield stmt.subject
+    elif node.kind in {"test", "return", "raise", "statement"} and not isinstance(
+            stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        yield stmt
+
+
+def repeated_call(loop, matches):
+    """Check whether an executed call and this header share a cycle.
+
+    Isolate the loop so a break followed by an outer loop's back edge cannot
+    make a one-shot inner request look like an unbounded inner loop.
+    """
+    graph = Graph([loop])
+    predecessors = {}
+    reachable = set()
+    stack = [graph.entry]
+    while stack:
+        current = stack.pop()
+        if current in reachable:
+            continue
+        reachable.add(current)
+        node = graph.nodes[current]
+        for target in (*node.successors, node.exception):
+            if target >= 0:
+                predecessors.setdefault(target, []).append(current)
+                stack.append(target)
+
+    # Reverse reachability from the header within the forward-reachable graph.
+    stack = [graph.entry]
+    while stack:
+        current = stack.pop()
+        if current not in reachable:
+            continue
+        reachable.remove(current)
+        stack.extend(predecessors.get(current, ()))
+        for expr in evaluated_expressions(graph.nodes[current]):
+            pending = [expr]
+            while pending:
+                child = pending.pop()
+                if isinstance(child, ast.Call) and matches(child):
+                    return True
+                if not isinstance(child, (ast.Lambda, ast.GeneratorExp)):
+                    pending.extend(ast.iter_child_nodes(child))
+    return False
