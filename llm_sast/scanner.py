@@ -58,6 +58,10 @@ class ScanResult:
         """Total number of security findings."""
         return self.detection_result.total_findings
 
+    @property
+    def complete(self) -> bool:
+        return bool(self.files_parsed and not self.parse_errors and not self.detection_result.errors)
+
     def severity_counts(self) -> Dict[SeverityLevel, int]:
         """Count findings by severity level."""
         return self.detection_result.severity_counts()
@@ -68,6 +72,7 @@ class ScanResult:
         return {
             "scan_metadata": {
                 "target_path": self.target_path,
+                "complete": self.complete,
                 "files_scanned": self.files_scanned,
                 "files_parsed": self.files_parsed,
                 "parse_errors": self.parse_errors,
@@ -82,7 +87,7 @@ class ScanResult:
             "errors": [{"file": r.filepath, "message": r.error} for r in self.parse_results if r.error]
                       + [{"file": f, "message": msg} for f, msg in self.detection_result.errors],
             "files": [r.filepath for r in self.parse_results],
-            "risk_assessment": self.correlation.to_dict(),
+            "risk_assessment": self.correlation.to_dict() if self.complete else None,
             "findings": [f.to_dict() for f in self.findings],
         }
 

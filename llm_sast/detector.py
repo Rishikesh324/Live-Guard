@@ -120,7 +120,7 @@ def detect(
             except Exception as e:
                 error_msg = (
                     f"Rule {rule.rule_id} ({rule.name}) failed on "
-                    f"{parse_result.filepath}: {e}"
+                    f"{parse_result.filepath}: {type(e).__name__}"
                 )
                 logger.error(error_msg)
                 result.errors.append((parse_result.filepath, error_msg))

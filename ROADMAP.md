@@ -19,3 +19,7 @@ The editor calls each rule directly. The project detector independently deduplic
 ## Decisions
 
 Keep VS Code and the offline standard-library engine. Keep user code inert. Prioritize reproducible Python evidence and actionable paths before adding languages, weights trained on synthetic data, or runtime agents. New framework adapters need positive and negative controls. A calibrated classifier needs independent project-separated annotations and evidence of incremental benefit. No finite evaluation establishes universal detection.
+
+## Phase 2 evidence
+
+Phase 1 passed hosted CI. Phase 2 passed local parity, disk snapshot, encoding, oversize, rule failure and web error tests. Parse once per revision and report failure without a score. Per-file limits are 256 KiB live and 1 MiB on disk, plus 100,000 nodes and depth 160 after parsing. This is a work limit, not a process sandbox. Normalize touched source files to LF for reproducible packaging.

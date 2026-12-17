@@ -33,7 +33,6 @@ from llm_sast.severity import SeverityLevel
 from llm_sast.utils import (
     Finding,
     get_attribute_chain,
-    get_source_line,
     get_string_value,
     is_fstring,
     is_format_call,
@@ -88,8 +87,6 @@ class Rule(ABC):
         """Helper to create a Finding pre-filled with this rule's metadata."""
         if self.rule_id in {"LLM-SEC-001", "LLM-SEC-006"}:
             code_snippet = "[sensitive source omitted]"
-        elif not code_snippet:
-            code_snippet = get_source_line(filename, line_number)
         return Finding(
             filename=filename,
             line_number=line_number,

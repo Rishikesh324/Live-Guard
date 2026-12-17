@@ -78,7 +78,7 @@ function activate(context) {
           return diagnostic
         })
         diagnostics.set(doc.uri, findings)
-        job.label = result.pending ? 'Waiting for valid Python near line ' + result.pending :
+        job.label = result.error ? result.error : result.pending ? 'Waiting for valid Python near line ' + result.pending :
           findings.length + (findings.length === 1 ? ' finding' : ' findings')
         refresh()
       })

@@ -101,6 +101,10 @@ def scan_files():
         )
         scanner = Scanner(config)
         result = scanner.run()
+        if not result.complete:
+            return jsonify(error="Incomplete analysis. Check Python syntax, encoding and size.",
+                           files_parsed=result.files_parsed, parse_errors=result.parse_errors,
+                           analysis_errors=len(result.detection_result.errors)), 422
 
         # Build the response
         counts = result.severity_counts()

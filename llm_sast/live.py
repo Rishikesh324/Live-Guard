@@ -5,7 +5,9 @@ import re
 from llm_sast.flow import model_flows
 from llm_sast.owasp import OWASPCategory
 
-from llm_sast.rules import RULES, _is_llm_api_call
+from llm_sast.rules import _is_llm_api_call
+from llm_sast.detector import detect
+from llm_sast.parser import parse_source
 from llm_sast.utils import get_attribute_chain
 from llm_sast.integrations import agent_findings, database_findings
 
@@ -95,23 +97,29 @@ def token_patch(tree, source, line):
 
 
 def analyze(source):
+    parsed = parse_source(source)
+    if parsed.pending:
+        return {"pending": parsed.pending, "items": []}
+    if not parsed.success:
+        return {"error": parsed.error, "items": []}
+    tree = parsed.tree
+    result = detect([parsed])
+    items = []
     try:
-        tree = ast.parse(source)
-    except SyntaxError as error:
-        return {"pending": error.lineno or 1, "items": []}
-    items = list(prompt_paths(tree))
-    items.extend(agent_findings(tree))
-    items.extend(database_findings(tree, source))
-    for rule in RULES:
-        for finding in rule.check(tree, ""):
-            line = finding.line_number
-            patch = key_patch(tree, source, line) if rule.rule_id == "LLM-SEC-001" else None
-            if rule.rule_id == "LLM-SEC-009" and "without max_tokens" in finding.description:
-                patch = token_patch(tree, source, line)
-            items.append(dict(line=line, rule=rule.rule_id, title=finding.vulnerability, severity=finding.severity.name,
-                              owasp=finding.owasp_category.value, owasp_2025=finding.owasp_category.label_2025,
-                              flow=finding.flow or None,
-                              detail=finding.description, advice=finding.recommendation, patch=patch))
+        items.extend(prompt_paths(tree))
+        items.extend(agent_findings(tree))
+        items.extend(database_findings(tree, source))
+    except (ValueError, RecursionError, OverflowError):
+        result.errors.append(("", "Supplementary checks incomplete"))
+    for finding in result.findings:
+        line = finding.line_number
+        patch = key_patch(tree, source, line) if finding.rule_id == "LLM-SEC-001" else None
+        if finding.rule_id == "LLM-SEC-009" and "without max_tokens" in finding.description:
+            patch = token_patch(tree, source, line)
+        items.append(dict(line=line, rule=finding.rule_id, title=finding.vulnerability,
+                          severity=finding.severity.name, owasp=finding.owasp_category.value,
+                          owasp_2025=finding.owasp_category.label_2025, flow=finding.flow or None,
+                          detail=finding.description, advice=finding.recommendation, patch=patch))
     categories = {"FLOW": OWASPCategory.LLM01, "AGENT-001": OWASPCategory.LLM03}
     for item in items:
         if item["rule"] in categories:
@@ -120,6 +128,9 @@ def analyze(source):
             item["owasp_2025"] = category.label_2025
         elif item["rule"] == "SQL-001":
             item["owasp"] = "CWE-89 (supplementary SQL check)"
-    return {"items": sorted(items, key=lambda item: item["line"])}
+    output = {"items": sorted(items, key=lambda item: item["line"])}
+    if result.errors:
+        output["error"] = "Incomplete analysis. One or more checks failed."
+    return output
 
 

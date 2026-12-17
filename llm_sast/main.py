@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             traceback.print_exc()
         return 2
 
-    if result.parse_errors or result.detection_result.errors or not result.files_parsed:
+    if not result.complete:
         print("Incomplete analysis. Review parse and detection errors and confirm the target contains Python files.", file=sys.stderr)
         return 2
 

@@ -10,7 +10,9 @@ import ast
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional
+from io import BytesIO
+from tokenize import detect_encoding
 
 from llm_sast.utils import discover_python_files
 
@@ -32,6 +34,7 @@ class ParseResult:
     tree: Optional[ast.Module] = None
     source_lines: List[str] = field(default_factory=list)
     error: Optional[str] = None
+    pending: int | None = None
 
     @property
     def success(self) -> bool:
@@ -39,67 +42,58 @@ class ParseResult:
         return self.tree is not None
 
 
+MAX_FILE_BYTES = 1024 * 1024
+MAX_LIVE_BYTES = 256 * 1024
+MAX_NODES = 100_000
+MAX_DEPTH = 160
+
+
+def parse_source(source: str, filename: str = "", *, limit: int = MAX_LIVE_BYTES) -> ParseResult:
+    """Parse inert text once. Bound work on the resulting tree before rules run."""
+    result = ParseResult(filename)
+    try:
+        if len(source.encode("utf8")) > limit:
+            result.error = "Source exceeds analysis size limit"
+            return result
+        tree = ast.parse(source, filename=filename or "<editor>")
+        stack = [(tree, 0)]
+        count = 0
+        while stack:
+            node, depth = stack.pop()
+            count += 1
+            if depth > MAX_DEPTH or count > MAX_NODES:
+                result.error = "Source exceeds analysis complexity limit"
+                return result
+            stack.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
+        result.tree = tree
+        result.source_lines = source.splitlines()
+    except SyntaxError as exc:
+        result.pending = exc.lineno or 1
+        result.error = f"Syntax error at line {result.pending}"
+    except (ValueError, RecursionError, OverflowError, MemoryError):
+        result.error = "Unable to parse source within resource limits"
+    return result
+
+
 def parse_file(filepath: str) -> ParseResult:
-    """Parse a single Python file into an AST.
-
-    Reads the file with UTF-8 encoding (falling back to latin-1),
-    parses it with `ast.parse`, and returns a ParseResult.
-
-    Args:
-        filepath: Path to the Python source file.
-
-    Returns:
-        ParseResult containing the AST tree or an error message.
-    """
+    """Only read regular Python files. Respect Python encoding declarations."""
     path = Path(filepath).resolve()
-
-    if not path.exists():
-        return ParseResult(
-            filepath=str(path),
-            error=f"File not found: {path}",
-        )
-
+    if not path.is_file():
+        return ParseResult(str(path), error="File not found or not a regular file")
     if path.suffix.lower() != ".py":
-        return ParseResult(
-            filepath=str(path),
-            error=f"Not a Python file: {path}",
-        )
-
-    # Read source code
-    source_code = ""
+        return ParseResult(str(path), error="Not a Python file")
     try:
-        source_code = path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        try:
-            source_code = path.read_text(encoding="latin-1")
-            logger.debug("Fell back to latin-1 encoding for %s", path)
-        except Exception as e:
-            return ParseResult(
-                filepath=str(path),
-                error=f"Encoding error: {e}",
-            )
-    except OSError as e:
-        return ParseResult(
-            filepath=str(path),
-            error=f"IO error: {e}",
-        )
-
-    source_lines = source_code.splitlines()
-
-    # Parse AST
-    try:
-        tree = ast.parse(source_code, filename=str(path))
-        return ParseResult(
-            filepath=str(path),
-            tree=tree,
-            source_lines=source_lines,
-        )
-    except SyntaxError as e:
-        return ParseResult(
-            filepath=str(path),
-            source_lines=source_lines,
-            error=f"Syntax error at line {e.lineno}: {e.msg}",
-        )
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_FILE_BYTES + 1)
+        if len(raw) > MAX_FILE_BYTES:
+            return ParseResult(str(path), error="Source exceeds analysis size limit")
+        encoding, _ = detect_encoding(BytesIO(raw).readline)
+        source = raw.decode(encoding)
+    except (SyntaxError, LookupError, UnicodeError, ValueError):
+        return ParseResult(str(path), error="Invalid Python source encoding")
+    except OSError:
+        return ParseResult(str(path), error="Could not read file")
+    return parse_source(source, str(path), limit=MAX_FILE_BYTES)
 
 
 def parse_directory(
