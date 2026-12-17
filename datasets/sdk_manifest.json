@@ -1,0 +1,122 @@
+[
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/demo.py",
+    "blob": "b8af0fcefa416e52449d976706efccaf4071aa78",
+    "group": "development",
+    "calls": [
+      11,
+      24,
+      43
+    ],
+    "without_limit": [
+      11,
+      24,
+      43
+    ]
+  },
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/responses/streaming.py",
+    "blob": "047a0ad7fa3b1a247ffdbb36389bffba7cf10bb8",
+    "group": "development",
+    "calls": [
+      21
+    ],
+    "without_limit": [
+      21
+    ]
+  },
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/responses/background.py",
+    "blob": "67489e28dd7be578d993da3b95c7da93fffd9cd2",
+    "group": "development",
+    "calls": [
+      9
+    ],
+    "without_limit": [
+      9
+    ]
+  },
+  {
+    "repo": "anthropics/anthropic-sdk-python",
+    "sha": "7258b8c478e7a40409afeaf5f6c34a95680a9d30",
+    "path": "examples/messages.py",
+    "blob": "430a48745f837766032d39b5209c3baadf5aba3b",
+    "group": "development",
+    "calls": [
+      5,
+      17
+    ],
+    "without_limit": []
+  },
+  {
+    "repo": "anthropics/anthropic-sdk-python",
+    "sha": "7258b8c478e7a40409afeaf5f6c34a95680a9d30",
+    "path": "examples/messages_stream.py",
+    "blob": "499c0711d6bc4a8089fa9d92b8692dda9507d2c9",
+    "group": "development",
+    "calls": [
+      11
+    ],
+    "without_limit": []
+  },
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/async_demo.py",
+    "blob": "c4f0de228f4eea15b8846d62de412f5644b3ae79",
+    "group": "held-out",
+    "calls": [
+      12
+    ],
+    "without_limit": [
+      12
+    ]
+  },
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/responses/background_async.py",
+    "blob": "d653e890930e32b8a8d7d651aad264d262ece229",
+    "group": "held-out",
+    "calls": [
+      13
+    ],
+    "without_limit": [
+      13
+    ]
+  },
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/responses/streaming_tools.py",
+    "blob": "abb8233182abd435e0595feecca3d9ca3e0bd9a2",
+    "group": "held-out",
+    "calls": [
+      60
+    ],
+    "without_limit": [
+      60
+    ]
+  },
+  {
+    "repo": "openai/openai-python",
+    "sha": "8ddbe48997da1719780deb1adf6272af44c217c9",
+    "path": "examples/streaming.py",
+    "blob": "936416818f6319baf9f4ec4905fe094fbafbc47c",
+    "group": "held-out",
+    "calls": [
+      15,
+      38
+    ],
+    "without_limit": [
+      15,
+      38
+    ]
+  }
+]

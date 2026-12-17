@@ -27,3 +27,7 @@ Phase 1 passed hosted CI. Phase 2 passed local parity, disk snapshot, encoding, 
 ## Phase 3 evidence
 
 Phase 2 passed hosted CI. Branch joins preserve possible input, literal membership and early returns narrow it. Previously 11 prompt-category matches included a fixed interpolation and a second warning on user content. Nine remain. The sensitive data and user input findings still fire. The secure sample remains at zero. Tests cover direct helper calls, aliases, relative imports, ambiguous names, exact operations and recursion. Resolve only included snapshots. Loop bodies are approximated once. Dynamic dispatch, mutable aliases and implicit flows remain out of scope. The depth and work budgets mark affected analyses incomplete.
+
+## Phase 4 evidence
+
+Phase 3 passed hosted CI. First development run matched both SDK checks in 2/5 files. After changes 5/5 development and 4/4 held-out files matched, 13 calls in all. [Method and upstream references](datasets/README.md). No examples were executed. These are third-party source samples with locally assigned structural labels. Independent adjudication of vulnerability precision and recall remains open.

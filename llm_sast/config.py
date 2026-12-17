@@ -36,6 +36,8 @@ OPENAI_PATTERN = ProviderPattern(
         "chat.completions.create",
         "ChatCompletion.create",
         "responses.create",
+        "responses.stream",
+        "chat.completions.stream",
         "completions.create",
     ],
     key_param_names=["api_key"],
@@ -67,6 +69,7 @@ ANTHROPIC_PATTERN = ProviderPattern(
     client_classes=["Anthropic", "AsyncAnthropic"],
     chat_methods=[
         "messages.create",
+        "messages.stream",
         "completions.create",
         "complete",
     ],

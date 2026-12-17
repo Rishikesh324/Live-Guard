@@ -125,6 +125,8 @@ def _is_llm_api_call(node: ast.Call) -> bool:
     """Check if a Call node looks like an LLM API invocation."""
     chain = get_attribute_chain(node.func) if hasattr(node, 'func') else ""
     chain_lower = chain.lower()
+    for wrapper in (".with_raw_response.", ".with_streaming_response."):
+        chain_lower = chain_lower.replace(wrapper, ".")
     for provider in LLM_PROVIDERS:
         for method in provider.chat_methods:
             if chain_lower == method.lower() or chain_lower.endswith("." + method.lower()):
