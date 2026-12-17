@@ -11,3 +11,4 @@ Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process
 | 3 | 269 | 39 | 2.99 | 9.74 | Added branch, helper, module and output traces. Removed fixed interpolation and a duplicate injection warning. |
 | 4 | 278 | 39 | 1.74 | 10.00 | Added 192 rewrite checks, concurrent isolation tests and a pinned SDK dataset. Covered stream and raw-response calls. |
 | 5 | 286 | 39 | 1.47 | 8.27 | Reused AST indexes and bounded preview, analysis and editor concurrency costs. |
+| 6 | 291 | 39 | 0.92 | 7.25 | Added SARIF, atomic report writes, local charts, host and request controls and CI dependency checks. |

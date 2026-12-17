@@ -94,14 +94,19 @@ def parse_file(filepath: str) -> ParseResult:
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_FILE_BYTES + 1)
-        if len(raw) > MAX_FILE_BYTES:
-            return ParseResult(str(path), error="Source exceeds analysis size limit")
+    except OSError:
+        return ParseResult(str(path), error="Could not read file")
+    return parse_bytes(raw, str(path))
+
+
+def parse_bytes(raw, path):
+    if len(raw) > MAX_FILE_BYTES:
+        return ParseResult(str(path), error="Source exceeds analysis size limit")
+    try:
         encoding, _ = detect_encoding(BytesIO(raw).readline)
         source = raw.decode(encoding)
     except (SyntaxError, LookupError, UnicodeError, ValueError):
         return ParseResult(str(path), error="Invalid Python source encoding")
-    except OSError:
-        return ParseResult(str(path), error="Could not read file")
     return parse_source(source, str(path), limit=MAX_FILE_BYTES)
 
 

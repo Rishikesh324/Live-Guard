@@ -63,6 +63,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="Generate an HTML report.",
     )
 
+    parser.add_argument("--sarif", action="store_true", help="Write a SARIF 2.1.0 report for CI")
     parser.add_argument(
         "--verbose",
         "-v",
@@ -106,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         output_dir=args.output_dir,
         generate_json=args.json,
         generate_html=args.html,
+        generate_sarif=args.sarif,
         verbose=args.verbose,
     )
 

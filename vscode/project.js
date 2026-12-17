@@ -95,7 +95,7 @@ async function exportReport(context) {
     if (!folders.length) vscode.window.showInformationMessage('Open a local project folder to export a report.')
     return
   }
-  const format = await vscode.window.showQuickPick(['HTML', 'JSON'], {title:'Choose a report format'})
+  const format = await vscode.window.showQuickPick(['HTML', 'JSON', 'SARIF'], {title:'Choose a report format'})
   if (!format) return
   const ext = format.toLowerCase()
   const output = await vscode.window.showSaveDialog({
@@ -121,7 +121,8 @@ async function exportReport(context) {
         await fs.rename(report, output.fsPath)
         const msg = 'Report saved. ' + summary.files + ' files parsed, ' + summary.findings + ' findings, ' +
           summary.errors + ' analysis errors.'
-        vscode.window.showInformationMessage(msg, 'Show file').then(choice => {
+        const notify = summary.errors ? vscode.window.showWarningMessage : vscode.window.showInformationMessage
+        notify(msg, 'Show file').then(choice => {
           if (choice) vscode.commands.executeCommand('revealFileInOS',output)
         })
       } catch (error) {

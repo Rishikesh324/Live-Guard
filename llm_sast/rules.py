@@ -602,13 +602,13 @@ class ExcessiveToolPermissionsRule(Rule):
         for child in ast.walk(node):
             if isinstance(child, ast.Constant) and isinstance(child.value, str):
                 val_lower = child.value.lower()
-                for pattern in DANGEROUS_TOOL_PATTERNS:
+                for pattern in sorted(DANGEROUS_TOOL_PATTERNS):
                     if pattern in val_lower:
                         findings.append(self._make_finding(
                             filename, child.lineno or call_line,
                             f"Tool definition contains dangerous capability "
-                            f"keyword: '{pattern}'. This grants the LLM "
-                            f"access to potentially harmful operations.",
+                            f"keyword: '{pattern}'. Review the actual "
+                            f"permissions granted to this tool.",
                             "Apply principle of least privilege to tool "
                             "definitions. Restrict file, network, and "
                             "execution capabilities.",

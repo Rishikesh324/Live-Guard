@@ -7,8 +7,7 @@ for LLM API security misconfigurations using the llm_sast engine.
 
 import os
 import sys
-import shutil
-import tempfile
+import time
 import logging
 from pathlib import Path
 
@@ -18,20 +17,45 @@ sys.path.insert(0, str(_PROJECT_ROOT))
 
 from flask import Flask, render_template, request, jsonify
 
-from llm_sast.config import ScanConfig
+from llm_sast import __version__
+from llm_sast.parser import parse_bytes, parse_source, MAX_FILE_BYTES
 from llm_sast.scanner import Scanner
 from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import SeverityLevel
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB max upload
+app.config.update(MAX_CONTENT_LENGTH=4 * 1024 * 1024, MAX_FORM_PARTS=32,
+                  MAX_FORM_MEMORY_SIZE=MAX_FILE_BYTES, TRUSTED_HOSTS=["localhost", "127.0.0.1"])
 logger = logging.getLogger(__name__)
+
+
+@app.before_request
+def same_origin():
+    if request.method == "POST":
+        origin = request.headers.get("Origin")
+        if (origin and origin != request.host_url.rstrip("/")) or request.headers.get("Sec-Fetch-Site") == "cross-site":
+            return jsonify(error="Open the local dashboard to submit a scan."), 403
+
+
+@app.after_request
+def local_policy(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    return response
+
+
+@app.errorhandler(413)
+def too_large(error):
+    return jsonify(error="Scan fewer files. Maximum 4 MiB per upload and 32 form parts."), 413
 
 
 @app.route("/")
 def index():
     """Serve the main dashboard page."""
-    return render_template("index.html")
+    return render_template("index.html", version=__version__)
 
 
 @app.route("/api/scan", methods=["POST"])
@@ -44,7 +68,10 @@ def scan_files():
     Returns:
         JSON response with scan results, correlation data, and findings.
     """
-    pasted_code = request.form.get("code", "").strip()
+    started = time.perf_counter()
+    pasted_code = request.form.get("code", "")
+    if not pasted_code.strip():
+        pasted_code = ""
     uploaded_files = request.files.getlist("files")
     has_uploads = any(f.filename for f in uploaded_files)
     if not pasted_code and not has_uploads:
@@ -56,51 +83,32 @@ def scan_files():
         f for f in uploaded_files
         if f.filename and f.filename.lower().endswith(".py")
     ]
-    if has_uploads and not py_files:
-        return jsonify({"error": "No Python (.py) files found in upload."}), 400
+    if has_uploads and len(py_files) != sum(bool(f.filename) for f in uploaded_files):
+        return jsonify({"error": "No Python scan performed. Choose only .py files."}), 400
 
-    # Files are deliberately saved under their basename to prevent path
-    # traversal.  Reject collisions instead of silently overwriting a file.
-    basenames = [os.path.basename(f.filename) for f in py_files]
+    # Upload names are labels only. Never pass them to file APIs.
+    basenames = [f.filename.replace(chr(92), "/").split("/")[-1] for f in py_files]
+    if any(len(name) > 200 or ":" in name or not name.isprintable() for name in basenames):
+        return jsonify(error="Invalid upload name."), 400
     if pasted_code:
         basenames.append("pasted_code.py")
-    if len(set(map(os.path.normcase, basenames))) != len(basenames):
+    if len(set(map(str.casefold, basenames))) != len(basenames):
         return jsonify({
             "error": "Uploaded files must have unique file names."
         }), 400
 
-    # Create a temporary directory and save uploaded files
-    tmp_dir = tempfile.mkdtemp(prefix="llm_sast_scan_")
     try:
-        saved_files = []
+        snapshots = []
+        nodes = 0
+        for upload, name in zip(py_files, basenames):
+            parsed = parse_bytes(upload.stream.read(MAX_FILE_BYTES + 1), name)
+            nodes += len(getattr(parsed.tree, "_guard_nodes", ()))
+            if nodes > 200_000:
+                return jsonify(error="Scan fewer files per request."), 413
+            snapshots.append(parsed)
         if pasted_code:
-            # The pasted source never leaves this temporary local directory.
-            pasted_path = os.path.join(tmp_dir, "pasted_code.py")
-            with open(pasted_path, "w", encoding="utf-8", newline="\n") as source:
-                source.write(pasted_code)
-            saved_files.append("pasted_code.py")
-
-        for f in py_files:
-            # Sanitize filename — keep only the basename
-            safe_name = os.path.basename(f.filename)
-            if not safe_name:
-                continue
-            dest = os.path.join(tmp_dir, safe_name)
-            f.save(dest)
-            saved_files.append(safe_name)
-
-        if not saved_files:
-            return jsonify({"error": "Failed to save uploaded files."}), 500
-
-        # Run the LLM-SAST scanner
-        config = ScanConfig(
-            target_path=tmp_dir,
-            generate_json=False,
-            generate_html=False,
-            verbose=False,
-        )
-        scanner = Scanner(config)
-        result = scanner.run()
+            snapshots.append(parse_source(pasted_code, "pasted_code.py", limit=MAX_FILE_BYTES))
+        result = Scanner().analyze_snapshots(snapshots, "Local upload", started)
         if not result.complete:
             return jsonify(error="Incomplete analysis. Check Python syntax, encoding and size.",
                            files_parsed=result.files_parsed, parse_errors=result.parse_errors,
@@ -162,7 +170,7 @@ def scan_files():
             "owasp_breakdown": by_owasp,
             "findings_by_file": by_file,
             "correlated_findings": correlated_list,
-            "uploaded_files": saved_files,
+            "uploaded_files": basenames,
         }
 
         return jsonify(response)
@@ -172,15 +180,6 @@ def scan_files():
         logger.exception("LLM-SAST scan failed")
         return jsonify({"error": "Scan failed. Please try again."}), 500
 
-    finally:
-        # Cleanup temp directory
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-
 
 if __name__ == "__main__":
-    print("\n  LLM-SAST Web Dashboard")
-    print("  Open http://localhost:5000 in your browser\n")
-    # Keep Flask's debugger off by default: it can execute arbitrary code
-    # when accidentally exposed outside a local development environment.
-    debug = os.environ.get("FLASK_DEBUG", "").lower() in {"1", "true", "yes"}
-    app.run(debug=debug, host="127.0.0.1", port=5000)
+    app.run(debug=False, host="127.0.0.1", port=5000)

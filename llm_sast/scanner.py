@@ -19,6 +19,7 @@ from llm_sast.parser import ParseResult, parse_directory, parse_files
 from llm_sast.report import generate_console_report, generate_html_report, generate_json_report
 from llm_sast.owasp import OWASP_EDITION
 from llm_sast.severity import SeverityLevel
+from llm_sast.sarif import generate_sarif_report
 from llm_sast.utils import Finding, setup_logging
 
 logger = logging.getLogger("llm_sast")
@@ -136,6 +137,10 @@ class Scanner:
             paths = dict.fromkeys(Path(name).resolve() for name in selected_files)
             parse_results = parse_files(list(paths))
 
+        return self.analyze_snapshots(parse_results, str(target), start_time)
+
+    def analyze_snapshots(self, parse_results, target, start_time):
+        """Run core checks on disk or upload snapshots with identical coverage semantics."""
         files_scanned = len(parse_results)
         files_parsed = sum(1 for r in parse_results if r.success)
         parse_errors = files_scanned - files_parsed
@@ -184,6 +189,9 @@ class Scanner:
         """
         # Always generate console summary
         generate_console_report(scan_result)
+
+        if self.config.generate_sarif:
+            generate_sarif_report(scan_result, Path(self.config.output_dir) / "llm_sast_report.sarif")
 
         # Optional JSON report
         if self.config.generate_json:

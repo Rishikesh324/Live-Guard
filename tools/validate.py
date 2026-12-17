@@ -43,7 +43,7 @@ def validate_package():
         secret = "fictional-check-only"
         sample = Path(temp) / "privacy.py"
         sample.write_text(f'api_key = "{secret}"\n', encoding="utf8")
-        for ext in ["json", "html"]:
+        for ext in ["json", "html", "sarif"]:
             report = sample.with_suffix("." + ext)
             run(sys.executable, "-I", "-B", "-S", "vscode/report.py", sample.parent, report)
             if secret in report.read_text(encoding="utf8"):

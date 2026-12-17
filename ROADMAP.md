@@ -35,3 +35,7 @@ Phase 3 passed hosted CI. First development run matched both SDK checks in 2/5 f
 ## Phase 5 evidence
 
 Phase 4 passed hosted CI. On tools/stress.py the 300-call median went from 37.04 to 16.54 ms. The 120-key workload went from 88.04 to 4.02 ms by offering eight previews instead of 120 and retaining all 120 diagnostics. The 500 pre-parsed trivial modules took 7.46 ms. Medians of three after one warm-up, local machine only. Folder and selection paths stop with an incomplete notice above 5,000 files, 750,000 AST nodes or 32 MiB of decoded UTF-8 text. Discovery still enumerates file names. The editor limits analysis to two workers and 500 visible findings, prioritizing severity.
+
+## Phase 6 evidence
+
+Phase 5 passed hosted CI. Portable SARIF location, multi-file trace, storage failure, web origin, host, file collision, size and privacy tests passed. The SDK samples passed again. [Operations](SECURITY.md) documents network dependencies, report sensitivity and limits of in-process parsing. Hosted dependency audit and desktop tests must pass before release.

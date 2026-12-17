@@ -218,6 +218,7 @@ class ScanConfig:
     output_dir: str = "./llm_sast_reports"
     generate_json: bool = False
     generate_html: bool = False
+    generate_sarif: bool = False
     verbose: bool = False
     exclude_dirs: List[str] = field(default_factory=lambda: [
         "__pycache__", ".git", ".venv", "venv", "env",

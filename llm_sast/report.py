@@ -10,6 +10,7 @@ Generates three report formats:
 import html
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
 
@@ -146,12 +147,20 @@ def generate_json_report(
     report_data = scan_result.to_dict()
     report_data["report_format"] = "LLM-SAST JSON Report v1.0"
 
-    path = Path(output_path).resolve()
+    return write_report(output_path, json.dumps(report_data, indent=2, ensure_ascii=False))
+
+
+def write_report(output_path, content):
+    """Publish a complete UTF-8 file. Replacing a symlink must not write through it."""
+    path = Path(output_path).absolute()
     path.parent.mkdir(parents=True, exist_ok=True)
-
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, indent=2, ensure_ascii=False)
-
+    temporary = tempfile.NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf8", delete=False)
+    try:
+        with temporary:
+            temporary.write(content)
+        os.replace(temporary.name, path)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)
     return str(path)
 
 
@@ -729,9 +738,4 @@ def generate_html_report(
         risk_assessment_html=risk_assessment_html,
     )
 
-    path = Path(output_path).resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(html_content)
-
-    return str(path)
+    return write_report(output_path, html_content)

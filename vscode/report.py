@@ -11,6 +11,7 @@ sys.path.insert(0, str(root if (root / "llm_sast").is_dir() else root.parent))
 from llm_sast.config import ScanConfig
 from llm_sast.report import generate_html_report, generate_json_report
 from llm_sast.scanner import Scanner
+from llm_sast.sarif import generate_sarif_report
 
 
 def main(target, destination, selection=None):
@@ -24,7 +25,7 @@ def main(target, destination, selection=None):
             raise ValueError("Select one or more local Python files")
     elif not Path(target).is_dir():
         raise ValueError("Workspace folder is unavailable")
-    writer = {".html": generate_html_report, ".json": generate_json_report}[Path(destination).suffix]
+    writer = {".sarif": generate_sarif_report, ".html": generate_html_report, ".json": generate_json_report}[Path(destination).suffix]
     logging.disable(logging.CRITICAL)
     with open(os.devnull, "w", encoding="utf8") as sink, contextlib.redirect_stdout(sink):
         result = Scanner(ScanConfig(target_path=target)).run(selected_files=paths)
@@ -32,7 +33,7 @@ def main(target, destination, selection=None):
     if paths is not None:
         generate_json_report(result, str(Path(destination).with_suffix(".json")))
     print(json.dumps(dict(files=result.files_parsed, findings=result.total_findings,
-                          errors=result.parse_errors + len(result.detection_result.errors))))
+                          errors=result.parse_errors + len(result.detection_result.errors) + int(not result.files_scanned))))
 
 
 if __name__ == "__main__":

@@ -344,8 +344,8 @@ def _generate_executive_summary(
         return (
             f"Project Security Score: {score}/100 ({risk_level}). "
             f"No security findings were detected across {files_scanned} "
-            f"scanned files. The codebase demonstrates strong security "
-            f"practices in its LLM API integrations."
+            "scanned files. This score covers enabled checks only. "
+            "Review unsupported flows and runtime controls separately."
         )
 
     # Count affected files

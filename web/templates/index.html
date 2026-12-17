@@ -6,7 +6,6 @@
     <title>LLM-SAST | Security Scanner Dashboard</title>
     <meta name="description" content="Upload Python files and scan for LLM API security misconfigurations with interactive reports and charts.">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
@@ -36,7 +35,7 @@
                 <span class="upload-icon">&#128230;</span>
                 <h3>Drag &amp; drop Python files here</h3>
                 <p>or <span class="browse-link">browse your computer</span> to select files</p>
-                <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">Only .py files are accepted</p>
+                <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">Python only. Up to 1 MiB per file and 4 MiB per request.</p>
                 <input type="file" id="file-input" multiple accept=".py">
             </div>
 
@@ -101,26 +100,26 @@
             <div class="charts-grid">
                 <div class="chart-card">
                     <h3>Severity Distribution</h3>
-                    <div class="chart-wrapper" style="height: 280px;">
-                        <canvas id="severityChart"></canvas>
+                    <div class="chart-wrapper">
+                        <div class="bar-list" id="severityChart"></div>
                     </div>
                 </div>
                 <div class="chart-card">
                     <h3>OWASP 2026 Category Breakdown</h3>
-                    <div class="chart-wrapper" style="height: 280px;">
-                        <canvas id="owaspChart"></canvas>
+                    <div class="chart-wrapper">
+                        <div class="bar-list" id="owaspChart"></div>
                     </div>
                 </div>
                 <div class="chart-card">
                     <h3>Findings by File</h3>
-                    <div class="chart-wrapper" style="height: 280px;">
-                        <canvas id="fileChart"></canvas>
+                    <div class="chart-wrapper">
+                        <div class="bar-list" id="fileChart"></div>
                     </div>
                 </div>
                 <div class="chart-card">
                     <h3>Risk Breakdown by Type</h3>
-                    <div class="chart-wrapper" style="height: 280px;">
-                        <canvas id="riskChart"></canvas>
+                    <div class="chart-wrapper">
+                        <div class="bar-list" id="riskChart"></div>
                     </div>
                 </div>
             </div>
@@ -130,12 +129,12 @@
                 <div class="findings-header">
                     <h2>Findings (<span id="findings-count">0</span>)</h2>
                     <div class="filter-group">
-                        <button class="filter-btn active" data-filter="ALL" onclick="filterFindings('ALL')">All</button>
-                        <button class="filter-btn" data-filter="CRITICAL" onclick="filterFindings('CRITICAL')" style="border-color:#dc2626;">Critical</button>
-                        <button class="filter-btn" data-filter="HIGH" onclick="filterFindings('HIGH')" style="border-color:#ea580c;">High</button>
-                        <button class="filter-btn" data-filter="MEDIUM" onclick="filterFindings('MEDIUM')" style="border-color:#ca8a04;">Medium</button>
-                        <button class="filter-btn" data-filter="LOW" onclick="filterFindings('LOW')" style="border-color:#2563eb;">Low</button>
-                        <button class="filter-btn" data-filter="INFO" onclick="filterFindings('INFO')" style="border-color:#6b7280;">Info</button>
+                        <button class="filter-btn active" data-filter="ALL">All</button>
+                        <button class="filter-btn" data-filter="CRITICAL" style="border-color:#dc2626;">Critical</button>
+                        <button class="filter-btn" data-filter="HIGH" style="border-color:#ea580c;">High</button>
+                        <button class="filter-btn" data-filter="MEDIUM" style="border-color:#ca8a04;">Medium</button>
+                        <button class="filter-btn" data-filter="LOW" style="border-color:#2563eb;">Low</button>
+                        <button class="filter-btn" data-filter="INFO" style="border-color:#6b7280;">Info</button>
                     </div>
                 </div>
                 <div id="findings-container"></div>
@@ -145,7 +144,7 @@
 
         <!-- Footer -->
         <footer class="footer">
-            LLM-SAST v1.0.0 &mdash; Static Analysis Framework for LLM API Security Misconfigurations
+            LLM-SAST v{{ version }} &mdash; Static Analysis Framework for LLM API Security Misconfigurations
         </footer>
 
     </div>
