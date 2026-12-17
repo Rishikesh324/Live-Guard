@@ -4,6 +4,8 @@ Use the manual upload route for your first release. You need a Microsoft account
 
 ## Candidate verification
 
+Run `python -B datasets/compare.py --release` after reproducing the [project evaluations](datasets/BLIND.md). A failure indicates a higher false-positive or false-negative count. Keep the release in review until it is resolved. CI separately verifies that the recorded results are reproducible.
+
 Keep the Python package and extension versions aligned. Run `python -B tools/validate.py`, `python -B datasets/check_sdk.py` and `python -B datasets/independent.py --check datasets/expected-v2.json`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Use the candidate branch artifact until its commit reaches main. Publishing requires a separate maintainer decision.
 
 ## 1. Check the package and account

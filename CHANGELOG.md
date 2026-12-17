@@ -12,6 +12,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 4 | 380 | 39 | 0.90 | 7.22 | Require repeatable request paths for loop alerts, bound graph construction and harden local POST handling. |
 | 5 | 386 | 39 | 0.86 | 6.54 | Freeze masked project observations and reserve five groups for confirmation. |
 | 6 | 445 | 39 | 0.93 | 7.40 | Follow mutable aliases, per-field updates, copies and object effects across calls and returns. |
+| 7 | 447 | 39 | 0.91 | 6.97 | Record the blind confirmation and hold release after three additional Pysa misses. |
 
 ## 1.6.0 candidate
 

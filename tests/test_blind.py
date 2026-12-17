@@ -51,3 +51,30 @@ def test_initial_freeze_is_separate_from_confirmation():
     assert {p["project"] for p in baseline}.isdisjoint(p["project"] for p in held)
     existing = json.loads((blind.HERE / "independent.json").read_text(encoding="utf8"))
     assert {p["repo"] for p in existing}.isdisjoint(p["repo"] for p in manifest)
+
+
+def test_confirmation_manifest_and_disjoint_observations():
+    manifest = json.loads((blind.HERE / "blind.json").read_text(encoding="utf8"))
+    held = [e for e in manifest if e["split"] == "confirmation"]
+    for suffix in ["before", "after"]:
+        result = json.loads((blind.HERE / f"confirmation-{suffix}.json").read_text(encoding="utf8"))
+        assert result["manifest_sha256"] == blind.digest(held)
+        assert sum(v["files"] for v in result["results"].values()) == 10
+        assert all(not v["files_without_probes"] for v in result["results"].values())
+
+
+def test_comparison_cannot_hide_a_recall_drop_with_fewer_false_alarms():
+    from datasets.compare import compare, paired
+    result = paired("confirmation")
+    assert result["meta/pyre-check"]["regression"]
+    assert not result["github/codeql"]["regression"]
+    for name in ("blind", "confirmation"):
+        original = json.loads((blind.HERE / f"{name}-before.json").read_text(encoding="utf8"))
+        modified = json.loads(json.dumps(original))
+        sample = modified["results"]["github/codeql"]
+        sample["mismatches"].clear()
+        with pytest.raises(ValueError):
+            compare(original, modified)
+        sample["labels_sha256"] = "changed"
+        with pytest.raises(ValueError, match="labels_sha256"):
+            compare(original, modified)

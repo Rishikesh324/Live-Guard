@@ -26,3 +26,16 @@ Reproduce the [after report](blind-after.json) using `python -B datasets/blind.p
 | Pysa | 41 / 12 / 35 / 100 | 28 | 5 |
 
 The CodeQL difference concerns passing an entire object containing an external field to a probe. Live Guard reviews the object's reachable contents. Three Pysa differences concern observed writes through helpers or methods where the upstream report did not mark that direct location. Two are clean sibling reads in typed mappings where the upstream comments identify their own positives as false alarms. Keep all six as disagreements. Direct sink positions and call-site reporting can differ. The Pysa snapshot still shows many missed flows. These measurements do not authorize an automatic clean bill of health.
+
+## First confirmation on the reserved groups
+
+The two engine revisions were fixed at 6952a97 and 2dddfda before fetching the five remaining groups. An isolated copy of the original analyzer reproduced its initial report before its confirmation run. Each engine saw the same 118 direct observations in ten previously unopened synthetic files. The first [original](confirmation-before.json) and [candidate](confirmation-after.json) reports are permanent records.
+
+| Source | Original TP / FP / FN / TN | Candidate TP / FP / FN / TN | Original F1 | Candidate F1 |
+| --- | --- | --- | ---: | ---: |
+| CodeQL | 57 / 8 / 1 / 3 | 57 / 7 / 1 / 4 | 0.9268 | 0.9344 |
+| Pysa | 13 / 11 / 5 / 20 | 10 / 9 / 8 / 22 | 0.6190 | 0.5405 |
+
+Seven additional Pysa issue positions were outside the direct probes. The Pysa candidate corrected nine FP and three FN but introduced seven FP and six FN. This leaves three additional misses overall. The candidate fails the paired release comparison. No per-case confirmation failure was opened or used to tune the engine. These results should accompany future revisions. Use fresh unseen groups for another independent first measurement.
+
+Run `python -B datasets/blind.py confirmation --check datasets/confirmation-after.json` to verify the frozen candidate. Run `python -B datasets/compare.py` for changes in both directions. With `--release` the comparison exits 1 if either FP or FN increases on either source. Routine CI verifies reproducibility and prints the decision. A reproducible result can still be unsuitable for release.
