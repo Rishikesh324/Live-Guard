@@ -1,0 +1,160 @@
+[
+  {
+    "project": "codeql/defaultAdditionalTaintStep",
+    "split": "baseline",
+    "repo": "github/codeql",
+    "commit": "35beec2e515b88daea5a6476938a92c582e385f3",
+    "files": {
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_async.py": "0142fc06c073f7c7b9083ece69fcdbed9121ec6d",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_attr.py": "f5fd288db0f37664b06af1d68eb042ed65c75482",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_collections.py": "f738e14af8d4254288e525eafc316f5fbed4cb15",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_for.py": "1fdef72575a171555fd173d311e2599aec87be68",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_string.py": "42ac758bfffa7f80ca25ffc19b9cea6900fbd240",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_unpacking.py": "2816e848470c5d56982397f8626dd3d80d6e78b1",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep/test_with.py": "a3d3350e587c5da2ec60297e350b9260aca75168"
+    }
+  },
+  {
+    "project": "codeql/generator-flow",
+    "split": "baseline",
+    "repo": "github/codeql",
+    "commit": "35beec2e515b88daea5a6476938a92c582e385f3",
+    "files": {
+      "python/ql/test/library-tests/dataflow/tainttracking/generator-flow/test_taint.py": "4ec13583dcc00bf1c95f6f1ae3ecb618d496c752"
+    }
+  },
+  {
+    "project": "codeql/defaultAdditionalTaintStep-py3",
+    "split": "confirmation",
+    "repo": "github/codeql",
+    "commit": "35beec2e515b88daea5a6476938a92c582e385f3",
+    "files": {
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep-py3/test_bytearray.py": "29718b85df064c7e7756da34e1eb71d06328d5a6",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep-py3/test_collections.py": "ec3a3b419cc7cbbac9e0cae6e2a14eee7f72e17b",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep-py3/test_frozendict.py": "64d1a63a695f3763850afa0f6709fb3a978733b4",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep-py3/test_pathlib.py": "3fa6873a9545df2f86831553f2a35092e975d2f3",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep-py3/test_string.py": "41a14e73a272ae918f8ca61b15175633103c9b87",
+      "python/ql/test/library-tests/dataflow/tainttracking/defaultAdditionalTaintStep-py3/test_unpacking.py": "c484486630435be48bad0f9a2e33c97afe95cba8"
+    }
+  },
+  {
+    "project": "pysa/attributes",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/attributes.py": "478956effafda370beebc874ababffcab977f273",
+      "source/interprocedural_analyses/taint/test/integration/attributes.py.models": "edf43c54bfc3abc970ce3561902224dfd9eb6ccc"
+    }
+  },
+  {
+    "project": "pysa/dictionary",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/dictionary.py": "bcbe4cc1a81f6c99a2dc35173f91373b23ff1cb7",
+      "source/interprocedural_analyses/taint/test/integration/dictionary.py.models": "798b4b04fe9683de0b4d2640ab1bcbe659c690c7"
+    }
+  },
+  {
+    "project": "pysa/dictionary_delete",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/dictionary_delete.py": "b80fae2cd569fe7268b3794ae4ee126a59687609",
+      "source/interprocedural_analyses/taint/test/integration/dictionary_delete.py.models": "6a116763fecb1f142b7dfb41db53df5cb83f34fb"
+    }
+  },
+  {
+    "project": "pysa/lists",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/lists.py": "12b74d3e6975a0afa74879c00b5aedc7bfd09246",
+      "source/interprocedural_analyses/taint/test/integration/lists.py.models": "1ca4417bbc20679103c6f8858c8354f656208d0a"
+    }
+  },
+  {
+    "project": "pysa/mutate_self",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/mutate_self.py": "83f200651cd5a5f20e67285e02aee26025f30975",
+      "source/interprocedural_analyses/taint/test/integration/mutate_self.py.models": "49cb235f1b3bda682deb9ed11a6c7b99235636c5"
+    }
+  },
+  {
+    "project": "pysa/side_effects",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/side_effects.py": "d698eee8756c1dd2df5f1261ec0884991dd6b3d8",
+      "source/interprocedural_analyses/taint/test/integration/side_effects.py.models": "a608dd1dcf0beabbd04f6d18cacb5bd0b2ed0006"
+    }
+  },
+  {
+    "project": "pysa/self",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/self.py": "959a93fb23e1187ecfd12c2bcdcc4f912bcf4e40",
+      "source/interprocedural_analyses/taint/test/integration/self.py.models": "c383c38d09c3655fe2e2c44dd8f9784e41796acd"
+    }
+  },
+  {
+    "project": "pysa/typed_dict",
+    "split": "baseline",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/typed_dict.py": "ab3fb60a8fb4d5ef10c3ea7f41123dd3a091b8b7",
+      "source/interprocedural_analyses/taint/test/integration/typed_dict.py.models": "a1ee95490b16211176d57db9420f6b88b470e67f"
+    }
+  },
+  {
+    "project": "pysa/builder_pattern",
+    "split": "confirmation",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/builder_pattern.py": "aa5a0221f931cadc5d5152622184193abc28e1a5",
+      "source/interprocedural_analyses/taint/test/integration/builder_pattern.py.models": "26b408c7894e5ce42fca15485ac6ff3010f9b796"
+    }
+  },
+  {
+    "project": "pysa/class_attribute",
+    "split": "confirmation",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/class_attribute.py": "7958fb6e4453ec54cbef5ebcebf8d9b3e6e04529",
+      "source/interprocedural_analyses/taint/test/integration/class_attribute.py.models": "8a58efa9af5b55d63208f8c0da8b196d1e3f3996"
+    }
+  },
+  {
+    "project": "pysa/constructors",
+    "split": "confirmation",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/constructors.py": "186b6fb91d58c580470b23400ec4069093f9766a",
+      "source/interprocedural_analyses/taint/test/integration/constructors.py.models": "82de1da42847e1c3fcf46c8cd1fdf5de7ff21994"
+    }
+  },
+  {
+    "project": "pysa/named_tuples",
+    "split": "confirmation",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/named_tuples.py": "d47f4f7c504443a8657e1d33508a64ebeea0f2d4",
+      "source/interprocedural_analyses/taint/test/integration/named_tuples.py.models": "796f932bfcc46328f383cc180609f76c794fb85f"
+    }
+  }
+]

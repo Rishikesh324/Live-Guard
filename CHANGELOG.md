@@ -10,6 +10,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 2 | 314 | 39 | 0.79 | 6.16 | Add control-flow graphs and fixed-point loop analysis to the 2.0.0 candidate. |
 | 3 | 366 | 39 | 0.84 | 6.49 | Trace indirect inputs through typed receivers, unpacking and comprehensions. Check paired validation verdicts. |
 | 4 | 380 | 39 | 0.90 | 7.22 | Require repeatable request paths for loop alerts, bound graph construction and harden local POST handling. |
+| 5 | 386 | 39 | 0.86 | 6.54 | Freeze masked project observations and reserve five groups for confirmation. |
 
 ## 1.6.0 candidate
 

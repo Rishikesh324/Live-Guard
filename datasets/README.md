@@ -28,3 +28,7 @@ Run `python -B datasets/independent.py --check datasets/control-v2.json` to repr
 The current command is `python -B datasets/independent.py --check datasets/expected-v2.json`. When comparing historical results, check out the matching engine revision as well. The [current report](expected-v2.json) records 19 TP, 6 FP, 2 FN and 3 TN for prompt files. Remaining misses involve implicit agent tool results and inter-agent handoff. The six negative disagreements involve filters, classifiers or validation wrappers. Live Guard continues to show evidence where it cannot establish that the checked value alone reached the request. The unchanged control result retains the one upstream-positive discrepancy.
 
 During development, unpacking introduced a new negative disagreement. The regression gate caught it. The engine now pairs the output and verdict of [LLM Guard scan_prompt](https://github.com/protectai/llm-guard/blob/main/docs/get_started/quickstart.md) with a recognized injection scanner. It requires a passing branch for all verdicts to narrow rule 004. Tests cover unchecked results, reassignment, shadowed functions and alternate paths. An accepted value keeps its external trace and can still trigger rule 002. No claim about runtime scanner efficacy follows.
+
+## Masked project benchmarks
+
+See the [protocol and split](BLIND.md) for the independent project evaluation. The two groups of metrics use different oracles. Compare like observations across engine revisions.
