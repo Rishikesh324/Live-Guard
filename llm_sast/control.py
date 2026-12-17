@@ -88,7 +88,10 @@ class Graph:
             return self.add("return", stmt, exits.returned,
                             trap=trap if trap != DROP and may_raise(stmt) else DROP)
         if isinstance(stmt, ast.Assert):
-            return self.condition(stmt.test, after, trap, trap)
+            # Optimized Python can omit assertions. Never rely on an assert
+            # alone to narrow a security-sensitive value on all paths.
+            checked = self.condition(stmt.test, after, trap, trap)
+            return self.add("dispatch", stmt, after, checked)
         if isinstance(stmt, ast.If):
             return self.condition(stmt.test, self.suite(stmt.body, after, exits),
                                   self.suite(stmt.orelse, after, exits), trap)

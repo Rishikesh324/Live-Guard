@@ -39,7 +39,7 @@ jobs:
       - name: Verify upstream SDK fixtures without executing them
         run: python -B datasets/check_sdk.py
       - name: Compare pinned third-party labels with the baseline
-        run: python -B datasets/independent.py --check datasets/control-v2.json
+        run: python -B datasets/independent.py --check datasets/expected-v2.json
       - name: Audit resolved dependencies
         run: |
           python -m pip install pip-audit

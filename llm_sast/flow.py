@@ -5,14 +5,11 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReached
-from llm_sast.config import DANGEROUS_SINKS, USER_INPUT_SOURCES
+from llm_sast.config import DANGEROUS_SINKS
+from llm_sast.origins import SOURCES, adapter, canonical
+from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
 
-SOURCES = USER_INPUT_SOURCES | {
-    "os.getenv", "os.environ.get", "os.environ", "request.values.get",
-    "request.query_params", "request.query_params.get", "request.headers.get",
-    "request.cookies.get", "request.json", "request.body", "request.GET.get", "request.POST.get",
-}
 CONTENT = {"messages", "contents", "input", "prompt", "message", "tools", "functions", "config"}
 TRUSTED = {"system", "system_instruction", "instructions"}
 Trace = tuple[tuple[str, int], ...]
@@ -24,6 +21,10 @@ class Value:
     trusted: Trace = ()
     output: Trace = ()
     fixed: bool = False
+    providers: frozenset[str] = frozenset()
+    proof: tuple = ()
+    screened: bool = False
+    indirect: bool = False
 
     def at(self, path, line):
         if not (self.external or self.trusted or self.output):
@@ -34,7 +35,7 @@ class Value:
             if not trace or trace[-1] == step:
                 return trace
             return (*trace[:63], step)
-        return Value(extend(self.external), extend(self.trusted), extend(self.output), self.fixed)
+        return replace(self, external=extend(self.external), trusted=extend(self.trusted), output=extend(self.output))
 
 
 UNKNOWN = Value()
@@ -44,15 +45,32 @@ FIXED = Value(fixed=True)
 def join(values):
     """Keep a witness for each possible origin. Every path must agree on fixedness."""
     external = trusted = output = ()
-    fixed = True
+    fixed = screened = True
+    indirect = False
+    providers = frozenset()
     for value in values:
-        external = external or value.external
+        if value.external and (not external or (screened and not value.screened)):
+            external, indirect = value.external, value.indirect
         trusted = trusted or value.trusted
         output = output or value.output
         fixed &= value.fixed
-    if not (external or trusted or output):
+        if value.external and not value.screened:
+            screened = False
+        if value.providers:
+            providers |= value.providers
+    if not (external or trusted or output or providers):
         return FIXED if fixed else UNKNOWN
-    return Value(external, trusted, output, fixed)
+    return Value(external, trusted, output, fixed, providers,
+                 screened=bool(external) and screened, indirect=indirect)
+
+
+def merge_binding(left, right):
+    if left == right:
+        return left
+    combined = join((left, right))
+    if left.proof and left.proof == right.proof:
+        return replace(combined, proof=left.proof)
+    return combined
 
 
 @dataclass
@@ -63,7 +81,7 @@ class Facts:
     error: str = ""
 
 
-def split_guard(test, env):
+def split_guard(test, env, shadowed=()):
     """Narrow the accepted branch of a literal allowlist, including early returns."""
     yes, no = env.copy(), env.copy()
     if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Name):
@@ -74,6 +92,11 @@ def split_guard(test, env):
                 yes[test.left.id] = FIXED
             if isinstance(test.ops[0], ast.NotIn):
                 no[test.left.id] = FIXED
+    decision = passing_verdict(test, env, shadowed)
+    if decision:
+        name, positive = decision
+        accepted = yes if positive else no
+        accepted[name] = replace(env[name], screened=True)
     return yes, no
 
 
@@ -93,6 +116,7 @@ class ProjectFlow:
         self.matches = matches
         self.facts = {path: Facts() for path in files}
         self.functions = {}
+        self.shadowed = {}
         self.modules = {}
         self.aliases = {}
         self.active = set()
@@ -107,6 +131,7 @@ class ProjectFlow:
                 key = ".".join(parts[-depth:])
                 self.modules[key] = None if key in self.modules else path
             self.aliases[path] = self.imports(path, tree)
+            self.shadowed[path] = self.aliases[path].keys() | self.functions[path].keys()
         for path, tree in files.items():
             self.graphs = {}
             self.remaining = 200_000
@@ -198,7 +223,7 @@ class ProjectFlow:
             if target in states:
                 previous = states[target]
                 self.charge(len(previous) + len(state))
-                combined = {k: join((previous.get(k, UNKNOWN), state.get(k, UNKNOWN)))
+                combined = {k: merge_binding(previous.get(k, UNKNOWN), state.get(k, UNKNOWN))
                             for k in previous.keys() | state.keys()}
                 if combined == previous:
                     return
@@ -243,7 +268,7 @@ class ProjectFlow:
         if kind == "test":
             self.expr(path, stmt, env)
             self.charge(2 * len(env))
-            yes, no = split_guard(stmt, env)
+            yes, no = split_guard(stmt, env, self.shadowed[path])
             send(edges[0], yes)
             send(edges[1], no)
             return
@@ -268,13 +293,13 @@ class ProjectFlow:
             env.pop(stmt, None)
             send(edges[1], env)
             return
-        elif kind == "bind" and isinstance(stmt.target, ast.Name):
-            env[stmt.target.id] = env[stmt]
+        elif kind == "bind":
+            self.bind(stmt.target, env[stmt], env)
         elif kind == "with":
             for item in stmt.items:
                 value = self.expr(path, item.context_expr, env)
-                if isinstance(item.optional_vars, ast.Name):
-                    env[item.optional_vars.id] = value
+                if item.optional_vars:
+                    self.bind(item.optional_vars, value, env)
         elif kind == "subject":
             value = self.expr(path, stmt.subject, env)
             for case in stmt.cases:
@@ -297,15 +322,51 @@ class ProjectFlow:
         elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             if stmt.value is None:
                 return
-            value = self.expr(path, stmt.value, env).at(path, stmt.lineno)
             targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            target = targets[0]
+            if (len(targets) == 1 and isinstance(target, (ast.Tuple, ast.List))
+                    and isinstance(stmt.value, (ast.Tuple, ast.List))
+                    and len(target.elts) == len(stmt.value.elts)
+                    and not any(isinstance(v, ast.Starred) for v in (*target.elts, *stmt.value.elts))):
+                # Read the entire right-hand side before updating any binding.
+                items = [self.expr(path, n, env).at(path, stmt.lineno) for n in stmt.value.elts]
+                for element, item in zip(target.elts, items):
+                    self.bind(element, item, env)
+                return
+            value = self.expr(path, stmt.value, env).at(path, stmt.lineno)
+            if (isinstance(stmt.value, ast.Name) and value.proof
+                    and value.proof[0] in {"scanners", "verdict"}):
+                # A mutable alias may change the policy or verdict later.
+                value = replace(value, proof=())
+                env[stmt.value.id] = value
+            if isinstance(stmt, ast.AugAssign) and isinstance(target, ast.Name):
+                value = join([env.get(target.id, UNKNOWN), value]).at(path, stmt.lineno)
             for target in targets:
-                if isinstance(target, ast.Name):
-                    if isinstance(stmt, ast.AugAssign):
-                        value = join([env.get(target.id, UNKNOWN), value]).at(path, stmt.lineno)
-                    env[target.id] = value
+                if not paired_result(target, value, env):
+                    self.bind(target, value, env)
+        elif isinstance(stmt, ast.Delete):
+            for item in stmt.targets:
+                if isinstance(item, ast.Name):
+                    env.pop(item.id, None)
+                elif isinstance(item, ast.Subscript) and isinstance(item.value, ast.Name):
+                    key = item.value.id
+                    if key in env:
+                        env[key] = replace(env[key], proof=())
         elif isinstance(stmt, ast.Expr):
             self.expr(path, stmt.value, env)
+
+    def bind(self, target, value, env):
+        if isinstance(target, ast.Name):
+            env[target.id] = value
+        elif isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
+            key = target.value.id
+            env[key] = join((env.get(key, UNKNOWN), value))
+        elif isinstance(target, ast.Starred):
+            self.bind(target.value, value, env)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for child in target.elts:
+                self.tick()
+                self.bind(child, value, env)
 
     def tick(self):
         self.remaining -= 1
@@ -326,10 +387,31 @@ class ProjectFlow:
         if isinstance(node, ast.IfExp):
             self.expr(path, node.test, env)
             self.charge(2 * len(env))
-            yes, no = split_guard(node.test, env)
+            yes, no = split_guard(node.test, env, self.shadowed[path])
             return join([self.expr(path, node.body, yes), self.expr(path, node.orelse, no)])
-        if isinstance(node, ast.Attribute) and get_attribute_chain(node) in SOURCES:
-            return Value(external=((path, node.lineno),))
+        if isinstance(node, (ast.List, ast.Tuple)):
+            items = [self.expr(path, n, env) for n in node.elts]
+            combined = join(items)
+            if any(item.proof == ("prompt_scanner",) for item in items):
+                return replace(combined, proof=("scanners",))
+            return combined
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            scope = self.fork(env)
+            for generator in node.generators:
+                item = self.expr(path, generator.iter, scope)
+                self.bind(generator.target, item, scope)
+                for condition in generator.ifs:
+                    self.expr(path, condition, scope)
+                    self.charge(2 * len(scope))
+                    scope, _ = split_guard(condition, scope, self.shadowed[path])
+            if isinstance(node, ast.DictComp):
+                return join(self.expr(path, child, scope) for child in (node.key, node.value))
+            return self.expr(path, node.elt, scope)
+        if isinstance(node, ast.Attribute):
+            if canonical(get_attribute_chain(node), self.aliases[path], env) in SOURCES:
+                return Value(external=((path, node.lineno),))
+            owner = self.expr(path, node.value, env)
+            return replace(owner, providers=frozenset()) if owner.providers else owner
         if isinstance(node, ast.Call):
             return self.call(path, node, env)
         if isinstance(node, ast.Dict):
@@ -359,9 +441,26 @@ class ProjectFlow:
             result = self.invoke(*resolved, [v.at(path, line) for v in args],
                                  {k: v.at(path, line) for k, v in keywords.items()})
             return result.at(path, line)
-        if name in SOURCES:
-            return Value(external=((path, line),))
-        if self.matches(node):
+        qualified = canonical(name, self.aliases[path], env)
+        method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+        argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+        implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
+        if qualified == "llm_guard.input_scanners.PromptInjection":
+            return Value(proof=("prompt_scanner",))
+        if qualified == "llm_guard.scan_prompt":
+            scanners = args[0] if args else keywords.get("scanners", UNKNOWN)
+            payload = args[1] if len(args) > 1 else keywords.get("prompt", UNKNOWN)
+            if scanners.proof == ("scanners",):
+                return replace(payload, proof=("scan", node), screened=False)
+        if (receiver.proof and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name) and method != "values"):
+            env[node.func.value.id] = replace(receiver, proof=())
+        kind = adapter(qualified, method, receiver.providers, implicit)
+        if kind in {"external", "remote"}:
+            return Value(external=((path, line),), indirect=kind == "remote")
+        if kind and kind != "request":
+            return Value(providers=frozenset({kind}))
+        if kind == "request" or self.matches(node):
             inputs = args.copy()
             for key, value in keywords.items():
                 if key in TRUSTED:
@@ -396,4 +495,4 @@ class ProjectFlow:
             return self.container(fields, {v: keywords[k] for k, v in fields.items()}, values)
         combined = join([receiver, values])
         # Unsupported transformations may propagate evidence, but cannot prove a constant.
-        return combined if name.split(".")[-1] == "format" else replace(combined, fixed=False)
+        return combined if method == "format" else replace(combined, fixed=False, providers=frozenset(), screened=False)

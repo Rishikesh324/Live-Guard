@@ -424,10 +424,19 @@ class MissingInputValidationRule(FlowRule):
     owasp_category = OWASPCategory.LLM01
 
     def check_flow(self, facts, filename):
-        return [self.traced(
-            filename, value.external, "External content reaches a request. Validation could not be confirmed.",
-            "Check length, data boundaries and permissions before sending this content.")
-            for value in facts.requests.values() if value.external and not value.trusted]
+        findings = []
+        for value in facts.requests.values():
+            if not value.external or value.trusted or value.screened:
+                continue
+            if value.indirect:
+                description = "Retrieved content reaches a model request."
+                advice = ("Check document access before retrieval. Keep returned text separate "
+                          "from instructions and authorize tool actions independently.")
+            else:
+                description = "External content reaches a request. Validation could not be confirmed."
+                advice = "Check length, data boundaries and permissions before sending this content."
+            findings.append(self.traced(filename, value.external, description, advice))
+        return findings
 
 
 class MissingOutputValidationRule(FlowRule):

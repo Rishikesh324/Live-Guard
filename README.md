@@ -32,6 +32,8 @@ JSON exports use `scan_metadata.owasp_edition` and `owasp_category` for the curr
 
 The nine core rules run both in the editor and in project scans. The editor also shows informational prompt and agent paths and a supplementary SQL interpolation check. Project reports summarize the core rules. Saved-project scans can follow arguments and return values through unambiguous local functions, including selected cross-file imports. Live checks use only the active document. A high prompt alert indicates evidence of input reaching an instruction. Ordinary external content is a review item. Dynamic prompt construction with unresolved ownership is low severity. Model output traces start at the response and end at a sensitive operation. A clean scan means the enabled rules found no match in the parsed files.
 
+The 2.0 candidate also follows selected HTTP clients, database result reads, search and retrieval APIs, tool replies, uploads and command-line arguments. [Receiver models](llm_sast/origins.py) use import names and known constructors. The analyzer distinguishes matching scanner verdicts on accepted paths from an unused validation result. Runtime overrides and arbitrary mutation require manual review. See the [per-case comparisons](datasets/README.md) for false alarms and misses.
+
 ## Command line and dashboard
 
 From the repository root, scan one file or directory:
@@ -58,7 +60,7 @@ The checked-in five-file vulnerable fixture produced **39 findings** in this can
 python -m pip install -r requirements.txt
 python -B tools/validate.py
 python -B datasets/check_sdk.py
-python -B datasets/independent.py --check datasets/control-v2.json
+python -B datasets/independent.py --check datasets/expected-v2.json
 python -m llm_sast.main sample_projects/vulnerable_app --json --html
 python vscode/build.py
 python vscode/verify.py

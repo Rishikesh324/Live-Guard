@@ -22,3 +22,9 @@ The frozen 1.6 baseline is the pre-change measurement. These small, purpose-sele
 ### Control-flow comparison
 
 Run `python -B datasets/independent.py --check datasets/control-v2.json` to reproduce the first 2.0 comparison. The new graph eliminates nine upstream-negative disagreements. [try_finally1.py line 18](https://github.com/semgrep/semgrep/blob/b311e7bbeed2ac31758514be1eaf4942242979ee/tests/tainting_rules/python/try_finally1.py#L18) remains labeled positive. The inner unconditional raise propagates through both finally suites. The last sink is unreachable under this model. Retain it as one false negative against upstream labels and lock that semantic decision with an independent nested-finally test. No other case changed.
+
+### Indirect content comparison
+
+The current command is `python -B datasets/independent.py --check datasets/expected-v2.json`. When comparing historical results, check out the matching engine revision as well. The [current report](expected-v2.json) records 19 TP, 6 FP, 2 FN and 3 TN for prompt files. Remaining misses involve implicit agent tool results and inter-agent handoff. The six negative disagreements involve filters, classifiers or validation wrappers. Live Guard continues to show evidence where it cannot establish that the checked value alone reached the request. The unchanged control result retains the one upstream-positive discrepancy.
+
+During development, unpacking introduced a new negative disagreement. The regression gate caught it. The engine now pairs the output and verdict of [LLM Guard scan_prompt](https://github.com/protectai/llm-guard/blob/main/docs/get_started/quickstart.md) with a recognized injection scanner. It requires a passing branch for all verdicts to narrow rule 004. Tests cover unchecked results, reassignment, shadowed functions and alternate paths. An accepted value keeps its external trace and can still trigger rule 002. No claim about runtime scanner efficacy follows.
