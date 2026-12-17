@@ -1,8 +1,9 @@
 """Python class lookup and construction using only the supplied syntax trees."""
 import ast
+from dataclasses import replace
 
 from llm_sast.control import LimitReached
-from llm_sast.heap import ANY
+from llm_sast.heap import ANY, State
 from llm_sast.utils import get_attribute_chain
 from llm_sast.values import FIXED, UNKNOWN, Value, join
 
@@ -17,6 +18,57 @@ def opaque_body(function):
 
 
 class Dispatch:
+    def index_methods(self, path, cls):
+        self.methods[cls] = {}
+        for member in cls.body:
+            if not isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            self.defining[member] = (path, cls)
+            self.selectors.add(member.name)
+            for decorator in member.decorator_list:
+                if (isinstance(decorator, ast.Attribute)
+                        and decorator.attr in {"setter", "deleter"}):
+                    self.accessors[cls, member.name, decorator.attr] = member
+                    break
+            else:
+                self.methods[cls][member.name] = member
+
+    def descriptor_write(self, env, receiver, name, node, value=None):
+        mode = "deleter" if value is None else "setter"
+        targets, plain = [], []
+        if not self.accessors:
+            return False
+        for ref in receiver.refs:
+            member = self.lookup(ref.owner, name, env=env) if ref.owner and ref.kind == "object" else None
+            if member:
+                path, getter = member
+                cls = self.defining[getter][1]
+                accessor = self.accessors.get((cls, name, mode))
+                if accessor:
+                    targets.append((path, accessor, ref))
+                    continue
+            plain.append(ref)
+        if not targets:
+            return False
+        original = self.fork(env) if plain else None
+        target = Value(targets=tuple(targets), uncertain=receiver.uncertain)
+        self.dispatch(target, [] if value is None else [value], {}, env, node)
+        if plain:
+            self.write(original, replace(receiver, refs=tuple(plain)), name,
+                       value if value is not None else FIXED, delete=value is None)
+            merged = self.merge_env(original, env)
+            env.clear()
+            env.update(merged)
+        return True
+
+    def index_call(self, env, receiver, method, node, args):
+        if not receiver.refs or not any(r.owner for r in receiver.refs):
+            return None
+        target = self.bindings(receiver, method, env)
+        if target.targets and not target.uncertain:
+            return self.dispatch(target, args, {}, env, node)
+        return None
+
     def module_order(self, files):
         """Visit local dependencies first, without executing imports."""
         seen = set()
@@ -94,6 +146,9 @@ class Dispatch:
         if all(r.owner for r in receiver.refs):
             getter = self.bindings(receiver, name, env, getter=True)
             if getter.targets:
+                if getter.uncertain:
+                    fallback = self.read(env, receiver, name, default)
+                    return join((fallback, self.dispatch(getter, [], {}, env, node)))
                 return self.dispatch(getter, [], {}, env, node)
             if not any(name in env[r].fields for r in receiver.refs):
                 method = self.bindings(receiver, name, env)
@@ -227,8 +282,8 @@ class Dispatch:
         else:
             bases = {get_attribute_chain(b).split(".")[-1] for b in cls.bases}
             if bases & {"dict", "TypedDict"}:
-                fields = self.mapping_fields(env, node.args[0], actual[0]) if actual else {}
-                fields.update(named)
+                base = self.mapping_state(env, node.args[0], actual[0]) if actual else State({})
+                fields = self.overlay(base, State(named))
                 return self.allocate(env, node, "dict", fields, owner)
             declared = [s.target.id for s in cls.body
                         if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)]

@@ -9,7 +9,7 @@ from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join
 from llm_sast.dispatch import Dispatch
-from llm_sast.heap import ANY, Heap, Site, key_of
+from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice
 from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
 
@@ -62,6 +62,7 @@ class ProjectFlow(Heap, Dispatch):
         self.context = ()
         self.functions = {}
         self.methods = {}
+        self.accessors = {}
         self.orders = {}
         self.defining = {}
         self.selectors = set()
@@ -77,10 +78,7 @@ class ProjectFlow(Heap, Dispatch):
             for cls in tree.body:
                 if isinstance(cls, ast.ClassDef):
                     self.functions[path][cls.name] = cls
-                    self.methods[cls] = {n.name: n for n in cls.body
-                                         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-                    self.defining.update((member, (path, cls)) for member in self.methods[cls].values())
-                    self.selectors.update(self.methods[cls])
+                    self.index_methods(path, cls)
             parts = Path(path).with_suffix("").parts if path else ()
             if parts and parts[-1] == "__init__":
                 parts = parts[:-1]
@@ -369,6 +367,16 @@ class ProjectFlow(Heap, Dispatch):
                 elif isinstance(item, (ast.Subscript, ast.Attribute)):
                     owner = self.expr(path, item.value, env)
                     key = item.attr if isinstance(item, ast.Attribute) else key_of(item.slice)
+                    if isinstance(item, ast.Attribute) and self.descriptor_write(env, owner, key, item):
+                        continue
+                    if isinstance(item, ast.Subscript):
+                        offset = self.expr(path, item.slice, env)
+                        if self.index_call(env, owner, "__delitem__", item, [offset]) is not None:
+                            continue
+                        if (isinstance(item.slice, ast.Slice) and owner.refs
+                                and all(r.kind == "list" for r in owner.refs)):
+                            self.sequence_edit(env, owner, "delete", literal_slice(item.slice))
+                            continue
                     self.write(env, owner, key, FIXED, delete=True)
                     if isinstance(item.value, ast.Name) and owner.proof:
                         env[item.value.id] = replace(owner, proof=())
@@ -381,17 +389,27 @@ class ProjectFlow(Heap, Dispatch):
         elif isinstance(target, (ast.Subscript, ast.Attribute)):
             owner = self.expr(path, target.value, env)
             key = target.attr if isinstance(target, ast.Attribute) else key_of(target.slice)
+            if isinstance(target, ast.Subscript):
+                offset = self.expr(path, target.slice, env)
+                if self.index_call(env, owner, "__setitem__", target, [offset, value]) is not None:
+                    return
             if owner.refs:
+                if isinstance(target, ast.Attribute) and self.descriptor_write(env, owner, key, target, value):
+                    return
+                if (isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Slice)
+                        and all(r.kind == "list" for r in owner.refs)):
+                    self.sequence_edit(env, owner, "replace", literal_slice(target.slice), value)
+                    return
                 self.write(env, owner, key, value)
             elif isinstance(target.value, ast.Name):
                 env[target.value.id] = join((owner, value))
         elif isinstance(target, ast.Starred):
             self.bind(target.value, value, env, path)
         elif isinstance(target, (ast.Tuple, ast.List)):
-            exact = value.refs and all(r.kind in {"list", "record"} for r in value.refs)
-            for i, child in enumerate(target.elts):
+            # Unpack the entire sequence before an earlier target can mutate it.
+            items = self.unpack(env, target, value)
+            for child, item in zip(target.elts, items, strict=True):
                 self.tick()
-                item = self.read(env, value, i) if exact and not isinstance(child, ast.Starred) else value
                 self.bind(child, item, env, path)
 
     def tick(self):
@@ -451,12 +469,12 @@ class ProjectFlow(Heap, Dispatch):
             return self.contents(scope, self.expr(path, node.elt, scope))
         if isinstance(node, ast.Subscript):
             owner = self.expr(path, node.value, env)
-            self.expr(path, node.slice, env)
+            offset = self.expr(path, node.slice, env)
+            result = self.index_call(env, owner, "__getitem__", node, [offset])
+            if result is not None:
+                return result
             if isinstance(node.slice, ast.Slice) and owner.refs:
-                fields, length = self.fields_of(env, owner)
-                if node.slice.lower is None and node.slice.upper is None and node.slice.step is None:
-                    return self.allocate(env, node, "list", fields, length=length)
-                return self.contents(env, owner)
+                return self.slice_read(env, owner, node)
             return self.read(env, owner, key_of(node.slice))
         if isinstance(node, ast.Attribute):
             if canonical(get_attribute_chain(node), self.aliases[path], env) in SOURCES:
@@ -471,17 +489,21 @@ class ProjectFlow(Heap, Dispatch):
         if isinstance(node, ast.Call):
             return self.call(path, node, env)
         if isinstance(node, ast.Dict):
+            state = State({})
             fields = {}
             for k, v in zip(node.keys, node.values):
-                value = self.expr(path, v, env).at(path, node.lineno)
                 key = key_of(k)
-                if k is None:
-                    fields.update(self.fields_of(env, value)[0])
-                elif key is ANY:
-                    fields[ANY] = join((fields.get(ANY, UNKNOWN), value))
+                if k is not None:
+                    self.expr(path, k, env)
+                value = self.expr(path, v, env).at(path, node.lineno)
+                if key is ANY:
+                    state = self.overlay(state, State(fields))
+                    fields = {}
+                    layer = self.snapshot(env, value) if k is None else State({ANY: value})
+                    state = self.overlay(state, layer)
                 else:
                     fields[key] = value
-            return self.allocate(env, node, "dict", fields)
+            return self.allocate(env, node, "dict", self.overlay(state, State(fields)))
         if isinstance(node, ast.Await):
             return self.expr(path, node.value, env)
         return join(self.contents(env, self.expr(path, child, env)) for child in ast.iter_child_nodes(node))
@@ -504,7 +526,7 @@ class ProjectFlow(Heap, Dispatch):
         for kw in node.keywords:
             arg = self.expr(path, kw.value, env)
             if kw.arg is None and arg.refs:
-                fields, _ = self.fields_of(env, arg)
+                fields = self.snapshot(env, arg).fields
                 keywords.update((k, v) for k, v in fields.items() if isinstance(k, str))
                 if ANY in fields:
                     keywords[None] = fields[ANY]
@@ -606,19 +628,20 @@ class ProjectFlow(Heap, Dispatch):
                 return self.attribute(env, args[0], key, node, default)
             if qualified == "delattr" or len(args) == 3:
                 item = args[2].at(path, line) if len(args) > 2 else FIXED
-                self.write(env, args[0], key, item, delete=qualified == "delattr")
+                if not self.descriptor_write(env, args[0], key, node, item if qualified == "setattr" else None):
+                    self.write(env, args[0], key, item, delete=qualified == "delattr")
                 return FIXED
         if qualified == "types.SimpleNamespace":
             return self.allocate(env, node, "object", keywords)
         if qualified == "vars" and len(args) == 1 and args[0].refs:
             return args[0]
         if qualified == "dict":
-            fields = self.mapping_fields(env, node.args[0], args[0]) if args else {}
-            fields.update({ANY if k is None else k: v.at(path, line) for k, v in keywords.items()})
-            return self.allocate(env, node, "dict", fields)
+            base = self.mapping_state(env, node.args[0], args[0]) if args else State({})
+            named = State({ANY if k is None else k: v.at(path, line) for k, v in keywords.items()})
+            return self.allocate(env, node, "dict", self.overlay(base, named))
         if qualified == "list":
-            fields, length = self.fields_of(env, args[0]) if args else ({}, 0)
-            return self.allocate(env, node, "list", fields, length=length)
+            state = self.snapshot(env, args[0]) if args else State({}, 0)
+            return self.allocate(env, node, "list", state)
         if receiver.refs:
             handled = self.operation(env, path, node, receiver, method, args, keywords)
             if handled is not None:

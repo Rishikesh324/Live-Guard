@@ -18,6 +18,14 @@ def key_of(node):
     return ANY
 
 
+def literal_slice(node):
+    bounds = tuple(key_of(expr) if expr is not None else None
+                   for expr in (node.lower, node.upper, node.step))
+    if bounds[2] == 0 or any(x is not None and not isinstance(x, int) for x in bounds):
+        return None
+    return slice(*bounds)
+
+
 @dataclass(frozen=True, slots=True)
 class Site:
     node: ast.AST
@@ -33,9 +41,12 @@ class State:
     fields: dict
     length: int | None = None
     summary: bool = False
+    optional: frozenset = frozenset()
+    masked: frozenset = frozenset()
 
     def __post_init__(self):
-        if len(self.fields) > MAX_FIELDS:
+        if (len(self.fields) > MAX_FIELDS or len(self.masked) > MAX_FIELDS
+                or (self.length is not None and not 0 <= self.length <= MAX_FIELDS)):
             raise LimitReached
 
     def index(self, site, key):
@@ -51,7 +62,11 @@ class State:
         if key is ANY:
             return join((default, *self.fields.values()))
         found = self.fields.get(key, default)
-        return join((found, self.fields[ANY])) if ANY in self.fields else found
+        if key in self.optional:
+            found = join((found, default))
+        if ANY in self.fields and key not in self.masked:
+            found = join((found, self.fields[ANY]))
+        return found
 
 
 def merge_state(left, right):
@@ -62,7 +77,10 @@ def merge_state(left, right):
     fields = {k: merge_binding(left.fields.get(k, UNKNOWN), right.fields.get(k, UNKNOWN))
               for k in left.fields.keys() | right.fields.keys()}
     length = left.length if left.length == right.length else None
-    return State(fields, length, left.summary or right.summary)
+    # A default remains possible when a key exists on only one path.
+    optional = left.optional | right.optional | (left.fields.keys() ^ right.fields.keys())
+    masked = left.masked & right.masked
+    return State(fields, length, left.summary or right.summary, frozenset(optional), masked)
 
 
 class Heap:
@@ -82,9 +100,9 @@ class Heap:
         return result
 
     def allocate(self, env, node, kind, fields, owner=(), length=None, columns=()):
-        self.charge(len(fields))
+        state = fields if isinstance(fields, State) else State(fields, length)
+        self.charge(len(state.fields))
         site = Site(node, self.context, kind, owner, columns)
-        state = State(fields, length)
         if site in env:
             # A loop can allocate multiple live objects at the same site.
             state = replace(merge_state(env[site], state), summary=True)
@@ -125,7 +143,7 @@ class Heap:
             index = state.index(ref, key)
             self.charge(len(state.fields) if index is ANY else 1)
             fallback = default
-            if ref.owner and index not in state.fields:
+            if ref.owner and (index not in state.fields or index in state.optional):
                 fallback = self.shared_field(env, ref, index, default)
             values.append(state.read(index, fallback))
         if receiver.uncertain:
@@ -137,49 +155,91 @@ class Heap:
             state = env[ref]
             self.charge(len(state.fields))
             fields = state.fields.copy()
+            optional, masked = state.optional, state.masked
             weak = receiver.uncertain or len(receiver.refs) != 1 or state.summary
             length = state.length
             index = state.index(ref, key)
             if clear:
                 if not weak:
                     fields.clear()
+                    optional = masked = frozenset()
+                else:
+                    optional = frozenset(fields)
                 length = 0 if not weak and ref.kind == "list" else None
             elif delete:
                 if not weak and index is not ANY:
                     fields.pop(index, None)
+                    optional = optional - {index}
+                    if ANY in fields:
+                        masked = masked | {index}
+                elif index is ANY:
+                    optional = frozenset(fields)
+                elif index in fields:
+                    optional = optional | {index}
                 if ref.kind == "list":
                     if not weak and isinstance(index, int) and length is not None and 0 <= index < length:
-                        fields = {(k - 1 if isinstance(k, int) and k > index else k): v
-                                  for k, v in fields.items()}
+                        items = self.sequence(env, ref)
+                        del items[index]
+                        fields = dict(enumerate(items))
                         length -= 1
                     else:
                         fields = {ANY: join(fields.values())}
                         length = None
+                    optional = masked = frozenset()
             else:
                 if append:
                     index = length if length is not None else ANY
                     length = length + 1 if length is not None and not weak else None
+                if index is ANY:
+                    masked = frozenset()
+                elif not weak:
+                    optional = optional - {index}
+                    if ANY in fields:
+                        masked = masked | {index}
+                elif index not in fields:
+                    optional = optional | {index}
                 if weak or index is ANY:
                     value_at_key = merge_binding(fields.get(index, UNKNOWN), value)
                 else:
                     value_at_key = value
                 fields[index] = value_at_key
-            env[ref] = State(fields, length, state.summary)
+            env[ref] = State(fields, length, state.summary, optional, masked)
 
-    def fields_of(self, env, value):
+    def snapshot(self, env, value):
         """Capture a shallow snapshot, retaining references to nested objects."""
         states = [env[r] for r in value.refs]
         if not states:
-            return {ANY: value}, None
+            return State({ANY: value})
         result = states[0]
         for state in states[1:]:
             self.charge(len(result.fields) + len(state.fields))
             result = merge_state(result, state)
         self.charge(len(result.fields))
-        fields = result.fields.copy()
         if value.uncertain:
-            fields[ANY] = join((fields.get(ANY, UNKNOWN), replace(value, refs=())))
-        return fields, result.length
+            fields = result.fields.copy()
+            fields[ANY] = join((fields.get(ANY, UNKNOWN), replace(value, refs=(), uncertain=False)))
+            return State(fields, optional=frozenset(fields))
+        return replace(result, summary=False)
+
+    def overlay(self, base, incoming):
+        # A mapping expansion replaces a previous value only on paths
+        # where the incoming key is present. Resolve wildcard order here.
+        self.charge(len(base.fields) + len(incoming.fields))
+        if not base.fields:
+            return incoming
+        if not incoming.fields:
+            return base
+        fields = {}
+        keys = (base.fields.keys() | incoming.fields.keys()) - {ANY}
+        required = (base.fields.keys() - base.optional) | (incoming.fields.keys() - incoming.optional)
+        for key in keys:
+            fields[key] = incoming.read(key, base.read(key))
+        wild = [s for s in (base, incoming) if ANY in s.fields]
+        masked = frozenset()
+        if wild:
+            fields[ANY] = join(s.fields[ANY] for s in wild)
+            masked = frozenset(keys) | frozenset.intersection(*(s.masked for s in wild))
+        return State(fields, optional=frozenset(keys - required), masked=masked)
 
     def clone(self, env, node, value, deep):
         """Copy built-in containers and ordinary instances, including cycles."""
@@ -200,7 +260,7 @@ class Heap:
                     target = Site(node, (*self.context, len(memo)), ref.kind, ref.owner, ref.columns)
                     memo[ref] = target
                     fields = {k: visit(v, depth + 1) if deep else v for k, v in state.fields.items()}
-                    new = State(fields, state.length)
+                    new = replace(state, fields=fields)
                     if target in env:
                         new = replace(merge_state(env[target], new), summary=True)
                     env[target] = new
@@ -208,24 +268,102 @@ class Heap:
             return replace(item, refs=tuple(refs))
         return visit(value, 0)
 
-    def mapping_fields(self, env, source, value):
-        fields, length = self.fields_of(env, value)
-        if length is None or not isinstance(source, (ast.List, ast.Tuple)):
-            return fields
+    def mapping_state(self, env, source, value):
+        snapshot = self.snapshot(env, value)
+        if snapshot.length is None or not isinstance(source, (ast.List, ast.Tuple)):
+            return replace(snapshot, length=None)
+        fields = snapshot.fields
         # Reuse already-evaluated element values when dict() receives pairs.
         result = {}
         for i, pair in enumerate(source.elts):
             if not isinstance(pair, (ast.Tuple, ast.List)) or len(pair.elts) != 2:
-                return {ANY: self.contents(env, value)}
+                return State({ANY: self.contents(env, value)})
             key = key_of(pair.elts[0])
             item = self.read(env, fields.get(i, UNKNOWN), 1)
             result[key] = join((result[key], item)) if key is ANY and key in result else item
-        return result
+        return State(result)
+
+    def sequence(self, env, ref):
+        state = env[ref]
+        self.charge(len(state.fields))
+        if state.length is None:
+            return None
+        return [state.read(i) for i in range(state.length)]
+
+    def unpack(self, env, target, value):
+        size = len(target.elts)
+        self.charge(size)
+        if not value.refs or not all(r.kind in {"list", "record"} for r in value.refs):
+            return [value] * size
+        star = next((i for i, n in enumerate(target.elts) if isinstance(n, ast.Starred)), None)
+        if star is None:
+            return [self.read(env, value, i) for i in range(size)]
+        tail = size - star - 1
+        parts = [self.read(env, value, i) for i in range(star)]
+        lengths = {len(r.columns) if r.kind == "record" else env[r].length for r in value.refs}
+        length = next(iter(lengths)) if len(lengths) == 1 and not value.uncertain else None
+        if length is None:
+            middle = {ANY: self.read(env, value, ANY)}
+            count = None
+        else:
+            count = max(0, length - star - tail)
+            middle = {i: self.read(env, value, star + i) for i in range(count)}
+        parts.append(self.allocate(env, target.elts[star], "list", middle, length=count))
+        parts.extend(self.read(env, value, i) for i in range(-tail, 0))
+        return parts
+
+    def slice_read(self, env, owner, node):
+        interval = literal_slice(node.slice)
+        if (not owner.uncertain and len(owner.refs) == 1 and owner.refs[0].kind == "list"
+                and interval is not None):
+            items = self.sequence(env, owner.refs[0])
+            if items is not None:
+                subset = items[interval]
+                return self.allocate(env, node, "list", dict(enumerate(subset)), length=len(subset))
+        # A slice has its own identity even if the bounds are not known.
+        return self.allocate(env, node, "list", {ANY: self.read(env, owner, ANY)})
+
+    def sequence_edit(self, env, owner, mode, interval=None, replacement=FIXED):
+        replacement_items = None
+        if (mode == "replace" and not replacement.uncertain
+                and len(replacement.refs) == 1 and replacement.refs[0].kind == "list"):
+            replacement_items = self.sequence(env, replacement.refs[0])
+        for ref in owner.refs:
+            original = env[ref]
+            items = self.sequence(env, ref)
+            precise = items is not None and not (owner.uncertain or len(owner.refs) > 1 or original.summary)
+            if precise and mode == "reverse":
+                items.reverse()
+            elif precise and interval is not None and mode == "delete":
+                del items[interval]
+            elif (precise and interval is not None and mode == "replace" and replacement_items is not None
+                  and (interval.step in (None, 1) or len(items[interval]) == len(replacement_items))):
+                items[interval] = replacement_items
+            else:
+                # A dynamic index, order or destination may affect any element.
+                values = list(original.fields.values())
+                if mode == "replace":
+                    values.append(self.read(env, replacement, ANY))
+                env[ref] = State({ANY: join(values)}, None, original.summary)
+                continue
+            env[ref] = State(dict(enumerate(items)), len(items))
 
     def operation(self, env, path, node, receiver, method, args, kwargs):
         kinds = {r.kind for r in receiver.refs}
         if not kinds or not kinds <= {"list", "dict"}:
             return None
+        if method in {"__getitem__", "__delitem__", "__setitem__"} and args:
+            key = key_of(node.args[0])
+            if method == "__getitem__":
+                return self.read(env, receiver, key)
+            if method == "__delitem__":
+                self.write(env, receiver, key, FIXED, delete=True)
+            elif len(args) > 1:
+                self.write(env, receiver, key, args[1].at(path, node.lineno))
+            return FIXED
+        if kinds == {"list"} and method in {"reverse", "sort", "remove"}:
+            self.sequence_edit(env, receiver, method)
+            return FIXED
         if method == "copy":
             return self.clone(env, node, receiver, False)
         if method == "clear":
@@ -243,23 +381,23 @@ class Heap:
                     env[ref] = State({ANY: join((*state.fields.values(), item))}, None, state.summary)
                 else:
                     index = min(position, length) if position >= 0 else max(0, length + position)
-                    fields = {(k + 1 if isinstance(k, int) and k >= index else k): v
-                              for k, v in state.fields.items()}
-                    fields[index] = item
-                    env[ref] = State(fields, length + 1)
+                    items = self.sequence(env, ref)
+                    items.insert(index, item)
+                    env[ref] = State(dict(enumerate(items)), length + 1)
             return FIXED
         if kinds == {"list"} and method in {"append", "extend"} and args:
             if method == "append":
                 self.write(env, receiver, ANY, args[0].at(path, node.lineno), append=True)
             else:
-                fields, length = self.fields_of(env, args[0])
+                snapshot = self.snapshot(env, args[0])
+                fields, length = snapshot.fields, snapshot.length
                 if length is None:
                     for ref in receiver.refs:
                         env[ref] = replace(env[ref], length=None)
                     self.write(env, receiver, ANY, join(fields.values()).at(path, node.lineno))
                 else:
                     for i in range(length):
-                        self.write(env, receiver, ANY, fields.get(i, UNKNOWN).at(path, node.lineno), append=True)
+                        self.write(env, receiver, ANY, snapshot.read(i).at(path, node.lineno), append=True)
             return FIXED
         if method == "pop" or (kinds == {"dict"} and method in {"get", "setdefault"}):
             key = key_of(node.args[0]) if args else -1
@@ -271,10 +409,16 @@ class Heap:
                 self.write(env, receiver, key, result)
             return result
         if kinds == {"dict"} and method == "update":
-            fields = self.mapping_fields(env, node.args[0] if isinstance(node, ast.Call) else None,
-                                         args[0]) if args else {}
-            fields.update(kwargs)
-            for key, value in fields.items():
-                self.write(env, receiver, ANY if key is None else key, value.at(path, node.lineno))
+            source = node.args[0] if isinstance(node, ast.Call) and args else None
+            delta = self.mapping_state(env, source, args[0]) if args else State({})
+            named = State({ANY if k is None else k: v for k, v in kwargs.items()})
+            delta = self.overlay(delta, named)
+            delta = replace(delta, fields={k: v.at(path, node.lineno) for k, v in delta.fields.items()})
+            for ref in receiver.refs:
+                original = env[ref]
+                updated = self.overlay(original, delta)
+                if receiver.uncertain or len(receiver.refs) > 1 or original.summary:
+                    updated = merge_state(original, updated)
+                env[ref] = updated
             return FIXED
         return None
