@@ -125,13 +125,8 @@ class Heap:
             index = state.index(ref, key)
             self.charge(len(state.fields) if index is ANY else 1)
             fallback = default
-            if ref.kind == "object" and ref.owner and index not in state.fields:
-                path, cls = ref.owner
-                shared = env.get(cls, self.globals[path].get(cls, UNKNOWN))
-                if shared.refs:
-                    class_state = env.get(shared.refs[0], self.globals[path].get(shared.refs[0]))
-                    if class_state:
-                        fallback = class_state.read(index, default)
+            if ref.owner and index not in state.fields:
+                fallback = self.shared_field(env, ref, index, default)
             values.append(state.read(index, fallback))
         if receiver.uncertain:
             values.append(replace(receiver, refs=(), uncertain=False))

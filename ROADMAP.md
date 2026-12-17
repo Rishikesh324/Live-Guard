@@ -105,3 +105,9 @@ Reproduction passed for both groups and all earlier sample checks. All 447 local
 ## 2.0 milestone 9 - constructor recall
 
 The [constructor review](datasets/BLIND.md#constructor-regression-review) records 13/18 Pysa positives recovered and 12 direct-probe false positives. Relative to c672289 the miss count fell from seven to five. An extra direct finding at a different location from the upstream caller keeps the release check red. The original references, manifest and scoring thresholds are unchanged. Six additional Pysa groups are reserved by content hash. There were 481 passing tests plus SDK, prior label, privacy and package checks. Median times for 100 loops, 100 aliased fields and 500 pre-parsed modules were 17.77, 1.65 and 9.71 ms. Next exercise full method resolution and mutable state across receiver alternatives.
+
+## 2.0 milestone 10 - inheritance and dynamic dispatch
+
+[Constructor CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50114402811) passed. The engine resolves local classes in C3 order, evaluates local dependencies before importers and binds virtual, class, static, property and callable members. Each candidate receives a separate incoming state and updates are merged after dispatch. Unknown bases, arbitrary metaclasses and external descriptors remain approximate. Inconsistent local hierarchies and exceeded depth, target or work limits mark analysis incomplete. Direct and inherited callbacks, alternative receiver writes, diamond order and shadows have tests.
+
+The 495 local tests, security and packaging checks, all nine SDK examples, prior prompt/control results and both project fingerprints passed. The one excess direct-probe disagreement still blocks release. Local medians were 11.45 ms for 100 calls with two receiver classes, 23.57 ms for 100 loops, 1.74 ms for 100 aliased fields and 9.75 ms for 500 pre-parsed modules. These measurements include the additional dispatch work.

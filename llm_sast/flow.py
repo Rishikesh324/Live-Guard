@@ -64,6 +64,7 @@ class ProjectFlow(Heap, Dispatch):
         self.methods = {}
         self.orders = {}
         self.defining = {}
+        self.selectors = set()
         self.frame = None
         self.shadowed = {}
         self.modules = {}
@@ -79,6 +80,7 @@ class ProjectFlow(Heap, Dispatch):
                     self.methods[cls] = {n.name: n for n in cls.body
                                          if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
                     self.defining.update((member, (path, cls)) for member in self.methods[cls].values())
+                    self.selectors.update(self.methods[cls])
             parts = Path(path).with_suffix("").parts if path else ()
             if parts and parts[-1] == "__init__":
                 parts = parts[:-1]
@@ -87,7 +89,7 @@ class ProjectFlow(Heap, Dispatch):
                 self.modules[key] = None if key in self.modules else path
             self.aliases[path] = self.imports(path, tree)
             self.shadowed[path] = self.aliases[path].keys() | self.functions[path].keys()
-        for path, tree in files.items():
+        for path, tree in self.module_order(files):
             self.graphs = {}
             self.remaining = 200_000
             try:
@@ -400,14 +402,20 @@ class ProjectFlow(Heap, Dispatch):
     def expr(self, path, node, env):
         self.tick()
         if node is None or isinstance(node, ast.Constant):
-            if node is not None and node.value in ("system", "developer"):
-                return Value(fixed=True, instruction_role=True)
+            if node is not None and isinstance(node.value, str):
+                if node.value in self.selectors:
+                    return Value(fixed=True, instruction_role=node.value in {"system", "developer"},
+                                 selectors=(node.value,))
+                if node.value in ("system", "developer"):
+                    return Value(fixed=True, instruction_role=True)
             return FIXED
         if isinstance(node, ast.Name):
             if node.id in env:
                 return env[node.id]
-            symbol = self.functions[path].get(node.id)
-            return env.get(symbol, UNKNOWN) if isinstance(symbol, ast.ClassDef) else UNKNOWN
+            symbol = self.resolve(path, node.id)
+            if symbol and isinstance(symbol[1], ast.ClassDef):
+                return self.class_value(symbol, env)
+            return UNKNOWN
         if isinstance(node, ast.NamedExpr):
             value = self.expr(path, node.value, env).at(path, node.lineno)
             if isinstance(node.target, ast.Name):
@@ -455,9 +463,10 @@ class ProjectFlow(Heap, Dispatch):
                 return Value(external=((path, node.lineno),))
             owner = self.expr(path, node.value, env)
             if owner.refs:
-                if node.attr == "__dict__" and all(r.kind == "object" for r in owner.refs):
-                    return owner
-                return self.read(env, owner, node.attr)
+                return self.attribute(env, owner, node.attr, node)
+            symbol = self.resolve(path, get_attribute_chain(node))
+            if symbol and isinstance(symbol[1], ast.ClassDef):
+                return self.class_value(symbol, env)
             return replace(owner, providers=frozenset()) if owner.providers else owner
         if isinstance(node, ast.Call):
             return self.call(path, node, env)
@@ -516,23 +525,31 @@ class ProjectFlow(Heap, Dispatch):
                 return self.allocate(env, node, "object", {}, owner)
             return UNKNOWN
         resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
-        owners = {r.owner for r in receiver.refs}
-        if len(owners) == 1 and not receiver.uncertain and (owner := next(iter(owners))):
-            target_path, cls = owner
-            member = self.methods.get(cls, {}).get(method)
-            if parent and method == "__init__":
-                target = self.lookup(owner, method, parent[0])
-                if target:
-                    return self.initialize(target, receiver, args, keywords, env, node)
+        target = None
+        if receiver.refs and any(r.owner for r in receiver.refs):
+            if not parent and any(method in env[r].fields for r in receiver.refs):
+                target = self.read(env, receiver, method)
+            else:
+                target = self.bindings(receiver, method, env, parent[0] if parent else None)
+            if parent and method == "__init__" and not target.targets:
                 return FIXED
-            if member:
-                decorators = {get_attribute_chain(d) for d in member.decorator_list}
-                if decorators in (set(), {"staticmethod"}, {"classmethod"}):
-                    resolved = (target_path, member)
-                    if "classmethod" in decorators:
-                        args.insert(0, env.get(cls, self.globals[target_path].get(cls, UNKNOWN)))
-                    elif not decorators and any(r.kind != "class" for r in receiver.refs):
-                        args.insert(0, receiver)
+        elif isinstance(node.func, ast.Name) and name in env:
+            callee = env[name]
+            if callee.targets:
+                target = callee
+            elif callee.refs and all(r.kind == "class" for r in callee.refs):
+                if len(callee.refs) == 1:
+                    resolved = callee.refs[0].owner
+            elif callee.refs:
+                target = self.bindings(callee, "__call__", env)
+        elif isinstance(node.func, (ast.Call, ast.Subscript)):
+            callee = self.expr(path, node.func, env)
+            target = callee if callee.targets else self.bindings(callee, "__call__", env)
+        if target and target.targets:
+            result = self.dispatch(target, [v.at(path, line) for v in args],
+                                   {ANY if k is None else k: v.at(path, line) for k, v in keywords.items()},
+                                   env, node)
+            return result.at(path, line)
         if resolved:
             target_path, function = resolved
             actual = [v.at(path, line) for v in args]
@@ -580,7 +597,13 @@ class ProjectFlow(Heap, Dispatch):
         if qualified in {"getattr", "setattr", "delattr"} and len(args) >= 2 and args[0].refs:
             key = key_of(node.args[1])
             if qualified == "getattr":
-                return self.read(env, args[0], key, args[2] if len(args) > 2 else UNKNOWN)
+                default = args[2] if len(args) > 2 else UNKNOWN
+                if key is ANY and args[1].selectors:
+                    choices = [self.attribute(env, args[0], k, node, default) for k in args[1].selectors]
+                    if not args[1].fixed:
+                        choices.append(self.read(env, args[0], ANY, default))
+                    return join(choices)
+                return self.attribute(env, args[0], key, node, default)
             if qualified == "delattr" or len(args) == 3:
                 item = args[2].at(path, line) if len(args) > 2 else FIXED
                 self.write(env, args[0], key, item, delete=qualified == "delattr")

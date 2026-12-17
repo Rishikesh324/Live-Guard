@@ -4,7 +4,7 @@ import ast
 from llm_sast.control import LimitReached
 from llm_sast.heap import ANY
 from llm_sast.utils import get_attribute_chain
-from llm_sast.values import FIXED, UNKNOWN, join
+from llm_sast.values import FIXED, UNKNOWN, Value, join
 
 
 def opaque_body(function):
@@ -17,6 +17,112 @@ def opaque_body(function):
 
 
 class Dispatch:
+    def module_order(self, files):
+        """Visit local dependencies first, without executing imports."""
+        seen = set()
+        for root in files:
+            stack = [(root, False)]
+            while stack:
+                path, emit = stack.pop()
+                if emit:
+                    yield path, files[path]
+                elif path not in seen:
+                    seen.add(path)
+                    stack.append((path, True))
+                    for alias in reversed(tuple(self.aliases[path].values())):
+                        target = self.modules.get(alias) or self.modules.get(alias.rpartition(".")[0])
+                        if target and target not in seen:
+                            stack.append((target, False))
+
+    def shared_field(self, env, ref, name, default):
+        for path, cls in self.hierarchy(ref.owner):
+            shared = env.get(cls, self.globals[path].get(cls, UNKNOWN))
+            if not shared.refs:
+                continue
+            site = shared.refs[0]
+            state = env.get(site, self.globals[path].get(site))
+            if state and (name in state.fields or ANY in state.fields):
+                return self.import_value(path, state.read(name, default), env)
+        return default
+
+    def import_value(self, path, value, env):
+        """Bring reachable cells across a module boundary, preserving local writes."""
+        stack = list(value.refs)
+        while stack:
+            ref = stack.pop()
+            if ref not in env and ref in self.globals[path]:
+                state = self.globals[path][ref]
+                self.charge(len(state.fields))
+                env[ref] = state
+                for item in state.fields.values():
+                    stack.extend(item.refs)
+        return value
+
+    def bindings(self, receiver, name, env, start=None, *, getter=False):
+        """Bind the defining method to each feasible runtime receiver."""
+        targets = []
+        uncertain = receiver.uncertain
+        for ref in receiver.refs:
+            owner = ref.owner
+            if not owner:
+                uncertain = True
+                continue
+            target = self.lookup(owner, name, start, env)
+            if not target:
+                uncertain = True
+                continue
+            path, member = target
+            decorators = {get_attribute_chain(d) for d in member.decorator_list}
+            if (decorators == {"property"}) != getter or (getter and ref.kind == "class"):
+                uncertain = True
+                continue
+            if decorators == {"classmethod"}:
+                bound = self.class_value(owner, env).refs[0]
+            elif decorators == {"staticmethod"}:
+                bound = None
+            elif not decorators or getter:
+                bound = None if ref.kind == "class" else ref
+            else:
+                uncertain = True
+                continue
+            targets.append((path, member, bound))
+        return Value(targets=tuple(dict.fromkeys(targets)), uncertain=uncertain)
+
+    def attribute(self, env, receiver, name, node, default=UNKNOWN):
+        if name == "__dict__" and all(r.kind == "object" for r in receiver.refs):
+            return receiver
+        if all(r.owner for r in receiver.refs):
+            getter = self.bindings(receiver, name, env, getter=True)
+            if getter.targets:
+                return self.dispatch(getter, [], {}, env, node)
+            if not any(name in env[r].fields for r in receiver.refs):
+                method = self.bindings(receiver, name, env)
+                if method.targets:
+                    return method
+        return self.read(env, receiver, name, default)
+
+    def dispatch(self, target, args, keywords, env, node):
+        """Each possible implementation receives the same pre-call state."""
+        fork = len(target.targets) > 1 or target.uncertain
+        outcomes = []
+        merged = self.fork(env) if target.uncertain else None
+        if target.uncertain:
+            outcomes.append(join((UNKNOWN, *args, *keywords.values())))
+        for path, method, ref in target.targets:
+            local = self.fork(env) if fork else env
+            bound = [Value(fixed=True, refs=(ref,))] if ref else []
+            if ref and method.name == "__init__":
+                result = self.initialize((path, method), bound[0], args, keywords, local, node)
+            else:
+                result = self.invoke(path, method, [*bound, *args], keywords, local, node)
+            outcomes.append(result)
+            if fork:
+                merged = local if merged is None else self.merge_env(merged, local)
+        if merged is not None:
+            env.clear()
+            env.update(merged)
+        return join(outcomes)
+
     def hierarchy(self, owner, trail=()):
         """C3 linearization of resolvable local classes, cached per project."""
         if owner in self.orders:
@@ -50,7 +156,7 @@ class Dispatch:
         self.orders[owner] = tuple(order)
         return self.orders[owner]
 
-    def lookup(self, owner, name, start=None):
+    def lookup(self, owner, name, start=None, env=None):
         order = self.hierarchy(owner)
         if start is not None:
             if start not in order:
@@ -58,6 +164,13 @@ class Dispatch:
             order = order[order.index(start) + 1:]
         for path, cls in order:
             self.tick()
+            if env is not None:
+                shared = env.get(cls, self.globals[path].get(cls, UNKNOWN))
+                if shared.refs:
+                    cell = shared.refs[0]
+                    state = env.get(cell, self.globals[path].get(cell))
+                    if state and name in state.fields:
+                        return None
             member = self.methods.get(cls, {}).get(name)
             if member:
                 return path, member

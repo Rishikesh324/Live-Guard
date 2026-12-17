@@ -31,6 +31,15 @@ def main():
     if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 1:
         raise SystemExit("Object identity regression")
     print(json.dumps(dict(workload="100 aliased fields", median_ms=measure(lambda: detect(aliases), 5))))
+    dispatch = ("class Base:\n def choose(self): return 'ok'\n"
+                "class Variant(Base):\n def choose(self): return input()\n"
+                "reader = Variant() if flag else Base()\n" +
+                "client.responses.create(instructions=reader.choose())\n" * 100)
+    calls = [parse_source(dispatch, "dispatch.py")]
+    result = detect(calls)
+    if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
+        raise SystemExit("Dispatch convergence regression")
+    print(json.dumps(dict(workload="100 polymorphic calls", median_ms=measure(lambda: detect(calls), 5))))
     files = [parse_source("def plain():\n return 'fixed'", f"src/mod{i}.py") for i in range(500)]
     result = detect(files)
     if result.errors or result.files_analyzed != len(files) or result.findings:

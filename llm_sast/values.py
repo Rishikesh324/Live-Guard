@@ -19,6 +19,8 @@ class Value:
     refs: tuple = ()
     uncertain: bool = False
     instruction_role: bool = False
+    targets: tuple = ()
+    selectors: tuple[str, ...] = ()
 
     def at(self, path, line):
         if not (self.external or self.trusted or self.output):
@@ -33,7 +35,7 @@ class Value:
             return self
         return Value(extend(self.external), extend(self.trusted), extend(self.output),
                      self.fixed, self.providers, self.proof, self.screened, self.indirect,
-                     self.refs, self.uncertain, self.instruction_role)
+                     self.refs, self.uncertain, self.instruction_role, self.targets, self.selectors)
 
 
 UNKNOWN = Value()
@@ -46,11 +48,22 @@ def join(values):
     fixed = screened = True
     indirect = False
     providers = frozenset()
-    refs = ()
+    refs = targets = selectors = ()
     uncertain = role = False
     seen = False
     for value in values:
         role |= value.instruction_role
+        if value.selectors:
+            selectors = tuple(dict.fromkeys((*selectors, *value.selectors)))
+            if len(selectors) > 32:
+                raise LimitReached
+        if value.targets:
+            uncertain |= value.uncertain or (seen and not targets)
+            targets = tuple(dict.fromkeys((*targets, *value.targets)))
+            if len(targets) > 32:
+                raise LimitReached
+        elif targets:
+            uncertain = True
         if value.refs:
             uncertain |= value.uncertain or (seen and not refs)
             refs = tuple(dict.fromkeys((*refs, *value.refs)))
@@ -68,11 +81,11 @@ def join(values):
             screened = False
         if value.providers:
             providers |= value.providers
-    if not (external or trusted or output or providers or refs or role):
+    if not (external or trusted or output or providers or refs or role or targets or selectors):
         return FIXED if fixed else UNKNOWN
     return Value(external, trusted, output, fixed, providers,
                  screened=bool(external) and screened, indirect=indirect, refs=refs,
-                 uncertain=uncertain, instruction_role=role)
+                 uncertain=uncertain, instruction_role=role, targets=targets, selectors=selectors)
 
 
 def merge_binding(left, right):

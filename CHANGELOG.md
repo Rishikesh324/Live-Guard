@@ -15,6 +15,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 7 | 447 | 39 | 0.91 | 6.97 | Record the blind confirmation and hold release after three additional Pysa misses. |
 | 8 | 461 | 39 | 0.94 | 7.03 | Track shared class state, generated records, method binding, default and variadic arguments. Retain the release hold. |
 | 9 | 481 | 39 | 1.97 | 9.20 | Restore constructor recall through local initialization, allocation and parent delegation. |
+| 10 | 495 | 39 | 1.16 | 8.69 | Resolve inherited members, multiple receiver paths and stored Python methods. |
 
 ## 1.6.0 candidate
 
