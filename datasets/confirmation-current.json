@@ -1,7 +1,7 @@
 {
   "split": "confirmation",
   "manifest_sha256": "7a13dba6565e00b9566e9f16331a9749bb32e14d6619574181de40effd4a0e75",
-  "predictions_sha256": "3fffd92b6cda30ec8cb44566be6d9c3f3cbd61c91e3e382b2038505edee3ba1e",
+  "predictions_sha256": "184383b41cd0c3695c81e1307fb77495ebebcbe589294f86e18d2af3c3ca2470",
   "results": {
     "github/codeql": {
       "projects": 1,
@@ -32,14 +32,14 @@
       "files": 4,
       "files_without_probes": 0,
       "other_issue_positions": 7,
-      "tp": 11,
-      "fp": 11,
-      "fn": 7,
-      "tn": 20,
+      "tp": 13,
+      "fp": 12,
+      "fn": 5,
+      "tn": 19,
       "labels_sha256": "c42d6f6e7f3d3d08671b76cbbaf98fd3f7d162db79b541bce74837a61289979a",
-      "precision": 0.5,
-      "recall": 0.6111,
-      "f1": 0.55,
+      "precision": 0.52,
+      "recall": 0.7222,
+      "f1": 0.6047,
       "mismatches": {
         "537182924e2b1f6a50a2d1bd77a16cb72833efb3afce4e86db464ae2fe2610fd": "fp",
         "f8dc77361407ec8dcfe133a04b2b5f679f05ab2f380a37617994c04b28a46f08": "fp",
@@ -51,14 +51,13 @@
         "4a334c31bb1a18814cb178d31a7a940a64c1f004c14d56c3fb87b7e359dba19d": "fp",
         "8d30a2f42989dec61e43dbe3403df8efe541e72ffd677253f14b4f51d11ecec2": "fp",
         "3ccd118339d4229b50b58c12511948e2ce6089ca864143d2550fef7e97f27983": "fp",
-        "542073700744ac303c26c580849dec14fd437b2de4267f4910b6a8c00dbefd05": "fn",
-        "cd104f9e6ab71aa3ac339810f1eb1283759efaac2242804c074761a7bb28d45f": "fp",
+        "456b84e21bd47e9350d6f85564ad11ce2dd56078707f62ad4d180a5d87f7189f": "fp",
+        "5125c2104fe29b218233229916f0c09a204591a4067871faa41efedf3af524f9": "fn",
         "834957477673cfb74df84a46b7d392ab701a4d8344408f30d724dc009c84814c": "fn",
         "b9bab64189ac432e34df54458d627b13ca5b089f60b62dd804923211a542ae44": "fn",
         "5de7021a77cfbfd7f7f0bcfb158c79328a88e1a7e3069d56202b54714835173f": "fn",
         "87cad4610cb561bbf0a4c6426b564c0a901ee498f3b59e54e7cbf598d057e28f": "fn",
-        "21579ea017073b0735613d858577bf3366d16ec2786fe42dfa30dc28a2f11db7": "fn",
-        "20e56287349fd62dac1dc94c2c6520585d20ed9128368349b91ecd6d6597e6bc": "fn"
+        "4f4b5059986f4702ca0be27d1291efa07d31540ba37deac1236d36cdbbccbb0b": "fp"
       }
     }
   }

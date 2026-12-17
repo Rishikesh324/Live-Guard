@@ -40,9 +40,9 @@ Seven additional Pysa issue positions were outside the direct probes. The Pysa c
 
 Run `python -B datasets/blind.py confirmation --check datasets/confirmation-after.json` to verify the frozen candidate. Run `python -B datasets/compare.py` for changes in both directions. With `--release` the comparison exits 1 if either FP or FN increases on either source. Routine CI verifies reproducibility and prints the decision. A reproducible result can still be unsuitable for release.
 
-## Follow-up engine
+## Follow-up engine at c672289
 
-New local tests identified missing class defaults, argument binding, shared state, method dispatch and positional record access. The updated engine was measured again after these tests passed. This is a repeat measurement. The first confirmation report remains the independent first run. No confirmation programs were manually inspected.
+New local tests identified missing class defaults, argument binding, shared state, method dispatch and positional record access. The updated engine was measured again after these tests passed. This is a repeat measurement. The first confirmation report remains the independent first run. At that revision no confirmation programs had been manually inspected.
 
 | Comparison | Original TP / FP / FN / TN | Current TP / FP / FN / TN | Original F1 | Current F1 |
 | --- | --- | --- | ---: | ---: |
@@ -51,6 +51,14 @@ New local tests identified missing class defaults, argument binding, shared stat
 | Confirmation CodeQL | 57 / 8 / 1 / 3 | 57 / 7 / 1 / 4 | 0.9268 | 0.9344 |
 | Confirmation Pysa | 13 / 11 / 5 / 20 | 11 / 11 / 7 / 20 | 0.6190 | 0.5500 |
 
-Run `python -B datasets/blind.py baseline --check datasets/blind-current.json` and `python -B datasets/blind.py confirmation --check datasets/confirmation-current.json`. Run `python -B datasets/compare.py --first` to review the original comparison, or omit `--first` for current results. `python -B datasets/compare.py --release` is expected to fail until the Pysa recall regression is resolved. The workflow checks this on tag pushes. A failed check does not prevent a manual upload outside GitHub.
+Run `python -B datasets/blind.py baseline --check datasets/blind-current.json` and `python -B datasets/blind.py confirmation --check datasets/confirmation-current.json`. Run `python -B datasets/compare.py --first` to review the original comparison, or omit `--first` for current results. `python -B datasets/compare.py --release` compares the latest candidate, with the same thresholds used for the first run. The workflow checks this on tag pushes. A failed check does not prevent a manual upload outside GitHub.
 
 In the confirmation Pysa groups, ten previous false alarms and three misses were corrected. Ten new false alarms and five misses appeared. The unchanged total of eleven false alarms conceals substantial case turnover. Keep the individual hashed discrepancies for review. Require a fresh blind evaluation on separate held-out projects before broad accuracy claims.
+
+## Constructor regression review
+
+After the first reports and c672289 were frozen, the original confirmation groups became regression data. Review of synthetic constructor mismatches identified missing delegation and incorrect factory results. New tests use locally authored classes, renamed parameters, discarded arguments, independent modules and reordered calls. Neither the scorer nor the original label files changed.
+
+At milestone 9 the Pysa confirmation snapshot produced 13 TP, 12 FP, 5 FN, 19 TN. Recall returned to 13/18, matching 6952a97. Precision was 13/25. The strict comparison still flags one extra positive. In the [upstream constructor fixture](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/constructors.py#L55-L62), a source is passed directly to the allocator. The direct probe is at line 57. Pysa's [stored issue](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/constructors.py.models) is at the caller on line 62. Preserve the disagreement. Silencing real argument flow or admitting new label positions would undermine the comparison.
+
+Ellipsis-only initializers may write unknown receiver state. An allocator with no explicit return does not automatically manufacture an instance from its arguments. Custom Pysa model files are outside this source-only protocol. The [transfer manifest](transfer.json) reserves six additional, previously unused synthetic modules at the same Pysa revision. Their content and expected results remain unopened until the next candidate is frozen. Report this as a same-repository test, separately from the two previous splits.

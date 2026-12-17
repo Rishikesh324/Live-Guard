@@ -36,7 +36,7 @@ The 2.0 candidate also follows selected HTTP clients, database result reads, sea
 
 ### Candidate status
 
-The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#follow-up-engine) still reports more missed Pysa observations on the confirmation split than the original engine. Keep the draft under review. First-run results and repeat measurements are recorded separately.
+The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#constructor-regression-review) reports restored Pysa confirmation recall and one additional positive on an upstream-negative direct probe. Keep the draft under review. First-run results and repeat measurements are recorded separately.
 
 ### Mutable object tracking
 

@@ -8,6 +8,7 @@ from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReach
 from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join
+from llm_sast.dispatch import Dispatch
 from llm_sast.heap import ANY, Heap, Site, key_of
 from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
@@ -52,7 +53,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap):
+class ProjectFlow(Heap, Dispatch):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -61,6 +62,9 @@ class ProjectFlow(Heap):
         self.context = ()
         self.functions = {}
         self.methods = {}
+        self.orders = {}
+        self.defining = {}
+        self.frame = None
         self.shadowed = {}
         self.modules = {}
         self.aliases = {}
@@ -74,6 +78,7 @@ class ProjectFlow(Heap):
                     self.functions[path][cls.name] = cls
                     self.methods[cls] = {n.name: n for n in cls.body
                                          if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+                    self.defining.update((member, (path, cls)) for member in self.methods[cls].values())
             parts = Path(path).with_suffix("").parts if path else ()
             if parts and parts[-1] == "__init__":
                 parts = parts[:-1]
@@ -127,6 +132,8 @@ class ProjectFlow(Heap):
             return replace(join([*args, *keywords.values()]), fixed=False)
         self.active.add(function)
         previous = self.context
+        outer = self.frame
+        self.frame = (function, args[0] if args else UNKNOWN)
         self.context = (*previous, site or function)
         try:
             params = function.args
@@ -164,6 +171,7 @@ class ProjectFlow(Heap):
                 caller.update((k, v) for k, v in local.items() if isinstance(k, Site))
             return join(returns)
         finally:
+            self.frame = outer
             self.context = previous
             self.active.remove(function)
 
@@ -493,13 +501,30 @@ class ProjectFlow(Heap):
                     keywords[None] = fields[ANY]
             else:
                 keywords[kw.arg] = arg
-        receiver = self.expr(path, node.func.value, env) if isinstance(node.func, ast.Attribute) else UNKNOWN
         method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+        parent = self.super_target(path, node.func.value, env) if method else None
+        receiver = parent[1] if parent else self.expr(path, node.func.value, env) if method else UNKNOWN
+        if method == "__new__" and (parent or name == "object.__new__"):
+            if not args:
+                return UNKNOWN
+            owner = next((r.owner for r in args[0].refs if r.kind == "class" and r.owner), None)
+            if owner:
+                if parent:
+                    allocator = self.lookup(owner, method, parent[0])
+                    if allocator:
+                        return self.invoke(*allocator, args, keywords, env, node)
+                return self.allocate(env, node, "object", {}, owner)
+            return UNKNOWN
         resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
         owners = {r.owner for r in receiver.refs}
         if len(owners) == 1 and not receiver.uncertain and (owner := next(iter(owners))):
             target_path, cls = owner
             member = self.methods.get(cls, {}).get(method)
+            if parent and method == "__init__":
+                target = self.lookup(owner, method, parent[0])
+                if target:
+                    return self.initialize(target, receiver, args, keywords, env, node)
+                return FIXED
             if member:
                 decorators = {get_attribute_chain(d) for d in member.decorator_list}
                 if decorators in (set(), {"staticmethod"}, {"classmethod"}):
@@ -513,33 +538,7 @@ class ProjectFlow(Heap):
             actual = [v.at(path, line) for v in args]
             named = {ANY if k is None else k: v.at(path, line) for k, v in keywords.items()}
             if isinstance(function, ast.ClassDef):
-                init = self.methods[function].get("__init__")
-                if any(get_attribute_chain(b).split(".")[-1] in {"TypedDict", "dict"}
-                       for b in function.bases) and not init:
-                    fields = self.mapping_fields(env, node.args[0], args[0]) if args else {}
-                    fields.update(named)
-                    if None in keywords:
-                        fields[ANY] = keywords[None]
-                    return self.allocate(env, node, "dict", fields, resolved)
-                fields = {}
-                if not init:
-                    # Generated initializers bind declared fields and keyword
-                    # data. Unresolved mapping expansion may affect any field.
-                    declared = [s.target.id for s in function.body
-                                if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)]
-                    fields.update(zip(declared, actual))
-                    fields.update(named)
-                    if None in keywords:
-                        fields[ANY] = keywords[None].at(path, line)
-                    if len(actual) > len(declared):
-                        fields[ANY] = join((*actual[len(declared):], fields.get(ANY, UNKNOWN)))
-                record = not init and any(get_attribute_chain(b).split(".")[-1] == "NamedTuple"
-                                          for b in function.bases)
-                instance = self.allocate(env, node, "record" if record else "object", fields,
-                                         resolved, columns=tuple(declared) if record else ())
-                if init:
-                    self.invoke(target_path, init, [instance, *actual], named, env, node)
-                return instance
+                return self.construct(resolved, node, actual, named, env)
             result = self.invoke(target_path, function, actual, named, env, node)
             return result.at(path, line)
         qualified = canonical(name, self.aliases[path], env)

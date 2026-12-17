@@ -4,7 +4,7 @@ Use the manual upload route for your first release. You need a Microsoft account
 
 ## Candidate verification
 
-The current 2.0 draft has a release hold for a higher miss count on the Pysa confirmation groups. Review the latest paired report before publishing.
+The current 2.0 draft has a release hold for a higher direct-probe false-positive count on the Pysa confirmation groups. Review the latest paired report before publishing.
 
 Run `python -B datasets/compare.py --release` after reproducing the [project evaluations](datasets/BLIND.md). A failure indicates a higher false-positive or false-negative count. Keep the release in review until it is resolved. CI separately verifies that the recorded results are reproducible.
 

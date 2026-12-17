@@ -1,0 +1,62 @@
+[
+  {
+    "project": "pysa/constructor_inheritance",
+    "split": "transfer",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/constructor_inheritance.py": "162ddce440a4fa50185931e209ab4cdeae314072",
+      "source/interprocedural_analyses/taint/test/integration/constructor_inheritance.py.models": "c6bec2f99cfd5c3e618e185015ffd2a0b88d0606"
+    }
+  },
+  {
+    "project": "pysa/overrides",
+    "split": "transfer",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/overrides.py": "aa94f2c3d5b2b9283cc05543e4115414c96507e0",
+      "source/interprocedural_analyses/taint/test/integration/overrides.py.models": "62674230769f0292189d219b2e6be93bdcc05868"
+    }
+  },
+  {
+    "project": "pysa/class_methods",
+    "split": "transfer",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/class_methods.py": "044d42fced8baae5eddef16f80c572607e847d9a",
+      "source/interprocedural_analyses/taint/test/integration/class_methods.py.models": "cd27163f123cbf9c1ba80fd1c6d14faef9331707"
+    }
+  },
+  {
+    "project": "pysa/properties",
+    "split": "transfer",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/properties.py": "264e68b819084d4266cfd68e4961cec40f89f321",
+      "source/interprocedural_analyses/taint/test/integration/properties.py.models": "f4962e594e6285584552b0b7ee59ad094edff5e2"
+    }
+  },
+  {
+    "project": "pysa/class_flows",
+    "split": "transfer",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/class_flows.py": "21a04f91b6b3b986fc32785be986e4dd45dd76ee",
+      "source/interprocedural_analyses/taint/test/integration/class_flows.py.models": "e6fe044e5a966de5ccc1d5703709c7bd740e87b9"
+    }
+  },
+  {
+    "project": "pysa/callable_classes",
+    "split": "transfer",
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/callable_classes.py": "82357b315d315735f2f15dac2e27efd408bdb59d",
+      "source/interprocedural_analyses/taint/test/integration/callable_classes.py.models": "179cb79b2307a3d79098dbaace6ac904e5cdfa2c"
+    }
+  }
+]

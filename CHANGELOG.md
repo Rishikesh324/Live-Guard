@@ -14,6 +14,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 6 | 445 | 39 | 0.93 | 7.40 | Follow mutable aliases, per-field updates, copies and object effects across calls and returns. |
 | 7 | 447 | 39 | 0.91 | 6.97 | Record the blind confirmation and hold release after three additional Pysa misses. |
 | 8 | 461 | 39 | 0.94 | 7.03 | Track shared class state, generated records, method binding, default and variadic arguments. Retain the release hold. |
+| 9 | 481 | 39 | 1.97 | 9.20 | Restore constructor recall through local initialization, allocation and parent delegation. |
 
 ## 1.6.0 candidate
 
