@@ -49,3 +49,9 @@ The [Phase 6 workflow](https://github.com/Rishikesh324/Live-Guard/actions/runs/5
 The workflow runs on pushes, pull requests and manual dispatch. The Monday schedule runs once merged to the default branch. Triage dependency alerts, failed integrations and benchmark changes. Reproduce each confirmed regression with a small inert test, add an independent negative control and compare with the same runtime and workload. Retain the previous VSIX for rollback. Keep each candidate under review until every required check passes.
 
 Open research work includes independently adjudicated project-level accuracy, loops beyond one iteration, mutable aliases, confidence calibration and framework-specific adapters. Cross-language parsing, runtime enforcement and a trained ranking model each require a separate evaluation. This candidate supports local Python review. It cannot guarantee discovery of previously unseen problems.
+
+## 2.0 milestone 1 - independent validation
+
+[PR 1](https://github.com/Rishikesh324/Live-Guard/pull/1) merged at 635612e. Before engine changes, the [frozen report](datasets/baseline-1.6.json) recorded TP/FP/FN/TN of 21/9/0/16 on control lines and 9/6/12/3 on prompt files. Their F1 scores were 0.8235 and 0.5000. These are upstream label agreements on synthetic examples. The largest gaps involve exception paths, indirect content and differences in mitigation policy. The adapter lives outside the production package. Integrity, label alignment, coverage and incomplete-analysis failure tests passed. Local validation passed 302 tests, package and security checks and 9/9 public SDK examples. Median 500-module time was 7.93 ms. See [evaluation limits](datasets/README.md).
+
+Next verify control-flow convergence, termination and cleanup semantics, then improve indirect origin tracking with independent negative controls. Require fresh blind project review before claiming generalization.

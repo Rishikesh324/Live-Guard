@@ -1,5 +1,13 @@
 # Live Guard changelog
 
+## 2.0 development
+
+Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external evaluation](datasets/README.md) for label definitions.
+
+| Phase | Tests | Fixture alerts | Editor ms | Five files ms | Change |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 302 | 39 | 1.05 | 8.96 | Freeze 76 external labels and enforce per-case regression checks in CI. |
+
 ## 1.6.0 candidate
 
 Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process editor checks on openai_app.py and nine parse-and-detect passes on the five vulnerable fixtures. They exclude interpreter startup, rendering and the editor delay. Small timing differences may be noise. See [release gates](ROADMAP.md) for methodology. All rows passed local validation.

@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,8 +19,15 @@ from llm_sast.rules import is_request
 def load(case, cache):
     if cache is None:
         url = "https://raw.githubusercontent.com/{repo}/{sha}/{path}".format(**case)
-        with urlopen(url, timeout=20) as response:
-            raw = response.read(262145)
+        for attempt in range(3):
+            try:
+                with urlopen(url, timeout=20) as response:
+                    raw = response.read(262145)
+                break
+            except (URLError, TimeoutError) as exc:
+                if attempt == 2 or (isinstance(exc, HTTPError) and exc.code < 500 and exc.code != 429):
+                    raise
+                sleep(2 ** attempt)
     else:
         raw = cache[case["blob"]].encode("utf8")
     # Compare with the upstream Git object before passing any text to the parser.
