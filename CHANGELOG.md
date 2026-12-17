@@ -1,0 +1,9 @@
+# Live Guard changelog
+
+## Unreleased
+
+Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process editor checks on openai_app.py and nine parse-and-detect passes on the five vulnerable fixtures. They exclude interpreter startup, rendering and the editor delay. Small timing differences may be noise. See [release gates](ROADMAP.md) for methodology. All rows passed local validation.
+
+| Phase | Tests | Fixture alerts | Editor ms | Five files ms | Change |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 245 | 41 | 1.98 | 13.49 | Recorded baseline and added repeatable package, security and quality checks. Six existing pairs cover just one rule each. |

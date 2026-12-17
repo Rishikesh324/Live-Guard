@@ -1,0 +1,21 @@
+# Live Guard release gates
+
+Run `python -B tools/validate.py` from the repository root with Python 3.11+, test dependencies and Node. Rebuild the VSIX after source changes. Every checkpoint requires passing Python tests, paired rule checks, JS syntax, a credential disclosure canary in both reports and a reproducible package. Also inspect diffs and CI. The [changelog](CHANGELOG.md) records local results. Release requires green hosted jobs on the candidate and review of residual risks.
+
+## Scope and acceptance
+
+1. **Audit** (baseline verified) — reconcile workspace with upstream, reproduce the two false alarms and record the baseline.
+2. **Architecture** — use one rule execution path for editor and project. Remove repeated source reads, contain parser and rule failures, report partial scans.
+3. **Detection** — distinguish fixed values, reassignments, branch merges and function boundaries. Show evidence for supported cross-module flows and preserve safe controls.
+4. **Validation** — test paired cases, adversarial inputs, isolated multi-file projects and independently sourced examples. Separate drift tests from independent accuracy estimates.
+5. **Optimization** — measure costs, bound resource use and verify unchanged diagnostics on the same inputs.
+6. **Production** — harden local interfaces, add CI output, pin actions, test failure paths, document deployment.
+7. **Release** — reconcile version, package, desktop verification and CI. Document follow-up checks. Publishing and merging are separate decisions.
+
+## Audit at adce5fb
+
+The editor calls each rule directly. The project detector independently deduplicates and handles errors. Rule construction reads entire files per alert. Input tracking uses a file-wide name set and keeps old definitions across overwrites. Formatting fixed text can raise a high alert. The flow engine resets at branches and has no project symbol table. The web and CLI paths accept large files, and web scans can look clean when parsing fails. The local VSIX matches its source. Three local-only files in basic_tests are outside the regression suite and release package.
+
+## Decisions
+
+Keep VS Code and the offline standard-library engine. Keep user code inert. Prioritize reproducible Python evidence and actionable paths before adding languages, weights trained on synthetic data, or runtime agents. New framework adapters need positive and negative controls. A calibrated classifier needs independent project-separated annotations and evidence of incremental benefit. No finite evaluation establishes universal detection.
