@@ -1,0 +1,149 @@
+"""Bounded Python control-flow graphs. Only the analysis layer evaluates expressions."""
+import ast
+from collections import Counter
+from dataclasses import dataclass, replace
+
+DROP, NORMAL, RETURN = -1, -2, -3
+MAX_GRAPH_NODES = 8192
+STRUCTURED = (ast.If, ast.While, ast.For, ast.AsyncFor, ast.Try, ast.TryStar,
+              ast.With, ast.AsyncWith, ast.Match, ast.Assert)
+
+
+class LimitReached(Exception):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class Targets:
+    raised: int = DROP
+    returned: int = RETURN
+    broken: int = DROP
+    continued: int = DROP
+
+
+@dataclass(slots=True)
+class Node:
+    kind: str
+    syntax: ast.AST
+    successors: tuple[int, ...]
+    exception: int = DROP
+
+
+def may_raise(node):
+    """Model potential exceptions at operations, before assigning their result."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return bool(node.decorator_list)
+    if isinstance(node, (ast.Import, ast.ImportFrom, ast.Delete, ast.AugAssign)):
+        return True
+    return any(isinstance(n, (ast.Call, ast.Await, ast.Subscript, ast.Attribute,
+                              ast.BinOp, ast.Compare, ast.YieldFrom, ast.UnaryOp))
+               for n in ast.walk(node))
+
+
+class Graph:
+    """Build backwards from continuations. Cycles use explicit loop headers."""
+
+    def __init__(self, body):
+        self.nodes = []
+        self.entry = self.suite(body, NORMAL, Targets())
+        incoming = Counter([self.entry])
+        for node in self.nodes:
+            incoming.update(node.successors)
+            incoming[node.exception] += 1
+        self.joins = {i for i, count in incoming.items() if count > 1}
+
+    def add(self, kind, syntax, *edges, trap=DROP):
+        if len(self.nodes) >= MAX_GRAPH_NODES:
+            raise LimitReached
+        self.nodes.append(Node(kind, syntax, edges, trap))
+        return len(self.nodes) - 1
+
+    def suite(self, body, after, exits):
+        for statement in reversed(body):
+            after = self.statement(statement, after, exits)
+        return after
+
+    def condition(self, test, yes, no, trap):
+        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            return self.condition(test.operand, no, yes, trap)
+        if isinstance(test, ast.BoolOp):
+            entry = self.condition(test.values[-1], yes, no, trap)
+            for value in reversed(test.values[:-1]):
+                arms = (entry, no) if isinstance(test.op, ast.And) else (yes, entry)
+                entry = self.condition(value, *arms, trap)
+            return entry
+        if isinstance(test, ast.Constant):
+            return yes if test.value else no
+        return self.add("test", test, yes, no, trap=trap if trap != DROP and may_raise(test) else DROP)
+
+    def statement(self, stmt, after, exits):
+        trap = exits.raised
+        if isinstance(stmt, ast.Break):
+            return exits.broken
+        if isinstance(stmt, ast.Continue):
+            return exits.continued
+        if isinstance(stmt, ast.Raise):
+            return self.add("raise", stmt, trap)
+        if isinstance(stmt, ast.Return):
+            return self.add("return", stmt, exits.returned,
+                            trap=trap if trap != DROP and may_raise(stmt) else DROP)
+        if isinstance(stmt, ast.Assert):
+            return self.condition(stmt.test, after, trap, trap)
+        if isinstance(stmt, ast.If):
+            return self.condition(stmt.test, self.suite(stmt.body, after, exits),
+                                  self.suite(stmt.orelse, after, exits), trap)
+        if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
+            exhausted = self.suite(stmt.orelse, after, exits)
+            head = self.add("jump", stmt)
+            loop = replace(exits, broken=after, continued=head)
+            body = self.suite(stmt.body, head, loop)
+            if isinstance(stmt, ast.While):
+                self.nodes[head].successors = (self.condition(stmt.test, body, exhausted, trap),)
+                return head
+            binding = self.add("bind", stmt, body)
+            self.nodes[head] = Node("iterate", stmt, (binding, exhausted), trap)
+            return self.add("iterator", stmt, head, trap=trap)
+        if isinstance(stmt, (ast.With, ast.AsyncWith)):
+            return self.add("with", stmt, self.suite(stmt.body, after, exits), trap=trap)
+        if isinstance(stmt, (ast.Try, ast.TryStar)):
+            return self.protected(stmt, after, exits)
+        if isinstance(stmt, ast.Match):
+            following = after
+            for case in reversed(stmt.cases):
+                body = self.suite(case.body, after, exits)
+                if case.guard:
+                    body = self.condition(case.guard, body, following, trap)
+                unconditional = isinstance(case.pattern, ast.MatchAs) and case.pattern.pattern is None
+                arms = (body,) if unconditional else (body, following)
+                following = self.add("pattern", case.pattern, *arms)
+            return self.add("subject", stmt, following, trap=trap)
+        return self.add("statement", stmt, after,
+                        trap=trap if trap != DROP and may_raise(stmt) else DROP)
+
+    def protected(self, stmt, after, exits):
+        # Keep distinct pending destinations through cleanup. A new return, raise
+        # or loop exit inside finally replaces the previous continuation.
+        cleanup = {}
+
+        def through(destination):
+            if not stmt.finalbody:
+                return destination
+            if destination not in cleanup:
+                cleanup[destination] = self.suite(stmt.finalbody, destination, exits)
+            return cleanup[destination]
+
+        normal = through(after)
+        routed = Targets(through(exits.raised), through(exits.returned),
+                         through(exits.broken), through(exits.continued))
+        success = self.suite(stmt.orelse, normal, routed)
+        handlers = []
+        for handler in stmt.handlers:
+            entry = self.suite(handler.body, normal, routed)
+            handlers.append(self.add("handler", handler, entry))
+        if not handlers:
+            failure = routed.raised
+        else:
+            if all(h.type is not None for h in stmt.handlers):
+                handlers.append(routed.raised)
+            failure = self.add("dispatch", stmt, *handlers)
+        return self.suite(stmt.body, success, replace(routed, raised=failure))

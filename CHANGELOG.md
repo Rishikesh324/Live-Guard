@@ -7,6 +7,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | Phase | Tests | Fixture alerts | Editor ms | Five files ms | Change |
 | --- | ---: | ---: | ---: | ---: | --- |
 | 1 | 302 | 39 | 1.05 | 8.96 | Freeze 76 external labels and enforce per-case regression checks in CI. |
+| 2 | 314 | 39 | 0.79 | 6.16 | Add control-flow graphs and fixed-point loop analysis to the 2.0.0 candidate. |
 
 ## 1.6.0 candidate
 

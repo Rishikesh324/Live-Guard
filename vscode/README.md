@@ -2,7 +2,7 @@
 
 Review Python LLM integrations directly in VS Code. Live Guard analyzes OpenAI, Anthropic and Gemini calls, follows external input into prompts, and reports risks using the OWASP Top 10 for LLM Applications 2026. It runs offline with Python 3.11 or later and desktop VS Code 1.85 or later.
 
-**Version 1.6.0** adds branch and helper tracing, cross-file project reports, streaming request checks and SARIF export. Open **Why this matters** or a report to compare the 2025 label used in earlier releases. For example, Improper Output Handling moved from LLM05 to LLM10. Each finding counts once. [OWASP 2026 categories](https://genai.owasp.org/top-10-for-llm-applications-2026/)
+**The 2.0.0 candidate** follows loop-carried values and distinguishes returns, breaks, exceptions and cleanup paths. A trace can revisit an earlier line in the next iteration. Review incomplete scans whenever a work limit is reached. Open **Why this matters** or a report to compare the 2025 label used in earlier releases. For example, Improper Output Handling moved from LLM05 to LLM10. Each finding counts once. [OWASP 2026 categories](https://genai.owasp.org/top-10-for-llm-applications-2026/)
 
 ## Review a file
 

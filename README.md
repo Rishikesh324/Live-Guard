@@ -15,7 +15,7 @@ If the status bar asks for Python, set **Live Guard: Python** in User Settings t
 
 ## What the analyzer checks
 
-Live Guard 1.6.0 classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
+The Live Guard 2.0.0 candidate classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
 
 | Integration pattern | 2026 category | 2025 ID |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ The CLI returns 0 for a completed scan without critical or high findings, 1 when
 
 When JSON reports have `scan_metadata.complete` set to false, the risk assessment is null. HTML and JSON can include local paths. Trace locations use file and line pairs. SARIF uses project-relative paths. Core findings omit source lines. [Operational guidance](SECURITY.md) covers report handling and CI exit codes.
 
-Project budgets are 1 MiB per file, 32 MiB of UTF-8 source, 750,000 AST nodes and 5,000 files. Split larger reviews into related groups and check incomplete results. Live analysis uses 256 KiB per file, up to two worker processes, eight preview attempts and 500 displayed diagnostics. Analysis is bounded and approximates loop bodies once. Review dynamic dispatch, aliases, runtime validation and unsupported frameworks manually. See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
+Project budgets are 1 MiB per file, 32 MiB of UTF-8 source, 750,000 AST nodes and 5,000 files. Split larger reviews into related groups and check incomplete results. Live analysis uses 256 KiB per file, up to two worker processes, eight preview attempts and 500 displayed diagnostics. Python flow analysis follows loop back edges until its evidence stabilizes. It handles break, continue, early returns, selected implicit exceptions and cleanup paths. A limit of 8,192 graph nodes per scope or exhaustion of the per-file work budget produces an incomplete result. Exception types and pattern matches are approximations. Structural checks can still report unreachable syntax. Review dynamic dispatch, aliases, runtime validation and unsupported frameworks manually. See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Research and verification
 
@@ -58,6 +58,7 @@ The checked-in five-file vulnerable fixture produced **39 findings** in this can
 python -m pip install -r requirements.txt
 python -B tools/validate.py
 python -B datasets/check_sdk.py
+python -B datasets/independent.py --check datasets/control-v2.json
 python -m llm_sast.main sample_projects/vulnerable_app --json --html
 python vscode/build.py
 python vscode/verify.py

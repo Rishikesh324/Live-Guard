@@ -16,6 +16,14 @@ def main():
         print(json.dumps(dict(workload=name, median_ms=measure(lambda: analyze(source), 3),
                               diagnostics=len(result["items"]),
                               previews=sum(bool(i.get("patch")) for i in result["items"]))))
+    loop = ("a = b = 'fixed'\nwhile more:\n"
+            " client.responses.create(instructions=b)\n b = a\n a = input()\n")
+    loops = [parse_source(loop * 100, "loops.py")]
+    result = detect(loops)
+    hits = result.findings_by_rule().get("LLM-SEC-002", [])
+    if result.errors or len(hits) != 100:
+        raise SystemExit("Loop convergence regression")
+    print(json.dumps(dict(workload="100 loops", median_ms=measure(lambda: detect(loops), 5))))
     files = [parse_source("def plain():\n return 'fixed'", f"src/mod{i}.py") for i in range(500)]
     result = detect(files)
     if result.errors or result.files_analyzed != len(files) or result.findings:

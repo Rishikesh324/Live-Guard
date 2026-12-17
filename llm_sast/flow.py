@@ -1,8 +1,10 @@
 """Bounded forward data flow on structured Python statements. No imports or execution."""
 import ast
+from collections import deque
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS, USER_INPUT_SOURCES
 from llm_sast.utils import get_attribute_chain, get_string_value
 
@@ -61,10 +63,6 @@ class Facts:
     error: str = ""
 
 
-class LimitReached(Exception):
-    pass
-
-
 def split_guard(test, env):
     """Narrow the accepted branch of a literal allowlist, including early returns."""
     yes, no = env.copy(), env.copy()
@@ -77,12 +75,6 @@ def split_guard(test, env):
             if isinstance(test.ops[0], ast.NotIn):
                 no[test.left.id] = FIXED
     return yes, no
-
-
-def merge(env, branches):
-    env.clear()
-    for key in set().union(*branches):
-        env[key] = join(b.get(key, UNKNOWN) for b in branches)
 
 
 def sink_for(name):
@@ -116,6 +108,7 @@ class ProjectFlow:
                 self.modules[key] = None if key in self.modules else path
             self.aliases[path] = self.imports(path, tree)
         for path, tree in files.items():
+            self.graphs = {}
             self.remaining = 200_000
             try:
                 self.block(path, tree.body, self.globals[path], [])
@@ -176,75 +169,143 @@ class ProjectFlow:
             self.active.remove(function)
 
     def block(self, path, body, env, returns):
-        """Return whether execution may continue past this block."""
-        for stmt in body:
-            self.tick()
-            if isinstance(stmt, (ast.If, ast.Try, ast.TryStar, ast.For, ast.AsyncFor, ast.While, ast.Match)):
-                paths = 2 + len(getattr(stmt, "cases", ())) + len(getattr(stmt, "handlers", ()))
-                self.remaining -= paths * len(env)
+        """Use a straight-line fast path or propagate states to a fixed point."""
+        key = id(body)
+        if key not in self.graphs:
+            self.graphs[key] = Graph(body) if any(isinstance(s, STRUCTURED) for s in body) else None
+        graph = self.graphs[key]
+        if graph is None:
+            for stmt in body:
                 self.tick()
-            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                self.invoke(path, stmt, [], {})
-            elif isinstance(stmt, ast.ClassDef):
-                self.block(path, stmt.body, {}, [])
-            elif isinstance(stmt, (ast.Return, ast.Raise)):
                 if isinstance(stmt, ast.Return):
                     returns.append(self.expr(path, stmt.value, env).at(path, stmt.lineno))
-                return False
-            elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-                if stmt.value is None:
-                    continue
-                value = self.expr(path, stmt.value, env).at(path, stmt.lineno)
-                targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
-                for target in targets:
-                    if isinstance(target, ast.Name):
-                        if isinstance(stmt, ast.AugAssign):
-                            value = join([env.get(target.id, UNKNOWN), value]).at(path, stmt.lineno)
-                        env[target.id] = value
-            elif isinstance(stmt, ast.If):
-                self.expr(path, stmt.test, env)
-                yes, no = split_guard(stmt.test, env)
-                branches = [branch for branch, suite in ((yes, stmt.body), (no, stmt.orelse))
-                            if self.block(path, suite, branch, returns)]
-                if not branches:
                     return False
-                merge(env, branches)
-            elif isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
-                iterator = self.expr(path, stmt.test if isinstance(stmt, ast.While) else stmt.iter, env)
-                loop = env.copy()
-                if not isinstance(stmt, ast.While) and isinstance(stmt.target, ast.Name):
-                    loop[stmt.target.id] = iterator.at(path, stmt.lineno)
-                self.block(path, stmt.body, loop, returns)
-                merge(env, [env.copy(), loop])
-                self.block(path, stmt.orelse, env, returns)
-            elif isinstance(stmt, (ast.With, ast.AsyncWith)):
-                for item in stmt.items:
-                    value = self.expr(path, item.context_expr, env)
-                    if isinstance(item.optional_vars, ast.Name):
-                        env[item.optional_vars.id] = value
-                self.block(path, stmt.body, env, returns)
-            elif isinstance(stmt, (ast.Try, ast.TryStar)):
-                normal = env.copy()
-                self.block(path, stmt.body, normal, returns)
-                self.block(path, stmt.orelse, normal, returns)
-                branches = [normal]
-                for handler in stmt.handlers:
-                    other = env.copy()
-                    self.block(path, handler.body, other, returns)
-                    branches.append(other)
-                merge(env, branches)
-                self.block(path, stmt.finalbody, env, returns)
-            elif isinstance(stmt, ast.Match):
-                self.expr(path, stmt.subject, env)
-                branches = [env.copy()]
-                for case in stmt.cases:
-                    other = env.copy()
-                    self.block(path, case.body, other, returns)
-                    branches.append(other)
-                merge(env, branches)
-            elif isinstance(stmt, ast.Expr):
-                self.expr(path, stmt.value, env)
-        return True
+                if isinstance(stmt, ast.Raise):
+                    self.expr(path, stmt.exc, env)
+                    self.expr(path, stmt.cause, env)
+                    return False
+                self.statement(path, stmt, env)
+            return True
+
+        module = env is self.globals[path]
+        states = {}
+        pending = deque()
+        queued = set()
+
+        def send(target, state):
+            if target == DROP:
+                return
+            if target in states:
+                previous = states[target]
+                self.charge(len(previous) + len(state))
+                combined = {k: join((previous.get(k, UNKNOWN), state.get(k, UNKNOWN)))
+                            for k in previous.keys() | state.keys()}
+                if combined == previous:
+                    return
+                state = combined
+            states[target] = state
+            if target >= 0 and target not in queued:
+                pending.append(target)
+                queued.add(target)
+
+        send(graph.entry, env)
+        while pending:
+            self.tick()
+            index = pending.popleft()
+            queued.remove(index)
+            # Only join points need a persistent input. A single-predecessor
+            # instruction can take ownership of its state without copying it.
+            state = self.fork(states[index]) if index in graph.joins else states.pop(index)
+            if module:
+                self.globals[path] = state
+            node = graph.nodes[index]
+            if node.exception != DROP:
+                send(node.exception, self.fork(state))
+            self.transfer(path, node, state, send)
+
+        if RETURN in states:
+            returns.append(states[RETURN]["$return"])
+        if module:
+            self.globals[path] = states.get(NORMAL, {})
+        return NORMAL in states
+
+    def charge(self, size):
+        self.remaining -= size
+        self.tick()
+
+    def fork(self, env):
+        self.charge(len(env))
+        return env.copy()
+
+    def transfer(self, path, node, env, send):
+        stmt, edges = node.syntax, node.successors
+        kind = node.kind
+        if kind == "test":
+            self.expr(path, stmt, env)
+            self.charge(2 * len(env))
+            yes, no = split_guard(stmt, env)
+            send(edges[0], yes)
+            send(edges[1], no)
+            return
+        if kind == "dispatch":
+            for handler in edges:
+                if handler != DROP:
+                    send(handler, self.fork(env))
+            return
+        if kind == "handler" and stmt.name:
+            env[stmt.name] = UNKNOWN
+        elif kind == "return":
+            env["$return"] = self.expr(path, stmt.value, env).at(path, stmt.lineno)
+        elif kind == "raise":
+            self.expr(path, stmt.exc, env)
+            self.expr(path, stmt.cause, env)
+        elif kind == "iterator":
+            env[stmt] = self.expr(path, stmt.iter, env).at(path, stmt.lineno)
+        elif kind == "iterate":
+            empty = isinstance(stmt.iter, (ast.Tuple, ast.List, ast.Set)) and not stmt.iter.elts
+            if not empty:
+                send(edges[0], self.fork(env))
+            env.pop(stmt, None)
+            send(edges[1], env)
+            return
+        elif kind == "bind" and isinstance(stmt.target, ast.Name):
+            env[stmt.target.id] = env[stmt]
+        elif kind == "with":
+            for item in stmt.items:
+                value = self.expr(path, item.context_expr, env)
+                if isinstance(item.optional_vars, ast.Name):
+                    env[item.optional_vars.id] = value
+        elif kind == "subject":
+            value = self.expr(path, stmt.subject, env)
+            for case in stmt.cases:
+                env[case.pattern] = value
+        elif kind == "pattern":
+            if len(edges) > 1:
+                send(edges[1], self.fork(env))
+            for pattern in ast.walk(stmt):
+                if isinstance(pattern, (ast.MatchAs, ast.MatchStar)) and pattern.name:
+                    env[pattern.name] = env[stmt]
+        elif kind == "statement":
+            self.statement(path, stmt, env)
+        send(edges[0], env)
+
+    def statement(self, path, stmt, env):
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            self.invoke(path, stmt, [], {})
+        elif isinstance(stmt, ast.ClassDef):
+            self.block(path, stmt.body, {}, [])
+        elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            if stmt.value is None:
+                return
+            value = self.expr(path, stmt.value, env).at(path, stmt.lineno)
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    if isinstance(stmt, ast.AugAssign):
+                        value = join([env.get(target.id, UNKNOWN), value]).at(path, stmt.lineno)
+                    env[target.id] = value
+        elif isinstance(stmt, ast.Expr):
+            self.expr(path, stmt.value, env)
 
     def tick(self):
         self.remaining -= 1
@@ -264,6 +325,7 @@ class ProjectFlow:
             return value
         if isinstance(node, ast.IfExp):
             self.expr(path, node.test, env)
+            self.charge(2 * len(env))
             yes, no = split_guard(node.test, env)
             return join([self.expr(path, node.body, yes), self.expr(path, node.orelse, no)])
         if isinstance(node, ast.Attribute) and get_attribute_chain(node) in SOURCES:
