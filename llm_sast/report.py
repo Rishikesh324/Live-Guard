@@ -602,9 +602,10 @@ def generate_html_report(
         escaped_rec = html.escape(finding.recommendation)
         filename = finding.filename
 
-        snippet_html = ""
+        trace = " &rarr; ".join(f"{html.escape(path)}:{line}" for path, line in finding.locations)
+        snippet_html = f'<p>Flow: {trace}</p>' if trace else ""
         if escaped_snippet:
-            snippet_html = f'<div class="code-snippet">{escaped_snippet}</div>'
+            snippet_html += f'<div class="code-snippet">{escaped_snippet}</div>'
 
         findings_parts.append(
             f'<div class="finding-card" style="border-left-color:{color};">'

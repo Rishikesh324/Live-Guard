@@ -46,6 +46,7 @@ class Finding:
     rule_id: str
     code_snippet: str = ""
     flow: List[int] = field(default_factory=list)
+    locations: List[tuple[str, int]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize the finding to a plain dictionary for JSON output."""
@@ -61,6 +62,7 @@ class Finding:
             "rule_id": self.rule_id,
             "code_snippet": self.code_snippet,
             "flow": self.flow,
+            "locations": [{"file": path, "line": line} for path, line in self.locations],
         }
 
 

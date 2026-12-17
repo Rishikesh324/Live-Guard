@@ -23,3 +23,7 @@ Keep VS Code and the offline standard-library engine. Keep user code inert. Prio
 ## Phase 2 evidence
 
 Phase 1 passed hosted CI. Phase 2 passed local parity, disk snapshot, encoding, oversize, rule failure and web error tests. Parse once per revision and report failure without a score. Per-file limits are 256 KiB live and 1 MiB on disk, plus 100,000 nodes and depth 160 after parsing. This is a work limit, not a process sandbox. Normalize touched source files to LF for reproducible packaging.
+
+## Phase 3 evidence
+
+Phase 2 passed hosted CI. Branch joins preserve possible input, literal membership and early returns narrow it. Previously 11 prompt-category matches included a fixed interpolation and a second warning on user content. Nine remain. The sensitive data and user input findings still fire. The secure sample remains at zero. Tests cover direct helper calls, aliases, relative imports, ambiguous names, exact operations and recursion. Resolve only included snapshots. Loop bodies are approximated once. Dynamic dispatch, mutable aliases and implicit flows remain out of scope. The depth and work budgets mark affected analyses incomplete.

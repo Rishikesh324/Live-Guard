@@ -19,15 +19,13 @@ from llm_sast.config import (
     ALL_LLM_MODULES,
     API_KEY_PATTERNS,
     API_KEY_VARIABLE_NAMES,
-    DANGEROUS_SINKS,
     DANGEROUS_TOOL_PATTERNS,
     LLM_PROVIDERS,
     SENSITIVE_DATA_REGEX_PATTERNS,
     SENSITIVE_VARIABLE_NAMES,
     UNSAFE_SYSTEM_PROMPT_KEYWORDS,
-    USER_INPUT_SOURCES,
 )
-from llm_sast.flow import model_flows
+from llm_sast.flow import ProjectFlow
 from llm_sast.owasp import OWASPCategory
 from llm_sast.severity import SeverityLevel
 from llm_sast.utils import (
@@ -35,10 +33,7 @@ from llm_sast.utils import (
     get_attribute_chain,
     get_string_value,
     is_fstring,
-    is_format_call,
-    is_string_concat,
     find_keyword_arg,
-    node_contains_name,
 )
 
 logger = logging.getLogger("llm_sast")
@@ -109,13 +104,13 @@ def _file_imports_llm(tree: ast.Module) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if any(alias.name.startswith(m) for m in ALL_LLM_MODULES):
+                if any((alias.name == m or alias.name.startswith(m + ".")) for m in ALL_LLM_MODULES):
                     return True
         elif isinstance(node, ast.ImportFrom):
             if node.module == "google" and any(alias.name in {"genai", "generativeai"} for alias in node.names):
                 return True
             if node.module and any(
-                node.module.startswith(m) for m in ALL_LLM_MODULES
+                (node.module == m or node.module.startswith(m + ".")) for m in ALL_LLM_MODULES
             ):
                 return True
     return False
@@ -243,105 +238,55 @@ class HardcodedAPIKeyRule(Rule):
 # Rule 2: Prompt Injection Risk
 # ---------------------------------------------------------------------------
 
-class PromptInjectionRule(Rule):
-    """Detects potential prompt injection vulnerabilities.
+def is_request(node):
+    """Exclude credential constructors and unrelated generic completion methods."""
+    if _is_llm_constructor(node):
+        return any(kw.arg == "system_instruction" for kw in node.keywords)
+    name = get_attribute_chain(node.func)
+    if name.rsplit(".", 1)[-1] in {"complete", "generate"}:
+        return any(k.arg in {"prompt", "messages", "contents"} for k in node.keywords)
+    return _is_llm_api_call(node)
 
-    Checks for:
-    - f-strings containing variables in prompt/message arguments
-    - .format() calls in prompt construction
-    - String concatenation with variables in prompts
-    """
 
+class FlowRule(Rule):
+    """Adapter for standalone rules and shared per-project flow facts."""
+
+    def check(self, ast_tree, filename):
+        facts = ProjectFlow({filename: ast_tree}, is_request).facts[filename]
+        return self.check_flow(facts, filename)
+
+    @abstractmethod
+    def check_flow(self, facts, filename):
+        ...
+
+    def traced(self, filename, trace, description, advice, severity=None):
+        finding = self._make_finding(filename, trace[-1][1], description, advice, severity=severity)
+        finding.locations = list(trace)
+        finding.flow = [line for path, line in trace if path == filename]
+        return finding
+
+
+class PromptInjectionRule(FlowRule):
     rule_id = "LLM-SEC-002"
     name = "Prompt Injection Risk"
-    description = "Detects unsanitized user input in LLM prompts."
+    description = "Review the boundary between trusted instructions and external content."
     severity = SeverityLevel.HIGH
     owasp_category = OWASPCategory.LLM01
 
-    def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
-        findings: List[Finding] = []
-
-        for line, path, trusted in model_flows(ast_tree, _is_llm_api_call):
-            if trusted:
-                finding = self._make_finding(
-                    filename, line,
-                    "External input reaches trusted model instructions along lines " + " -> ".join(map(str, path)) + ".",
-                    "Select instructions from fixed application-controlled values. Keep free-form user content in the user role.",
-                )
-                finding.flow = list(path)
-                findings.append(finding)
-
-        for node in ast.walk(ast_tree):
-            if not isinstance(node, ast.Call):
-                continue
-
-            if not _is_llm_api_call(node):
-                continue
-
-            # Check all arguments and keyword values for dynamic strings
-            all_arg_nodes = list(node.args)
-            for kw in node.keywords:
-                all_arg_nodes.append(kw.value)
-
-            for arg_node in all_arg_nodes:
-                self._check_dynamic_string(arg_node, filename, findings)
-
-            # Also check if any argument is a list containing dicts with
-            # dynamic content values (common messages pattern)
-            for arg_node in all_arg_nodes:
-                if isinstance(arg_node, ast.List):
-                    for elt in arg_node.elts:
-                        if isinstance(elt, ast.Dict):
-                            for val in elt.values:
-                                if val is not None:
-                                    self._check_dynamic_string(
-                                        val, filename, findings
-                                    )
-
+    def check_flow(self, facts, filename):
+        findings = []
+        for call, value in facts.requests.items():
+            if value.trusted:
+                findings.append(self.traced(
+                    filename, value.trusted, "External input reaches trusted model instructions.",
+                    "Select instructions from fixed application-controlled values. Keep free-form content in the user role."))
+            elif call in facts.dynamic and not value.external:
+                findings.append(self._make_finding(
+                    filename, call.lineno,
+                    f"Dynamic prompt via {facts.dynamic[call]}. Input origin is unresolved.",
+                    "Review data ownership and keep user content separate from instructions.",
+                    severity=SeverityLevel.LOW))
         return findings
-
-    def _check_dynamic_string(
-        self,
-        node: ast.AST,
-        filename: str,
-        findings: List[Finding],
-    ) -> None:
-        """Check if a node contains a dynamically constructed string."""
-        if is_fstring(node):
-            # f-string with interpolated values
-            has_variable = any(
-                isinstance(v, ast.FormattedValue)
-                for v in ast.walk(node)
-            )
-            if has_variable:
-                findings.append(self._make_finding(
-                    filename, node.lineno,
-                    "f-string with interpolated variables used in LLM API "
-                    "call. User-controlled input may be injected into the "
-                    "prompt without sanitization.",
-                    "Validate and sanitize all user inputs before including "
-                    "them in prompts. Use parameterized prompt templates "
-                    "with explicit input boundaries.",
-                ))
-        elif is_format_call(node):
-            findings.append(self._make_finding(
-                filename, node.lineno,
-                ".format() used to construct prompt string. This may allow "
-                "user-controlled content to manipulate the prompt.",
-                "Sanitize inputs before formatting. Separate system "
-                "instructions from user content in the messages array.",
-            ))
-        elif is_string_concat(node):
-            # Check if either side could be a variable (not a literal)
-            if not (isinstance(node.left, ast.Constant) and  # type: ignore
-                    isinstance(node.right, ast.Constant)):   # type: ignore
-                findings.append(self._make_finding(
-                    filename, node.lineno,  # type: ignore
-                    "String concatenation used to build prompt. Variable "
-                    "content may be injected without sanitization.",
-                    "Use structured message formats and sanitize all "
-                    "user-supplied content before inclusion in prompts.",
-                ))
 
 
 # ---------------------------------------------------------------------------
@@ -435,9 +380,9 @@ class UnsafeSystemPromptRule(Rule):
                     findings.append(self._make_finding(
                         filename, node.lineno,
                         "LLM API call with messages list but no system "
-                        "role message. Without a system prompt, the model "
-                        "has no behavioral constraints.",
-                        "Always include a system message defining the "
+                        "role message. Check whether this application needs "
+                        "separate trusted instructions.",
+                        "Where appropriate, define the "
                         "model's role, boundaries, and safety guidelines.",
                     ))
 
@@ -464,180 +409,32 @@ class UnsafeSystemPromptRule(Rule):
 # Rule 4: Missing Input Validation
 # ---------------------------------------------------------------------------
 
-class MissingInputValidationRule(Rule):
-    """Detects user input passed directly to LLM APIs without validation.
-
-    Checks for:
-    - input() / request.* values used directly in API call arguments
-    - Variables from user input sources flowing into prompts
-    """
-
+class MissingInputValidationRule(FlowRule):
     rule_id = "LLM-SEC-004"
     name = "Missing Input Validation"
-    description = "Detects unvalidated user input passed to LLM APIs."
-    severity = SeverityLevel.HIGH
+    description = "Review handling of external input in a model request."
+    severity = SeverityLevel.MEDIUM
     owasp_category = OWASPCategory.LLM01
 
-    def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
-        findings: List[Finding] = []
-
-        # Collect variables assigned from user input sources
-        user_input_vars: Set[str] = set()
-        for node in ast.walk(ast_tree):
-            if isinstance(node, ast.Assign):
-                if isinstance(node.value, ast.Call):
-                    call_chain = get_attribute_chain(node.value.func) if hasattr(node.value, 'func') else ""
-                    if call_chain in USER_INPUT_SOURCES or any(
-                        src in call_chain for src in USER_INPUT_SOURCES
-                    ):
-                        for target in node.targets:
-                            if isinstance(target, ast.Name):
-                                user_input_vars.add(target.id)
-
-        # Check LLM API calls for direct use of user input
-        for node in ast.walk(ast_tree):
-            if not isinstance(node, ast.Call):
-                continue
-
-            if not _is_llm_api_call(node):
-                continue
-
-            # Check all arguments
-            all_values: List[ast.AST] = list(node.args)
-            for kw in node.keywords:
-                all_values.append(kw.value)
-
-            for val in all_values:
-                # Direct call to input() or request.*
-                if isinstance(val, ast.Call):
-                    call_chain = get_attribute_chain(val.func) if hasattr(val, 'func') else ""
-                    if call_chain in USER_INPUT_SOURCES or any(
-                        src in call_chain for src in USER_INPUT_SOURCES
-                    ):
-                        findings.append(self._make_finding(
-                            filename, val.lineno,
-                            f"User input from '{call_chain}' is passed "
-                            f"directly to LLM API without validation.",
-                            "Validate, sanitize, and constrain user input "
-                            "before passing to the LLM. Implement allow-lists "
-                            "and length limits.",
-                        ))
-
-                # Variable from user input used in API call
-                if node_contains_name(val, user_input_vars):
-                    for child in ast.walk(val):
-                        if isinstance(child, ast.Name) and child.id in user_input_vars:
-                            findings.append(self._make_finding(
-                                filename, child.lineno,
-                                f"Variable '{child.id}' originates from user "
-                                f"input and is used in LLM API call without "
-                                f"apparent validation.",
-                                "Add input validation before using user-supplied "
-                                "data in LLM calls. Check length, format, and "
-                                "content.",
-                            ))
-
-        return findings
+    def check_flow(self, facts, filename):
+        return [self.traced(
+            filename, value.external, "External content reaches a request. Validation could not be confirmed.",
+            "Check length, data boundaries and permissions before sending this content.")
+            for value in facts.requests.values() if value.external and not value.trusted]
 
 
-# ---------------------------------------------------------------------------
-# Rule 5: Missing Output Validation
-# ---------------------------------------------------------------------------
-
-class MissingOutputValidationRule(Rule):
-    """Detects LLM output used in dangerous sinks without validation.
-
-    Checks for:
-    - LLM response passed to eval(), exec(), subprocess, os.system
-    - LLM response used in SQL queries
-    - LLM response rendered as HTML without escaping
-    """
-
+class MissingOutputValidationRule(FlowRule):
     rule_id = "LLM-SEC-005"
     name = "Missing Output Validation"
-    description = "Detects LLM output used in dangerous operations."
+    description = "Review model output passed to sensitive operations."
     severity = SeverityLevel.CRITICAL
     owasp_category = OWASPCategory.LLM10
 
-    def check(self, ast_tree: ast.Module, filename: str) -> List[Finding]:
-        findings: List[Finding] = []
-
-        if not _file_imports_llm(ast_tree):
-            return findings
-
-        # Collect variables that store LLM responses
-        llm_response_vars: Set[str] = set()
-        for node in ast.walk(ast_tree):
-            if isinstance(node, ast.Assign):
-                if isinstance(node.value, ast.Call) and _is_llm_api_call(node.value):
-                    for target in node.targets:
-                        if isinstance(target, ast.Name):
-                            llm_response_vars.add(target.id)
-
-                # Also track attribute access on response objects
-                # e.g., result = response.choices[0].message.content
-                if isinstance(node.value, ast.Attribute):
-                    chain = get_attribute_chain(node.value)
-                    if any(rv in chain for rv in llm_response_vars):
-                        for target in node.targets:
-                            if isinstance(target, ast.Name):
-                                llm_response_vars.add(target.id)
-
-                if isinstance(node.value, ast.Subscript):
-                    if isinstance(node.value.value, ast.Attribute):
-                        chain = get_attribute_chain(node.value.value)
-                        if any(rv in chain for rv in llm_response_vars):
-                            for target in node.targets:
-                                if isinstance(target, ast.Name):
-                                    llm_response_vars.add(target.id)
-
-        # Also add common response variable patterns
-        for node in ast.walk(ast_tree):
-            if isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name):
-                        name_lower = target.id.lower()
-                        if any(kw in name_lower for kw in [
-                            "response", "completion", "result", "output",
-                            "answer", "reply", "generated",
-                        ]):
-                            # Check if the value chain references LLM patterns
-                            val_chain = ""
-                            if isinstance(node.value, ast.Attribute):
-                                val_chain = get_attribute_chain(node.value)
-                            elif isinstance(node.value, ast.Call):
-                                val_chain = get_attribute_chain(node.value.func) if hasattr(node.value, 'func') else ""
-                            if any(rv in val_chain for rv in llm_response_vars) or \
-                               any(kw in val_chain.lower() for kw in ["choice", "content", "text", "message"]):
-                                llm_response_vars.add(target.id)
-
-        if not llm_response_vars:
-            return findings
-
-        # Check for dangerous sinks using LLM response variables
-        for node in ast.walk(ast_tree):
-            if not isinstance(node, ast.Call):
-                continue
-
-            call_chain = get_attribute_chain(node.func) if hasattr(node, 'func') else ""
-
-            for sink_name, sink_desc in DANGEROUS_SINKS.items():
-                if sink_name in call_chain:
-                    # Check if any argument references an LLM response var
-                    for arg in node.args:
-                        if node_contains_name(arg, llm_response_vars):
-                            findings.append(self._make_finding(
-                                filename, node.lineno,
-                                f"LLM output passed to dangerous sink: "
-                                f"{sink_desc}. An attacker could manipulate "
-                                f"the LLM output to execute arbitrary code.",
-                                "Never pass LLM output directly to code "
-                                "execution functions. Validate, sanitize, "
-                                "and constrain all LLM outputs before use.",
-                            ))
-                            break
-
-        return findings
+    def check_flow(self, facts, filename):
+        return [self.traced(
+            filename, trace, f"Model output reaches a sensitive operation. {sink}.",
+            "Map validated structured output to permitted application actions. Keep code and query text fixed.")
+            for sink, trace in facts.sinks.values()]
 
 
 # ---------------------------------------------------------------------------

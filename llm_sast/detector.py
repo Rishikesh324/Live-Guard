@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Set, Tuple
 
 from llm_sast.parser import ParseResult
-from llm_sast.rules import RULES, Rule
+from llm_sast.rules import RULES, Rule, FlowRule, is_request
+from llm_sast.flow import ProjectFlow
 from llm_sast.severity import SeverityLevel
 from llm_sast.utils import Finding
 
@@ -32,6 +33,7 @@ class DetectionResult:
     files_analyzed: int = 0
     rules_executed: int = 0
     errors: List[Tuple[str, str]] = field(default_factory=list)
+    review_paths: list[tuple[str, list[int]]] = field(default_factory=list)
 
     @property
     def total_findings(self) -> int:
@@ -98,6 +100,14 @@ def detect(
     # Deduplication key: (filename, line_number, rule_id)
     seen: Set[Tuple[str, int, str]] = set()
 
+    project = None
+    if any(isinstance(rule, FlowRule) for rule in rules):
+        trees = {item.filepath: item.tree for item in parsed_files if item.success}
+        try:
+            project = ProjectFlow(trees, is_request)
+        except Exception as exc:
+            result.errors.append(("", f"Data-flow analysis failed ({type(exc).__name__})"))
+
     for parse_result in parsed_files:
         if not parse_result.success:
             logger.debug(
@@ -109,9 +119,23 @@ def detect(
 
         result.files_analyzed += 1
 
+        path = parse_result.filepath
+        if project:
+            facts = project.facts[path]
+            if facts.error:
+                result.errors.append((path, facts.error))
+            for value in facts.requests.values():
+                if value.external and not value.trusted:
+                    result.review_paths.append((path, [line for file, line in value.external if file == path]))
+
         for rule in rules:
             try:
-                findings = rule.check(parse_result.tree, parse_result.filepath)
+                if isinstance(rule, FlowRule):
+                    if not project:
+                        continue
+                    findings = rule.check_flow(project.facts[path], path)
+                else:
+                    findings = rule.check(parse_result.tree, path)
                 for finding in findings:
                     key = (finding.filename, finding.line_number, finding.rule_id)
                     if key not in seen:

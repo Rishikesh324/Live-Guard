@@ -2,7 +2,6 @@
 import ast
 import re
 
-from llm_sast.flow import model_flows
 from llm_sast.owasp import OWASPCategory
 
 from llm_sast.rules import _is_llm_api_call
@@ -57,9 +56,10 @@ def key_patch(tree, source, line):
     return {"code": updated, "preview": f'Use os.environ["{name}"] and import os. Set {name} before running. Rotate any exposed key.'}
 
 
-def prompt_paths(tree):
-    for line, path, trusted in model_flows(tree, _is_llm_api_call):
-        if not trusted:
+def prompt_paths(result):
+    for _, path in result.review_paths:
+        if path:
+            line = path[-1]
             yield dict(line=line, title="External input reaches a model request",
                        severity="REVIEW", patch=None, flow=list(path), rule="FLOW",
                        detail="Follow lines " + " \u2192 ".join(map(str, path)) + ". Review the boundary around user content.",
@@ -106,7 +106,7 @@ def analyze(source):
     result = detect([parsed])
     items = []
     try:
-        items.extend(prompt_paths(tree))
+        items.extend(prompt_paths(result))
         items.extend(agent_findings(tree))
         items.extend(database_findings(tree, source))
     except (ValueError, RecursionError, OverflowError):
