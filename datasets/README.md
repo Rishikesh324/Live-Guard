@@ -31,4 +31,4 @@ During development, unpacking introduced a new negative disagreement. The regres
 
 ## Masked project benchmarks
 
-See the [protocol and split](BLIND.md) for the independent project evaluation. The two groups of metrics use different oracles. Compare like observations across engine revisions.
+See the [protocol and split](BLIND.md) for the independent project evaluation. The two groups of metrics use different oracles. Compare like observations across engine revisions. The [six additional Pysa modules](BLIND.md#reserved-pysa-modules) compare c672289 and b2ef2a4. Use the separate transfer results when reviewing these changes.

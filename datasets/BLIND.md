@@ -61,10 +61,36 @@ After the first reports and c672289 were frozen, the original confirmation group
 
 At milestone 9 the Pysa confirmation snapshot produced 13 TP, 12 FP, 5 FN, 19 TN. Recall returned to 13/18, matching 6952a97. Precision was 13/25. The strict comparison still flags one extra positive. In the [upstream constructor fixture](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/constructors.py#L55-L62), a source is passed directly to the allocator. The direct probe is at line 57. Pysa's [stored issue](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/constructors.py.models) is at the caller on line 62. Preserve the disagreement. Silencing real argument flow or admitting new label positions would undermine the comparison.
 
-Ellipsis-only initializers may write unknown receiver state. An allocator with no explicit return does not automatically manufacture an instance from its arguments. Custom Pysa model files are outside this source-only protocol. The [transfer manifest](transfer.json) reserves six additional, previously unused synthetic modules at the same Pysa revision. Their content and expected results remain unopened until the next candidate is frozen. Report this as a same-repository test, separately from the two previous splits.
+Ellipsis-only initializers may write unknown receiver state. An allocator with no explicit return does not automatically manufacture an instance from its arguments. Custom Pysa model files are outside this source-only protocol. At that point the [transfer manifest](transfer.json) reserved six additional, previously unused synthetic modules at the same Pysa revision. They remained unopened until the milestone 11 candidate was frozen.
 
 ## Mutation review
 
 The first Pysa and both confirmation measurements were unchanged from milestone 9. Initial CodeQL moved from 184 TP, 7 FP, 3 FN and 31 TN to 182 TP, 7 FP, 5 FN and 31 TN. The two newly missed arguments are downstream of unpacking a one-element list slice into three destinations in the synthetic additional-step tests. Python would raise before either observation. Slice elements now have individual positions. Propagating every element to every destination would add spurious paths in valid programs. The evaluator continues to count both misses, with no exclusions or relabeling. The initial CodeQL reference at 6952a97 had 8 FN and 12 FP. Neither of those counts was exceeded.
 
 The Pysa confirmation check still exceeds the original false-positive count by one. This remains a release blocker. These suites are regression checks after inspection. Keep the next measurement separate.
+
+## Reserved Pysa modules
+
+The [six groups](transfer.json) were selected by filename to exercise class behavior and pinned in [9583945](https://github.com/Rishikesh324/Live-Guard/commit/95839452c295da47f1bd5189e3fd027d6c8df539). Both engines were frozen before retrieving these sources. The same harness ran the earlier c672289 engine and the [b2ef2a4 candidate](https://github.com/Rishikesh324/Live-Guard/commit/b2ef2a4848e401c42a63961a20edd33899f7ba14) using only the six Python inputs first. Prediction fingerprints matched when scored after fetching the six snapshots. The first comparison is retained separately. These are synthetic modules from the same repository, selected for this topic. They share conventions and are too small to estimate real-world accuracy.
+
+| Measurement | TP | FP | FN | TN | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Prior engine](transfer-before.json) | 6 | 3 | 6 | 17 | 66.7% | 50.0% |
+| [First candidate measurement](transfer-after.json) | 7 | 7 | 5 | 13 | 50.0% | 58.3% |
+
+Five modules contributed 32 direct observations. The sixth had no direct probes. There were 26 upstream issue positions outside the scored positions. The single corrected miss and four newly reported negatives are all counted. The same rule that blocks release on either increased error count now covers this split too.
+
+### Location review
+
+After scoring, a separate audit checked whether a reported direct negative's trace starts at an upstream issue elsewhere in the same file. The audit requires a single modeled source call on the origin line and the exact upstream byte column of that call. It ignores ambiguous lines. Six of the seven transfer disagreements counted as FP meet this condition, including all four new ones. One of twelve FP in confirmation meets it. A shared location alone cannot prove that both analyzers reported the same path. This diagnostic cannot relabel a case, adjust the metrics or waive the release gate.
+
+To reproduce the measurements, use the checked-in harness with the appropriate engine revision. The first command stops before requesting snapshots. The second compares against the [current result](transfer-current.json). Use the same audit flag for confirmation.
+
+```sh
+python -B datasets/blind.py transfer --seal-only
+python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
+python -B datasets/compare.py --first
+python -B datasets/compare.py --release
+```
+
+Release remains on hold. Before expanding claims, obtain independent labels that distinguish the input location, intermediate calls and final observation on each path. Keep these original direct-position comparisons for regression review.

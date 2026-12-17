@@ -85,3 +85,75 @@ def test_repeated_measurement_preserves_coverage(prefix):
     from datasets.compare import paired
     for version in ("after", "current"):
         assert set(paired(prefix, version)) == {"github/codeql", "meta/pyre-check"}
+
+def test_transfer_freeze_is_disjoint_and_preserves_the_first_measurement():
+    from datasets.compare import paired
+    entries = blind.select("transfer")
+    assert len(entries) == 6
+    for suffix in ("before", "after", "current"):
+        record = json.loads((blind.HERE / f"transfer-{suffix}.json").read_text(encoding="utf8"))
+        assert record["manifest_sha256"] == blind.digest(entries)
+        row = record["results"]["meta/pyre-check"]
+        assert row["files"] == 6 and row["files_without_probes"] == 1
+        assert row["other_issue_positions"] == 26
+        assert sum(row[k] for k in ("tp", "fp", "fn", "tn")) == 32
+    first = paired("transfer")["meta/pyre-check"]
+    assert first["corrected"] == {"fn": 1}
+    assert first["introduced"] == {"fp": 4}
+    assert first["regression"]
+    assert set(paired("transfer", "current")) == {"meta/pyre-check"}
+
+
+@pytest.mark.parametrize("change", ["source", "snapshot", "duplicate", "project", "split"])
+def test_reject_ambiguous_or_incomplete_transfer_manifest(tmp_path, monkeypatch, change):
+    original = (blind.HERE / "blind.json").read_text(encoding="utf8")
+    additions = blind.select("transfer")
+    first, second = additions[:2]
+    path, model = first["files"]
+    if change == "source":
+        del first["files"][path]
+    elif change == "snapshot":
+        del first["files"][model]
+    elif change == "duplicate":
+        first["files"][path] = next(iter(json.loads(original)[0]["files"].values()))
+    elif change == "project":
+        first["project"] = second["project"]
+    else:
+        first["split"] = "baseline"
+    (tmp_path / "blind.json").write_text(original, encoding="utf8")
+    (tmp_path / "transfer.json").write_text(json.dumps(additions), encoding="utf8")
+    monkeypatch.setattr(blind, "HERE", tmp_path)
+    with pytest.raises(ValueError):
+        blind.select("transfer")
+
+
+def test_sealed_evaluation_never_fetches_expectations(monkeypatch):
+    source = "_test_sink(_test_source())"
+    def sources(entries, cache, extension):
+        assert extension == ".py"
+        return {p: source for e in entries for p in e["files"] if p.endswith(".py")}
+
+    monkeypatch.setattr(blind, "fetch", sources)
+    seal = blind.evaluate("transfer", seal_only=True)
+    assert set(seal) == {"manifest_sha256", "predictions_sha256", "split"}
+    assert seal == blind.evaluate("transfer", seal_only=True, audit=True)
+
+
+def test_audit_cannot_relabel_or_guess_the_origin_column():
+    path = "case.py"
+    case = {path: "def show(x):\n    _test_sink(x)\nshow(_test_source())"}
+    origins = {}
+    predicted = blind.predict(case, origins=origins)[path]
+    point, = predicted.keys()
+    assert predicted == blind.predict(case)[path] == {point: True}
+    assert origins == {(path, point): (3, 5)}
+    key = blind.digest(f"{path}#{point[0]}:{point[1]}")
+    labels = {point: False}
+    assert blind.audit_locations(path, labels, {(3, 5)}, origins, {key: "fp"}) == {
+        "aligned": 1, "newly_aligned": 0}
+    assert blind.audit_locations(path, labels, {(3, 6)}, origins, {})["aligned"] == 0
+    assert blind.audit_locations(path, {point: True}, {(3, 5)}, origins, {})["aligned"] == 0
+    assert labels == {point: False}
+    ambiguous = {}
+    blind.predict({path: case[path] + " + _test_source()"}, origins=ambiguous)
+    assert ambiguous == {}

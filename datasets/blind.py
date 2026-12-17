@@ -62,7 +62,17 @@ class ProbeFlow(ProjectFlow):
         return super().expr(path, node, env)
 
 
-def predict(files):
+def origin_columns(tree):
+    # The engine records line traces. Never choose among multiple origins
+    # on one line when correlating a trace with an upstream byte column.
+    columns = {}
+    for node in ast.walk(tree):
+        if call_name(node) in {"_test_source", "taint"}:
+            columns[node.lineno] = node.col_offset if node.lineno not in columns else None
+    return columns
+
+
+def predict(files, *, origins=None):
     trees, points = {}, {}
     for path, source in files.items():
         parsed = parse_source(source, path)
@@ -76,8 +86,15 @@ def predict(files):
     for path, facts in flow.facts.items():
         if facts.error:
             raise ValueError(f"Incomplete prediction in {path}: {facts.error}")
-        predictions[path] = {k: bool(facts.requests.get(call, Value()).external)
-                             for k, call in points[path].items()}
+        predictions[path] = {}
+        columns = origin_columns(trees[path]) if origins is not None else {}
+        for key, call in points[path].items():
+            trace = facts.requests.get(call, Value()).external
+            predictions[path][key] = bool(trace)
+            if trace and origins is not None:
+                filename, line = trace[0]
+                if filename == path and columns.get(line) is not None:
+                    origins[path, key] = (line, columns[line])
     return predictions
 
 
@@ -127,29 +144,74 @@ def fetch(entries, cache, extension):
                         pool.map(lambda case: load(case, cache), requests), strict=True))
 
 
-def evaluate(split, cache=None):
+SPLITS = {"baseline": 10, "confirmation": 5, "transfer": 6}
+
+
+def select(split):
     manifest = json.loads((HERE / "blind.json").read_text(encoding="utf8"))
+    additions = json.loads((HERE / "transfer.json").read_text(encoding="utf8"))
+    if any(e["split"] == "transfer" for e in manifest) or any(e["split"] != "transfer" for e in additions):
+        raise ValueError("Incorrect manifest split")
+    manifest += additions
+    if len(set(e["project"] for e in manifest)) != len(manifest):
+        raise ValueError("Duplicate project")
+    for e in manifest:
+        sources = {p for p in e["files"] if p.endswith(".py")}
+        expected = sources.copy()
+        if e["repo"] == "meta/pyre-check":
+            expected |= {p + ".models" for p in sources}
+        if not sources or expected != e["files"].keys():
+            raise ValueError("Missing source, unpaired snapshot or unexpected file")
     paths = [path for e in manifest for path in e["files"]]
     blobs = [b for e in manifest for b in e["files"].values()]
     if len(set(blobs)) != len(blobs) or len(set(paths)) != len(paths):
         raise ValueError("Duplicate content or path across splits")
     entries = [e for e in manifest if e["split"] == split]
+    repos = {"meta/pyre-check"} if split == "transfer" else {"github/codeql", "meta/pyre-check"}
+    if len(entries) != SPLITS[split] or {e["repo"] for e in entries} != repos:
+        raise ValueError("Incomplete benchmark")
+    return entries
+
+
+def audit_locations(path, labels, issues, origins, before):
+    """Supplementary comparison only. A shared position cannot establish equivalence."""
+    outside = issues - labels.keys()
+    aligned = []
+    for point, truth in labels.items():
+        if not truth and origins.get((path, point)) in outside:
+            aligned.append(digest(f"{path}#{point[0]}:{point[1]}"))
+    return {"aligned": len(aligned), "newly_aligned": sum(k not in before for k in aligned)}
+
+
+def evaluate(split, cache=None, *, seal_only=False, audit=False):
+    entries = select(split)
     sources = fetch(entries, cache, ".py")
     predictions = {}
+    origins = {} if audit else None
     for e in entries:
         files = {p: sources[p] for p in e["files"] if p.endswith(".py")}
-        predictions.update(predict(files))
+        predictions.update(predict(files, origins=origins))
     sealed = {f"{p}#{line}:{col}": value for p, points in predictions.items()
               for (line, col), value in points.items()}
     fingerprint = digest(sealed)
     print("Frozen prediction SHA-256", fingerprint, flush=True)
 
+    result = dict(split=split, manifest_sha256=digest(entries), predictions_sha256=fingerprint)
+    if seal_only:
+        return result
     models = fetch(entries, cache, ".models")
     reports = {}
     for repo in sorted({e["repo"] for e in entries}):
         projects = [e for e in entries if e["repo"] == repo]
         rows = []
         excluded = files = empty = 0
+        alignments = []
+        if audit and repo == "meta/pyre-check":
+            prefix = "blind" if split == "baseline" else split
+            prior = json.loads((HERE / f"{prefix}-before.json").read_text(encoding="utf8"))
+            if prior["manifest_sha256"] != result["manifest_sha256"] or prior["split"] != split:
+                raise ValueError("Different comparison manifest")
+            reference = prior["results"][repo]
         for e in projects:
             for path in e["files"]:
                 if not path.endswith(".py"):
@@ -159,6 +221,9 @@ def evaluate(split, cache=None):
                 labels, outside = unmask(sources[path], model, Path(path).name)
                 if labels.keys() != predictions[path].keys():
                     raise ValueError("Observation set changed after prediction")
+                if audit and model is not None:
+                    issues = issue_positions(model, Path(path).name)
+                    alignments.append(audit_locations(path, labels, issues, origins, reference["mismatches"]))
                 excluded += outside
                 empty += int(not labels)
                 for (line, col), truth in labels.items():
@@ -166,21 +231,28 @@ def evaluate(split, cache=None):
                     rows.append((digest(key), truth, sealed[key]))
         reports[repo] = dict(projects=len(projects), files=files, files_without_probes=empty,
                              other_issue_positions=excluded, **score(rows))
-    if len(reports) != 2:
-        raise ValueError("Incomplete benchmark")
-    return dict(split=split, manifest_sha256=digest(entries), predictions_sha256=fingerprint,
-                results=reports)
+        if alignments:
+            if reference["labels_sha256"] != reports[repo]["labels_sha256"]:
+                raise ValueError("Different comparison labels")
+            print("Pysa direct negatives with an exact off-probe origin match",
+                  {k: sum(row[k] for row in alignments) for k in alignments[0]})
+    return dict(result, results=reports)
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("split", choices=["baseline", "confirmation"])
+    cli.add_argument("split", choices=tuple(SPLITS))
     cli.add_argument("--cache", type=Path)
+    cli.add_argument("--seal-only", action="store_true",
+                     help="Produce only prediction and manifest hashes, without loading snapshots")
+    cli.add_argument("--audit", action="store_true",
+                     help="Also count off-probe origin matches without changing the score")
     cli.add_argument("--output", type=Path)
     cli.add_argument("--check", type=Path)
     args = cli.parse_args()
-    result = evaluate(args.split, json.loads(args.cache.read_text(encoding="utf8")) if args.cache else None)
-    for name, metrics in result["results"].items():
+    cache = json.loads(args.cache.read_text(encoding="utf8")) if args.cache else None
+    result = evaluate(args.split, cache, seal_only=args.seal_only, audit=args.audit)
+    for name, metrics in result.get("results", {}).items():
         print(name, {k: v for k, v in metrics.items() if k not in {"mismatches", "labels_sha256"}})
     if args.output:
         args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8", newline="\n")

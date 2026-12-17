@@ -42,9 +42,10 @@ jobs:
         run: python -B datasets/independent.py --check datasets/expected-v2.json
       - name: Reproduce masked project benchmark
         run: python -B datasets/blind.py baseline --check datasets/blind-current.json
-      - name: Reproduce current results and report both paired comparisons
+      - name: Reproduce confirmation and transfer results and report paired comparisons
         run: |
-          python -B datasets/blind.py confirmation --check datasets/confirmation-current.json
+          python -B datasets/blind.py confirmation --audit --check datasets/confirmation-current.json
+          python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
           python -B datasets/compare.py --first
           python -B datasets/compare.py
       - name: Reject release tags with increased error counts

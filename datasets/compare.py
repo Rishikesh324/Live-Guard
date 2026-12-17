@@ -50,7 +50,7 @@ if __name__ == "__main__":
     parser.add_argument("--first", action="store_true", help="Show the original frozen comparison")
     args = parser.parse_args()
     failed = False
-    for suite in ("blind", "confirmation"):
+    for suite in ("blind", "confirmation", "transfer"):
         for repo, difference in paired(suite, "after" if args.first else "current").items():
             print(suite, repo, json.dumps(difference, sort_keys=True))
             failed |= difference["regression"]
