@@ -305,14 +305,48 @@ class Dispatch:
             return self.runtime_type(env, receiver)
         return self.read(env, receiver, name, default)
 
+    def compatible(self, candidate, count, keywords):
+        """Return false only for a demonstrably incompatible Python signature."""
+        _, function, bound = candidate
+        if isinstance(function, ast.ClassDef) or function.decorator_list:
+            return True
+        params = function.args
+        positional = [*params.posonlyargs, *params.args]
+        self.charge(len(positional) + len(params.kwonlyargs) + len(keywords))
+        supplied = count + (bound is not None)
+        if supplied > len(positional) and not params.vararg:
+            return False
+        required = len(positional) - len(params.defaults)
+        for index, param in enumerate(positional):
+            named = index >= len(params.posonlyargs) and param.arg in keywords
+            if index < supplied and named:
+                return False
+            if supplied <= index < required and not named:
+                return False
+        for param, default in zip(params.kwonlyargs, params.kw_defaults):
+            if default is None and param.arg not in keywords:
+                return False
+        if keywords and not params.kwarg:
+            allowed = {param.arg for param in (*params.args, *params.kwonlyargs)}
+            if not allowed.issuperset(keywords):
+                return False
+        return True
+
     def dispatch(self, target, args, keywords, env, node):
         """Each possible implementation receives the same pre-call state."""
-        fork = len(target.targets) > 1 or target.uncertain
+        candidates = target.targets
+        if (len(candidates) > 1 and isinstance(node, ast.Call) and ANY not in keywords
+                and not any(isinstance(arg, ast.Starred) for arg in node.args)
+                and not any(kw.arg is None for kw in node.keywords)):
+            candidates = tuple(c for c in candidates if self.compatible(c, len(args), keywords))
+            if not candidates:
+                return join((UNKNOWN, *args, *keywords.values()))
+        fork = len(candidates) > 1 or target.uncertain
         outcomes = []
         merged = self.fork(env) if target.uncertain else None
         if target.uncertain:
             outcomes.append(join((UNKNOWN, *args, *keywords.values())))
-        for path, method, ref in target.targets:
+        for path, method, ref in candidates:
             local = self.fork(env) if fork else env
             bound = [Value(fixed=True, refs=(ref,))] if ref else []
             if isinstance(method, ast.ClassDef):

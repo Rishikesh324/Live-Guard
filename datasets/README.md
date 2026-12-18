@@ -67,3 +67,9 @@ Before repairing the newly exposed regression, [16 more inputs](external-followu
 ### Dictionary union correction
 
 The [post-review rerun](external-reserved-current.json) has 29 matched edges, zero extra and six misses. Earlier matches remain intact. The analyzer evaluates both operands before making a shallow copy, applies the existing mapping overlay to ordinary dictionaries, and preserves the original value for optional overrides. Unknown operands and custom operators still require review. The [regression tests](../tests/test_mapping_union.py) include 80 generated chains compared with explicit updates. This is a correction on reviewed cases. The first reserved evaluation remains the independent result. Run `python -B datasets/external.py reserved --check datasets/external-reserved-current.json`.
+
+### Additional pre-label check
+
+The first prediction-only run on the 16 additional cases stopped with incomplete analysis at 94999f7. A list lookup through a numeric parameter included an incompatible callback that re-entered the caller. The source with blob ID `0b786d0066c5ae8cae62f89f917bceb4bfde0fe5` was inspected for diagnosis before retrieving any graph labels. Count this source as development data and report the other 15 separately. No case was dropped. The earlier baseline completed all 16.
+
+An experiment tracking small integer indices throughout the heap changed a previously detected Pysa label. The fixture describes a neighboring index as a false alarm, but the published snapshot marks it positive. The experiment was discarded and that label remains unchanged. The narrower correction validates arguments for multiple possible Python callbacks. It leaves unknown decorators and unpacking conservative. Actual recursive paths still report incomplete analysis.

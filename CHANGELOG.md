@@ -27,6 +27,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 19 | 689 | 39 | 1.07 | 7.99 | Follow alternative field names, namespace mutations and callback binding. Lock the development labels in CI. |
 | 20 | 692 | 39 | 1.53 | 9.76 | Preserve both reserved results, flag one additional call edge and test 456 interactions between construction and mutation. |
 | 21 | 704 | 39 | 1.27 | 11.81 | Model ordinary dictionary unions and restore precision on the reviewed graph cases. |
+| 22 | 724 | 39 | 1.24 | 8.76 | Reject demonstrably incompatible callback alternatives and retain conservative behavior for unknown signatures. |
 
 ## 1.6.0 candidate
 
