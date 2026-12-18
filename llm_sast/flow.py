@@ -528,9 +528,15 @@ class ProjectFlow(Heap, Dispatch):
             env.clear()
             env.update(merged)
             return result
-        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mult)):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mult, ast.BitOr)):
             left = self.expr(path, node.left, env)
             right = self.expr(path, node.right, env)
+            if isinstance(node.op, ast.BitOr):
+                # Both operands have run before Python copies their current cells.
+                if self.plain_mapping(left) and self.plain_mapping(right):
+                    state = self.overlay(self.snapshot(env, left), self.snapshot(env, right))
+                    return self.allocate(env, node, "dict", state)
+                return join((self.contents(env, left), self.contents(env, right))).without_names()
             result = self.sequence_result(env, node, left, right)
             if result is not None:
                 return result

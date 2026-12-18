@@ -175,3 +175,9 @@ All 689 tests, security and package checks, Windows desktop diagnostics, fixes a
 [Mutation CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50311608932) passed. Both prediction seals matched the [18-program evaluation](datasets/README.md#reserved-evaluation). The frozen engine retained 17 matches, added 12 correct edges and one incorrect edge. The baseline comparison failed as expected on a replaced callback. Precision acceptance remains open pending a general correction and a separate rerun. Additional list and operator cases are reserved. Earlier release holds also remain.
 
 All 692 local tests, packaging, security, SDK and prior label checks passed. The engine and installed package contents did not change. Workload medians were 24.85 ms for 100 loops, 2.23 ms for 100 aliased fields, 17.26 ms for 100 polymorphic calls and 14.70 ms for 500 pre-parsed modules. The unchanged engine timed slower on this run. Individual timings are environment sensitive.
+
+## 2.0 milestone 21 - dictionary unions
+
+[Checkpoint CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50312454080) passed. Reuse the mapping overlay after evaluating both operands, keeping an independent outer map and shared nested values. The [post-review check](datasets/README.md#dictionary-union-correction) removed the extra edge while preserving all 29 correct edges. All three reserved references pass. The six remaining misses and both historical Pysa release blockers remain. Overloaded operators are outside this model.
+
+All 704 tests passed including 80 generated update chains. Windows desktop verification, security, packaging, SDK checks, 76 prior labels and 563 project observations passed. Workload medians were 20.66 ms for 100 loops, 1.99 ms for 100 aliased fields, 13.36 ms for 100 polymorphic calls and 11.61 ms for 500 pre-parsed modules. VSIX SHA-256 is `1d14a95e9c32246e96440fa6cca4a64711610e88b9988f492bb75836af4a4ab1`.

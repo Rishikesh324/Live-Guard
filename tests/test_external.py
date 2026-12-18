@@ -107,3 +107,12 @@ def test_additional_graph_selection_is_disjoint():
     assert len({case["source"] for case in cases} - used) == len(cases) == 16
     for group in ("operators", "lists"):
         assert sum(case["group"] == group and case["split"] == "followup" for case in cases) == 8
+
+def test_corrected_unions_match_both_reserved_references():
+    def report(name):
+        return json.loads((external.HERE / name).read_text(encoding="utf8"))
+
+    fixed = report("external-reserved-current.json")
+    for name in ("external-reserved-before.json", "external-reserved.json"):
+        external.verify(report(name), fixed)
+    assert fixed["results"]["pycg"]["fp"] == 0

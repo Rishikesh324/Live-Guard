@@ -239,6 +239,12 @@ class Heap:
                          key_data=join((result.key_data, replace(value, refs=(), uncertain=False))))
         return replace(result, summary=False)
 
+    @staticmethod
+    def plain_mapping(value):
+        # Leave custom operators and unknown alternatives conservative.
+        return (bool(value.refs) and not value.uncertain
+                and (value.namespace or all(r.kind == "dict" and not r.owner for r in value.refs)))
+
     def overlay(self, base, incoming):
         # A mapping expansion replaces a previous value only on paths
         # where the incoming key is present. Resolve wildcard order here.

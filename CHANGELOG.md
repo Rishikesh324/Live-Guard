@@ -26,6 +26,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 18 | 650 | 39 | 0.94 | 7.18 | Bound opaque writes by closed slot layouts and follow runtime constructors and simple default instances. |
 | 19 | 689 | 39 | 1.07 | 7.99 | Follow alternative field names, namespace mutations and callback binding. Lock the development labels in CI. |
 | 20 | 692 | 39 | 1.53 | 9.76 | Preserve both reserved results, flag one additional call edge and test 456 interactions between construction and mutation. |
+| 21 | 704 | 39 | 1.27 | 11.81 | Model ordinary dictionary unions and restore precision on the reviewed graph cases. |
 
 ## 1.6.0 candidate
 
