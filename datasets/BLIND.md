@@ -94,3 +94,20 @@ python -B datasets/compare.py --release
 ```
 
 Release remains on hold. Before expanding claims, obtain independent labels that distinguish the input location, intermediate calls and final observation on each path. Keep these original direct-position comparisons for regression review.
+
+## Independent review of the 8fa2008 disagreements
+
+The [review cohort](pysa-review.json) pins all 31 direct negatives flagged by the 8fa2008 engine. The module names, traces and labels were already known. This is retrospective validation using a different mechanism, with no new blind accuracy claim or independent human adjudication.
+
+Run `python -B datasets/pysa_review.py` or pass `--cache-dir tmp` with the three offline caches. The [reviewer](pysa_review.py) uses the pinned syntax and upstream records independently of Live Guard predictions. It follows each issue's forward and backward roots through the exact callable and formal or result port, including field paths. Both ends must resolve within one issue to Test leaves at actual source and sink argument positions in the same file. An origin-line match alone is insufficient. The review reports surviving historical cases separately from new predictions.
+
+| Evidence at review | Count | Decision |
+| --- | ---: | --- |
+| Pysa issue reaches the same direct sink via a caller | 11 | Retain, including the allocator and all four new transfer cases. A possible path in the upstream graph does not establish runtime reachability. |
+| Shallow copy, alias write or shared field | 9 | Retain. Local concrete examples preserve the input, including the [builder alias pattern](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/builder_pattern.py#L68-L93). |
+| Separate mapping components, repeated list positions or type metadata | 6 | Test precise projections with both safe and unsafe inputs. |
+| Typed lookup | 2 | Ordinary dictionary lookups do not return the key. An arbitrary implementation may do so. |
+| Empty iteration or invalid assignment | 2 | Concrete Python examples cannot reach the observation normally. Avoid assuming all exceptional paths terminate. |
+| Ellipsis constructor with a separate custom model | 1 | Unknown implementation. Retain uncertainty without guessing from parameter names. |
+
+The latter categories use manual review plus [independently authored CPython examples](../tests/test_pysa_review.py). They demonstrate language behavior, not execution of the downloaded programs. The [Pysa module snapshots](https://github.com/meta/pyre-check/tree/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration) are an upstream analyzer's expectations. None of these categories changes scoring or the release comparison.

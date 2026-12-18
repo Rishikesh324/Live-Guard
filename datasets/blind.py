@@ -98,15 +98,20 @@ def predict(files, *, origins=None):
     return predictions
 
 
-def issue_positions(text, filename):
+def snapshot_records(text):
     if not text.startswith("@generated"):
         raise ValueError("Unrecognized Pysa snapshot")
     decoder = json.JSONDecoder()
     rest = text[len("@generated"):].lstrip()
-    positions = set()
     while rest:
         record, end = decoder.raw_decode(rest)
         rest = rest[end:].lstrip()
+        yield record
+
+
+def issue_positions(text, filename):
+    positions = set()
+    for record in snapshot_records(text):
         if record["kind"] == "issue" and record["data"]["code"] == 5002:
             data = record["data"]
             if Path(data["filename"]).name != filename:
