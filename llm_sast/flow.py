@@ -6,7 +6,7 @@ from pathlib import Path
 
 from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS
-from llm_sast.origins import SOURCES, adapter, canonical
+from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join
 from llm_sast.dispatch import Dispatch
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
@@ -148,6 +148,13 @@ class ProjectFlow(Heap, Dispatch):
                 local[param.arg] = UNKNOWN
                 if caller is None and param.arg == "self":
                     local[param.arg] = self.allocate(local, param, "object", {})
+                elif (caller is None and param.annotation is not None
+                      and mapping_parameter(param.annotation, self.aliases[path], self.functions[path],
+                                            self.globals[path])):
+                    # Only standalone analysis relies on the declaration.
+                    # Known callers supply their own actual objects and methods.
+                    state = State({ANY: UNKNOWN}, key_data=UNKNOWN)
+                    local[param.arg] = self.allocate(local, param, "dict", state)
             for param, default in self.default_arguments(params):
                 local[param.arg] = local.get(default, UNKNOWN)
             local.update(zip(names, args))
@@ -275,7 +282,7 @@ class ProjectFlow(Heap, Dispatch):
             self.expr(path, stmt.cause, env)
         elif kind == "iterator":
             items = self.expr(path, stmt.iter, env)
-            env[stmt] = self.read(env, items, ANY).at(path, stmt.lineno)
+            env[stmt] = self.iteration(env, items, stmt).at(path, stmt.lineno)
         elif kind == "iterate":
             empty = isinstance(stmt.iter, (ast.Tuple, ast.List, ast.Set)) and not stmt.iter.elts
             if not empty:
@@ -425,7 +432,8 @@ class ProjectFlow(Heap, Dispatch):
                         and all(r.kind == "list" for r in owner.refs)):
                     self.sequence_edit(env, owner, "replace", literal_slice(target.slice), value)
                     return
-                self.write(env, owner, key, value)
+                key_data = offset if isinstance(target, ast.Subscript) else FIXED
+                self.write(env, owner, key, value, key_data=key_data)
             elif isinstance(target.value, ast.Name):
                 env[target.value.id] = join((owner, value))
         elif isinstance(target, ast.Starred):
@@ -491,15 +499,16 @@ class ProjectFlow(Heap, Dispatch):
             scope = self.fork(env)
             for generator in node.generators:
                 item = self.expr(path, generator.iter, scope)
-                self.bind(generator.target, self.read(scope, item, ANY), scope, path)
+                self.bind(generator.target, self.iteration(scope, item, generator), scope, path)
                 for condition in generator.ifs:
                     self.expr(path, condition, scope)
                     self.charge(2 * len(scope))
                     scope, _ = split_guard(condition, scope, self.shadowed[path])
-            if isinstance(node, ast.DictComp):
-                return join(self.contents(scope, self.expr(path, child, scope)) for child in (node.key, node.value))
-            element = self.expr(path, node.elt, scope)
-            if isinstance(node, ast.ListComp):
+            mapping = isinstance(node, ast.DictComp)
+            if mapping:
+                keys = self.expr(path, node.key, scope)
+            element = self.expr(path, node.value if mapping else node.elt, scope)
+            if mapping or isinstance(node, ast.ListComp):
                 # A comprehension may run zero or many times. Its local names
                 # stay in scope, but reachable cells and possible effects escape.
                 self.charge(len(scope))
@@ -510,6 +519,8 @@ class ProjectFlow(Heap, Dispatch):
                             env[ref] = merge_state(env[ref], state)
                         else:
                             env[ref] = replace(state, summary=True)
+                if mapping:
+                    return self.allocate(env, node, "dict", State({ANY: element}, key_data=keys))
                 return self.allocate(env, node, "list", {ANY: element})
             return self.contents(scope, element)
         if isinstance(node, ast.Subscript):
@@ -535,13 +546,12 @@ class ProjectFlow(Heap, Dispatch):
             fields = {}
             for k, v in zip(node.keys, node.values):
                 key = key_of(k)
-                if k is not None:
-                    self.expr(path, k, env)
+                key_data = self.expr(path, k, env) if k is not None else FIXED
                 value = self.expr(path, v, env).at(path, node.lineno)
                 if key is ANY:
                     state = self.overlay(state, State(fields))
                     fields = {}
-                    layer = self.snapshot(env, value) if k is None else State({ANY: value})
+                    layer = self.snapshot(env, value) if k is None else State({ANY: value}, key_data=key_data)
                     state = self.overlay(state, layer)
                 else:
                     fields[key] = value
@@ -664,8 +674,13 @@ class ProjectFlow(Heap, Dispatch):
             base = self.mapping_state(env, node.args[0], args[0]) if args else State({})
             named = State({ANY if k is None else k: v.at(path, line) for k, v in keywords.items()})
             return self.allocate(env, node, "dict", self.overlay(base, named))
-        if qualified == "list":
-            state = self.snapshot(env, args[0]) if args else State({}, 0)
+        if qualified == "iter" and len(args) == 1 and self.mapping_iterable(args[0]):
+            return args[0]
+        if qualified == "next" and args and self.mapping_iterable(args[0]):
+            return join((self.iteration(env, args[0], node), *args[1:]))
+        if qualified == "list" or (qualified in {"tuple", "set"} and len(args) == 1
+                                    and self.mapping_iterable(args[0])):
+            state = self.sequence_snapshot(env, args[0], node) if args else State({}, 0)
             return self.allocate(env, node, "list", state)
         if receiver.refs:
             handled = self.operation(env, path, node, receiver, method, args, keywords)

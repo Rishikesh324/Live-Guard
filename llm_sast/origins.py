@@ -1,5 +1,8 @@
 """Small, inspectable models for external content. No imports from scanned code."""
+import ast
+
 from llm_sast.config import USER_INPUT_SOURCES
+from llm_sast.utils import get_attribute_chain
 
 SOURCES = USER_INPUT_SOURCES | {
     "os.getenv", "os.environ.get", "os.environ", "request.values.get",
@@ -56,6 +59,24 @@ def canonical(name, imports, env):
     if qualified.startswith("flask.request."):
         return qualified.removeprefix("flask.")
     return qualified
+
+
+def mapping_parameter(annotation, imports, definitions, bindings):
+    """Recognize standard mapping contracts without evaluating annotations."""
+    if isinstance(annotation, ast.Subscript):
+        annotation = annotation.value
+    if not isinstance(annotation, (ast.Name, ast.Attribute)):
+        return False
+    name = get_attribute_chain(annotation)
+    root = name.partition(".")[0]
+    if root in definitions or root in bindings:
+        return False
+    if root != "dict" and root not in imports:
+        return False
+    return canonical(name, imports, {}) in {
+        "dict", "builtins.dict", "typing.Dict", "typing.Mapping", "typing.MutableMapping",
+        "collections.abc.Mapping", "collections.abc.MutableMapping",
+    }
 
 
 def adapter(qualified, method, providers, uses_argv):

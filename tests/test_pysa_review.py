@@ -46,6 +46,14 @@ def test_issue_must_connect_both_ends_on_the_same_model_port(fault):
                 dict(name="backward", roots=[edge("f", "y" if fault == "port" else "x")])]))
     result = review.paths(text, snapshot(issue, model), "unit.py")
     assert result == {(2, 15): [(3, 2)] if fault == "none" else []}
+    raw = snapshot(issue, model)
+    wrong = review.paths(text, raw, "unit.py", origins={(2, 15): (3, 4)})
+    assert wrong == {(2, 15): []}
+    supported = review.corroborated("unit.py", text, raw)
+    if fault == "none":
+        assert supported == {review.digest("unit.py#2:15")}
+    else:
+        assert not supported
 
 
 def test_review_does_not_pair_different_issues():
@@ -99,3 +107,9 @@ def test_concrete_projection_and_position_witnesses():
         empty = []
         empty[0] = marker
     assert "external".__class__ is str and "local".__class__ is str
+
+def test_uncorroborated_negatives_are_rejected(capsys):
+    with pytest.raises(ValueError, match="without matching"):
+        review.require_corroboration({"a", "b"}, {"b", "c"})
+    review.require_corroboration({"b"}, {"b", "c"})
+    assert "Release remains blocked" in capsys.readouterr().out

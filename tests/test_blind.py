@@ -173,6 +173,27 @@ def test_precision_guard_rejects_substituted_errors_even_when_totals_match(monke
         compare.require_no_new_errors()
 
 
-def test_current_reports_keep_every_correct_observation_from_precision_baseline():
-    from datasets.compare import require_no_new_errors
-    require_no_new_errors()
+@pytest.mark.parametrize("suite", ["blind", "confirmation", "transfer"])
+def test_current_reports_retain_each_positive_and_both_error_budgets(suite):
+    from datasets.compare import precision_delta
+    precision_delta(suite)  # New negatives also require a full upstream path in CI.
+
+
+@pytest.mark.parametrize("kind", ["fn", "fp"])
+def test_precision_delta_rejects_lost_positives_and_increased_errors(kind, monkeypatch, tmp_path):
+    from datasets import compare
+    original = (blind.HERE / "blind-precision.json").read_text(encoding="utf8")
+    changed = json.loads(original)
+    row = changed["results"]["meta/pyre-check"]
+    if kind == "fn":
+        key = next(k for k, v in row["mismatches"].items() if v == kind)
+        del row["mismatches"][key]
+    else:
+        row["fp"] += 1
+        row["tn"] -= 1
+    row["mismatches"][blind.digest("changed")] = kind
+    monkeypatch.setattr(compare, "HERE", tmp_path)
+    (tmp_path / "blind-precision.json").write_text(original, encoding="utf8")
+    (tmp_path / "blind-current.json").write_text(json.dumps(changed), encoding="utf8")
+    with pytest.raises(ValueError, match="Lost positives"):
+        compare.precision_delta("blind")

@@ -117,3 +117,23 @@ The latter categories use manual review plus [independently authored CPython exa
 The three `*-precision.json` reports are unchanged copies of the corresponding `*-current.json` reports from 8fa2008. Run `python -B datasets/compare.py --guard` to reject any newly incorrect observation relative to those snapshots, including substitutions that preserve aggregate error counts. Reproduce current reports from upstream inputs before running the guard. The stricter historical release requirement still uses its original reference builds.
 
 Milestone 15 corrected two initial Pysa negatives and one transfer negative. All earlier correct observations remained correct. The changes distinguish positions in repeated sequences, preserve the separate fields of a comprehension element and keep ordinary type metadata separate from scalar input. Comprehensions still approximate zero or more iterations. None of these repeat measurements estimates accuracy on unseen projects.
+
+## Mapping precision
+
+After the independent review the engine began tracking key evidence separately from dictionary values. Views retain the original dictionary reference, while materializing a list captures its current elements. Item iteration preserves the pair structure. Unbound parameters annotated as standard mappings start with unknown keys and values. Concrete calls use the supplied argument. A custom implementation that violates its annotation, dynamic deletions or unmodeled view operations may still need manual review.
+
+The table compares the frozen 8fa2008 reports with milestone 16. All 563 project observations used their existing labels. These are repeat measurements on synthetic examples. The two CodeQL groups were unchanged.
+
+| Pysa group | Earlier TP / FP / FN / TN | Current TP / FP / FN / TN | Current precision | Current recall |
+| --- | --- | --- | ---: | ---: |
+| Initial | 41 / 12 / 35 / 100 | 48 / 5 / 28 / 107 | 90.57% | 63.16% |
+| Confirmation | 13 / 12 / 5 / 19 | 13 / 12 / 5 / 19 | 52.00% | 72.22% |
+| Transfer | 7 / 7 / 5 / 13 | 7 / 6 / 5 / 14 | 53.85% | 58.33% |
+
+Nine previously counted false positives disappeared. Seven previous misses were recovered. One new direct-position disagreement remains in the [upstream dictionary fixture](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/dictionary.py#L444-L481). A dynamic key enters at 479:6. The upstream issue at 480:25 reaches the key view at 448:15 through the helper's formal parameter. An unrelated constant-key write cannot clear the earlier key. The direct scorer correctly retains its recorded negative for the helper location. The upstream path supports retaining the warning and does not establish production accuracy.
+
+### Routine checks and release checks
+
+Routine CI reproduces the frozen reports and runs `python -B datasets/pysa_review.py --validate`. Against 8fa2008 it rejects lost positive observations even when offset by gains, any increase in either error total per group and any newly incorrect CodeQL observation. A new Pysa direct negative triggers a failure unless one upstream issue connects the precise source and sink argument positions, including a unique source column at Live Guard's trace origin. An evidence match emits a visible warning. This rule uses no case identifiers. Historical review categories play no part in this decision.
+
+The raw per-observation check introduced in milestone 15 caught the key-view disagreement. It moved from routine branch enforcement to release-tag enforcement alongside the existing aggregate release check. Run both `python -B datasets/compare.py --guard` and `python -B datasets/compare.py --release`. The first exits 1 on the new key-view disagreement. The second exits 1 on the historical confirmation and transfer false-positive increases. Neither accepts graph evidence as an exemption. A successful branch workflow does not authorize release.

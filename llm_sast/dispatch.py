@@ -106,6 +106,7 @@ class Dispatch:
                 state = self.globals[path][ref]
                 self.charge(len(state.fields))
                 env[ref] = state
+                stack.extend(state.key_data.refs)
                 for item in state.fields.values():
                     stack.extend(item.refs)
         return value

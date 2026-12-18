@@ -46,13 +46,15 @@ jobs:
         run: |
           python -B datasets/blind.py confirmation --audit --check datasets/confirmation-current.json
           python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
-          python -B datasets/pysa_review.py
-          python -B datasets/compare.py --guard
+          python -B datasets/pysa_review.py --validate
           python -B datasets/compare.py --first
           python -B datasets/compare.py
       - name: Reject release tags with increased error counts
         if: startsWith(github.ref, 'refs/tags/')
         run: python -B datasets/compare.py --release
+      - name: Reject release tags with any newly incorrect observation
+        if: always() && startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/compare.py --guard
       - name: Audit resolved dependencies
         run: |
           python -m pip install pip-audit

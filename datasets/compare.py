@@ -43,6 +43,27 @@ def paired(prefix, version="after", *, reference="before"):
     return compare(read(reference), read(version))
 
 
+def precision_delta(suite):
+    """Keep positive case identities and both error budgets in every group."""
+    def read(suffix):
+        return json.loads((HERE / f"{suite}-{suffix}.json").read_text(encoding="utf8"))
+    reference, current = read("precision"), read("current")
+    differences = compare(reference, current)
+    new_negatives = set()
+    for repo, delta in differences.items():
+        if delta["regression"] or delta["introduced"].get("fn"):
+            raise ValueError(f"Lost positives or increased errors in {suite} {repo}")
+        if delta["introduced"]:
+            if repo != "meta/pyre-check":
+                raise ValueError(f"New errors in {suite} {repo}")
+            old = reference["results"][repo]["mismatches"]
+            new = current["results"][repo]["mismatches"]
+            new_negatives.update(k for k, v in new.items() if v == "fp" and k not in old)
+            if len(new_negatives) != delta["introduced"]["fp"]:
+                raise ValueError("Inconsistent observation identity")
+    return new_negatives
+
+
 def require_no_new_errors():
     """Reject substitutions even if an equal number of errors disappeared."""
     failed = False

@@ -7,6 +7,7 @@ from llm_sast.values import FIXED, UNKNOWN, Value, join, merge_binding
 
 ANY = object()
 MAX_FIELDS = 256
+VIEWS = {"dict_keys", "dict_values", "dict_items"}
 
 
 def key_of(node):
@@ -43,6 +44,8 @@ class State:
     summary: bool = False
     optional: frozenset = frozenset()
     masked: frozenset = frozenset()
+    # Only nonliteral keys can carry data. Never mix this with value fields.
+    key_data: Value = FIXED
 
     def __post_init__(self):
         if (len(self.fields) > MAX_FIELDS or len(self.masked) > MAX_FIELDS
@@ -80,7 +83,8 @@ def merge_state(left, right):
     # A default remains possible when a key exists on only one path.
     optional = left.optional | right.optional | (left.fields.keys() ^ right.fields.keys())
     masked = left.masked & right.masked
-    return State(fields, length, left.summary or right.summary, frozenset(optional), masked)
+    return State(fields, length, left.summary or right.summary, frozenset(optional), masked,
+                 merge_binding(left.key_data, right.key_data))
 
 
 class Heap:
@@ -123,9 +127,15 @@ class Heap:
                 raise LimitReached
             state = env[ref]
             self.charge(len(state.fields))
+            if ref.kind in VIEWS:
+                element = self.view_element(env, state.fields[0], ref.kind)
+                values.append(self.contents(env, element, seen | {ref}))
+                continue
             parts = {k: self.contents(env, v, seen | {ref}) for k, v in state.fields.items()}
             combined = join(parts.values())
             if ref.kind == "dict":
+                if state.key_data is not FIXED:
+                    combined = join((combined, self.contents(env, state.key_data, seen | {ref})))
                 trusted = parts.get("system_instruction", UNKNOWN).external
                 if parts.get("role", UNKNOWN).instruction_role:
                     trusted = parts.get("content", UNKNOWN).external or trusted
@@ -150,18 +160,20 @@ class Heap:
             values.append(replace(receiver, refs=(), uncertain=False))
         return join(values) if len(values) != 1 else values[0]
 
-    def write(self, env, receiver, key, value, *, append=False, delete=False, clear=False):
+    def write(self, env, receiver, key, value, *, append=False, delete=False, clear=False, key_data=FIXED):
         for ref in receiver.refs:
             state = env[ref]
             self.charge(len(state.fields))
             fields = state.fields.copy()
             optional, masked = state.optional, state.masked
+            keys = state.key_data
             weak = receiver.uncertain or len(receiver.refs) != 1 or state.summary
             length = state.length
             index = state.index(ref, key)
             if clear:
                 if not weak:
                     fields.clear()
+                    keys = FIXED
                     optional = masked = frozenset()
                 else:
                     optional = frozenset(fields)
@@ -192,6 +204,8 @@ class Heap:
                     length = length + 1 if length is not None and not weak else None
                 if index is ANY:
                     masked = frozenset()
+                    if ref.kind == "dict":
+                        keys = merge_binding(keys, key_data)
                 elif not weak:
                     optional = optional - {index}
                     if ANY in fields:
@@ -203,13 +217,13 @@ class Heap:
                 else:
                     value_at_key = value
                 fields[index] = value_at_key
-            env[ref] = State(fields, length, state.summary, optional, masked)
+            env[ref] = State(fields, length, state.summary, optional, masked, keys)
 
     def snapshot(self, env, value):
         """Capture a shallow snapshot, retaining references to nested objects."""
         states = [env[r] for r in value.refs]
         if not states:
-            return State({ANY: value})
+            return State({ANY: value}, key_data=value)
         result = states[0]
         for state in states[1:]:
             self.charge(len(result.fields) + len(state.fields))
@@ -218,7 +232,8 @@ class Heap:
         if value.uncertain:
             fields = result.fields.copy()
             fields[ANY] = join((fields.get(ANY, UNKNOWN), replace(value, refs=(), uncertain=False)))
-            return State(fields, optional=frozenset(fields))
+            return State(fields, optional=frozenset(fields),
+                         key_data=join((result.key_data, replace(value, refs=(), uncertain=False))))
         return replace(result, summary=False)
 
     def overlay(self, base, incoming):
@@ -239,7 +254,8 @@ class Heap:
         if wild:
             fields[ANY] = join(s.fields[ANY] for s in wild)
             masked = frozenset(keys) | frozenset.intersection(*(s.masked for s in wild))
-        return State(fields, optional=frozenset(keys - required), masked=masked)
+        return State(fields, optional=frozenset(keys - required), masked=masked,
+                     key_data=merge_binding(base.key_data, incoming.key_data))
 
     def clone(self, env, node, value, deep):
         """Copy built-in containers and ordinary instances, including cycles."""
@@ -260,7 +276,8 @@ class Heap:
                     target = Site(node, (*self.context, len(memo)), ref.kind, ref.owner, ref.columns)
                     memo[ref] = target
                     fields = {k: visit(v, depth + 1) if deep else v for k, v in state.fields.items()}
-                    new = replace(state, fields=fields)
+                    key_data = visit(state.key_data, depth + 1) if deep else state.key_data
+                    new = replace(state, fields=fields, key_data=key_data)
                     if target in env:
                         new = replace(merge_state(env[target], new), summary=True)
                     env[target] = new
@@ -269,19 +286,64 @@ class Heap:
         return visit(value, 0)
 
     def mapping_state(self, env, source, value):
+        if value.refs and not value.uncertain and all(r.kind == "dict_items" for r in value.refs):
+            value = join(env[r].fields[0] for r in value.refs)
         snapshot = self.snapshot(env, value)
         if snapshot.length is None or not isinstance(source, (ast.List, ast.Tuple)):
             return replace(snapshot, length=None)
         fields = snapshot.fields
         # Reuse already-evaluated element values when dict() receives pairs.
         result = {}
+        keys = FIXED
         for i, pair in enumerate(source.elts):
             if not isinstance(pair, (ast.Tuple, ast.List)) or len(pair.elts) != 2:
-                return State({ANY: self.contents(env, value)})
+                combined = self.contents(env, value)
+                return State({ANY: combined}, key_data=combined)
             key = key_of(pair.elts[0])
+            if key is ANY:
+                keys = merge_binding(keys, self.read(env, fields.get(i, UNKNOWN), 0))
             item = self.read(env, fields.get(i, UNKNOWN), 1)
             result[key] = join((result[key], item)) if key is ANY and key in result else item
-        return State(result)
+        return State(result, key_data=keys)
+
+    def view_element(self, env, mapping, kind, node=None):
+        """Read current cells on consumption. An items iterator yields a pair."""
+        self.charge(len(mapping.refs))
+        keys = join(env[r].key_data for r in mapping.refs)
+        if mapping.uncertain:
+            keys = join((keys, replace(mapping, refs=(), uncertain=False)))
+        if kind == "dict_keys":
+            return keys
+        values = self.read(env, mapping, ANY)
+        if kind == "dict_values":
+            return values
+        if node is None:
+            return join((keys, values))
+        return self.allocate(env, node, "record", {0: keys, 1: values}, columns=(0, 1))
+
+    @staticmethod
+    def mapping_iterable(value):
+        return any(r.kind == "dict" or r.kind in VIEWS for r in value.refs)
+
+    def sequence_snapshot(self, env, source, node):
+        if self.mapping_iterable(source):
+            return State({ANY: self.iteration(env, source, node)})
+        return self.snapshot(env, source)
+
+    def iteration(self, env, iterable, node):
+        if not iterable.refs:
+            return iterable
+        elements = []
+        for ref in iterable.refs:
+            if ref.kind == "dict":
+                elements.append(env[ref].key_data)
+            elif ref.kind in VIEWS:
+                elements.append(self.view_element(env, env[ref].fields[0], ref.kind, node))
+            else:
+                elements.append(self.read(env, Value(refs=(ref,), fixed=True), ANY))
+        if iterable.uncertain:
+            elements.append(replace(iterable, refs=(), uncertain=False))
+        return join(elements)
 
     def sequence_result(self, env, node, left, right, *, inplace=False):
         """Model shallow sequence operations, bounded even for huge multipliers."""
@@ -390,6 +452,8 @@ class Heap:
         kinds = {r.kind for r in receiver.refs}
         if not kinds or not kinds <= {"list", "dict"}:
             return None
+        if kinds == {"dict"} and method in {"keys", "values", "items"} and not args and not kwargs:
+            return self.allocate(env, node, "dict_" + method, {0: receiver})
         if method in {"__getitem__", "__delitem__", "__setitem__"} and args:
             key = key_of(node.args[0])
             if method == "__getitem__":
@@ -397,7 +461,7 @@ class Heap:
             if method == "__delitem__":
                 self.write(env, receiver, key, FIXED, delete=True)
             elif len(args) > 1:
-                self.write(env, receiver, key, args[1].at(path, node.lineno))
+                self.write(env, receiver, key, args[1].at(path, node.lineno), key_data=args[0])
             return FIXED
         if kinds == {"list"} and method in {"reverse", "sort", "remove"}:
             self.sequence_edit(env, receiver, method)
@@ -427,7 +491,7 @@ class Heap:
             if method == "append":
                 self.write(env, receiver, ANY, args[0].at(path, node.lineno), append=True)
             else:
-                snapshot = self.snapshot(env, args[0])
+                snapshot = self.sequence_snapshot(env, args[0], node)
                 fields, length = snapshot.fields, snapshot.length
                 if length is None:
                     for ref in receiver.refs:
@@ -444,7 +508,7 @@ class Heap:
             if method == "pop":
                 self.write(env, receiver, key, FIXED, delete=True)
             if method == "setdefault":
-                self.write(env, receiver, key, result)
+                self.write(env, receiver, key, result, key_data=args[0] if args else FIXED)
             return result
         if kinds == {"dict"} and method == "update":
             source = node.args[0] if isinstance(node, ast.Call) and args else None

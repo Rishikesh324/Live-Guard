@@ -8,7 +8,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from datasets.blind import call_name, digest, fetch, select, snapshot_records
+from datasets.blind import call_name, digest, fetch, predict, select, snapshot_records
+from datasets.compare import precision_delta
 
 REPO = "meta/pyre-check"
 SPLITS = {"baseline": "blind", "confirmation": "confirmation", "transfer": "transfer"}
@@ -43,7 +44,7 @@ def endpoints(roots, models, direction):
                 stack.extend(models.get(edge, ()))
 
 
-def paths(source, snapshot, filename):
+def paths(source, snapshot, filename, *, origins=None):
     """Match both ends of one issue against syntax in the same pinned module."""
     tree = ast.parse(source)
     sources = {(n.lineno, n.col_offset) for n in ast.walk(tree) if call_name(n) == "_test_source"}
@@ -72,13 +73,31 @@ def paths(source, snapshot, filename):
             direction = trace["name"]
             if direction in ("forward", "backward"):
                 ends[direction].update(endpoints(trace["roots"], models, direction))
-        if ends["forward"] & sources:
-            for sink in ends["backward"] & probes:
+        starts = ends["forward"] & sources
+        for sink in ends["backward"] & probes:
+            if starts and (origins is None or origins.get(sink) in starts):
                 result[sink].add(at)
     return {p: sorted(result[p]) for p in probes - direct}
 
 
-def review(cache_dir=None):
+def corroborated(path, source, snapshot):
+    """Verify both ends against a single issue, independently of score labels."""
+    origins = {}
+    predicted = predict({path: source}, origins=origins)[path]
+    points = {point: loc for (file, point), loc in origins.items() if file == path and predicted[point]}
+    evidence = paths(source, snapshot, Path(path).name, origins=points)
+    return {digest(f"{path}#{line}:{column}") for (line, column), sites in evidence.items() if sites}
+
+
+def require_corroboration(introduced, supported):
+    if introduced - supported:
+        raise ValueError("New direct negatives without matching Pysa paths")
+    if introduced:
+        print(f"::warning::{len(introduced)} new direct negative(s) with matching Pysa paths. "
+              "Raw observation guard failed. Release remains blocked.")
+
+
+def review(cache_dir=None, *, validate=False):
     # This historical cohort is fixed. A corrected observation must remain auditable.
     cohort = json.loads((HERE / "pysa-review.json").read_text(encoding="utf8"))
     counts = Counter()
@@ -94,9 +113,13 @@ def review(cache_dir=None):
         sources = fetch(pinned, cache, ".py")
         snapshots = fetch(pinned, cache, ".models")
         missed = {k for k, v in current["results"][REPO]["mismatches"].items() if v == "fp"}
-        reviewed = set()
+        introduced = precision_delta(prefix) if validate else set()
+        reviewed, supported = set(), set()
         for path, source in sources.items():
-            evidence = paths(source, snapshots[path + ".models"], Path(path).name)
+            snapshot = snapshots[path + ".models"]
+            evidence = paths(source, snapshot, Path(path).name)
+            if introduced:
+                supported.update(corroborated(path, source, snapshot))
             for point, callers in evidence.items():
                 key = digest(f"{path}#{point[0]}:{point[1]}")
                 if key not in cohort:
@@ -108,6 +131,7 @@ def review(cache_dir=None):
                     raise ValueError(f"Inconsistent review category for {key}")
                 reviewed.add(key)
                 counts[item["basis"]] += 1
+        require_corroboration(introduced, supported)
         if reviewed != {k for k, row in cohort.items() if row["split"] == split}:
             raise ValueError("Reviewed observations missing")
         print(split, "reviewed", len(reviewed), "still reported", len(reviewed & missed),
@@ -120,4 +144,7 @@ def review(cache_dir=None):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--cache-dir", type=Path)
-    review(cli.parse_args().cache_dir)
+    cli.add_argument("--validate", action="store_true",
+                     help="Require every earlier positive and verify any new negative against both endpoints")
+    args = cli.parse_args()
+    review(args.cache_dir, validate=args.validate)
