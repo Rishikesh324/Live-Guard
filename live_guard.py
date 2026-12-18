@@ -1,6 +1,7 @@
 """In-memory Python diagnostics for the local editor and Chrome extension."""
 import json
 import re
+import socket
 import webbrowser
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +16,19 @@ FILES = {"/": ("editor.html", "text/html"), "/guard.js": ("guard.js", "text/java
          "/style.css": ("style.css", "text/css")}
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def reject(self, status):
+        # Send the decision first. A close with an unread POST body can reset
+        # the connection before Windows clients receive the response.
+        self.send_error(status)
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            self.connection.settimeout(0.1)
+            self.rfile.read1(262144)
+        except OSError:
+            pass
+
     def log_message(self, *args):
         pass
 
@@ -38,12 +52,19 @@ class Handler(BaseHTTPRequestHandler):
         if (self.path != "/check" or self.headers.get("Host") != HOST
                 or self.headers.get("X-Guard") != "1"
                 or not (origin == URL or re.fullmatch(r"chrome-extension://[a-p]{32}", origin))):
-            return self.send_error(403)
+            return self.reject(403)
+        lengths = self.headers.get_all("Content-Length", [])
+        if ("Transfer-Encoding" in self.headers or len(lengths) != 1
+                or not re.fullmatch(r"[0-9]{1,10}", lengths[0])):
+            return self.reject(400)
+        size = int(lengths[0])
+        if size > 262144:
+            return self.reject(413)
         try:
-            size = int(self.headers.get("Content-Length", "-1"))
-            if not 0 <= size <= 262144:
-                return self.send_error(413)
-            result = analyze(self.rfile.read(size).decode())
+            body = self.rfile.read(size)
+            if len(body) != size:
+                return self.reject(400)
+            result = analyze(body.decode())
             data = json.dumps(result).encode()
         except Exception:
             return self.send_error(422)

@@ -1,0 +1,121 @@
+{
+  "pycg": {
+    "repo": "vitsalis/PyCG",
+    "commit": "a159b6d8ee83542bef260c18472f47ff386268e4",
+    "prefix": "evaluation/micro-benchmark/snippets",
+    "cases": [
+      {
+        "group": "operators",
+        "name": "hash_eq_dict",
+        "source": "05689a7a270560e5a0111b84ce8af698f7a95ca6",
+        "graph": "b28e99a292f5dbacbc53d8d28ab3e29a1f9760ce",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "contains_operator",
+        "source": "058f5d978007c60c31c2b5411e83fa4763e7213c",
+        "graph": "e62cd5f03bc75775f26e4968b24f4ed63c575887",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "contains_iter_fallback",
+        "source": "0b7c31028e6a8a1cfec51a75688f1dc176b68ec2",
+        "graph": "840c604eadb666dd6c1ec90a8d9e8b814ecf12f4",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "len_builtin",
+        "source": "12a8c4fadc793462605d158c7c6e8a3bc9d10a98",
+        "graph": "4ae64e716561ad9998502f85f36859935b919de3",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "eq_via_list_search",
+        "source": "20519de47750ad28d6e630e729f773c65d0f5b43",
+        "graph": "85221e67ffe16a072eb52653d89686d760cfc5c8",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "unpacking_iter",
+        "source": "2b19977b11a9f5dd2c038b2063bad9df6242ac46",
+        "graph": "2888c074b697cfd9ba19d556ae5479143c971e63",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "augmented_subscript",
+        "source": "3169799dae63b82175438c3d65895609d8e6cf91",
+        "graph": "539dc7482188365a0a19065dd25ec52701a59943",
+        "split": "followup"
+      },
+      {
+        "group": "operators",
+        "name": "str_repr",
+        "source": "31f6c575a4b8964d5a55d5f874288423a4ddd558",
+        "graph": "02ef2b437639b7cc7360aefd9cfc1c231e2a6e67",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "concatenation",
+        "source": "05bca35d08e07462b5e8a27f65c2c132717bcd48",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "negative_index",
+        "source": "08cb9c7c6db40c684ec51a84c25359aee95e4180",
+        "graph": "a6ce5af190f82d39c22591e7ade74c4e84623c5a",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "param_index",
+        "source": "0b786d0066c5ae8cae62f89f917bceb4bfde0fe5",
+        "graph": "69f2911e62fe2a86571c276c31c0d4127094aca4",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "mutated_in_function",
+        "source": "0d85f06a0593a22068c93d3e66f6a62af9516242",
+        "graph": "ccc5fe4ff24a73da8e29a84d9a9b4eb06c3ebac8",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "simple",
+        "source": "15fa01ab2a3abc26ecd46a4c6e4028eed8055f90",
+        "graph": "40aa576e760154f61c8ddc5e1cba5fbbc477f4b9",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "insert",
+        "source": "1f5f86d55e4e7c74ecf584462044948223d0ed0a",
+        "graph": "f8a2262b6fcc8d8a639235095d10b5c5779a4927",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "constructor",
+        "source": "22772eaf8b3893a0352f3b1e977ca2f09786f65f",
+        "graph": "45857ece6317b7afb2a6a0732c1e5840e307e093",
+        "split": "followup"
+      },
+      {
+        "group": "lists",
+        "name": "comprehension_if",
+        "source": "38202192a5dd0aea0eb138722c9ec50ef064766c",
+        "graph": "004c226d6119e68947efc6f0fd714a9384e4a238",
+        "split": "followup"
+      }
+    ]
+  }
+}

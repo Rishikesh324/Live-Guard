@@ -1,5 +1,34 @@
 # Live Guard changelog
 
+## 2.0 development
+
+Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external evaluation](datasets/README.md) for label definitions.
+
+| Phase | Tests | Fixture alerts | Editor ms | Five files ms | Change |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 302 | 39 | 1.05 | 8.96 | Freeze 76 external labels and enforce per-case regression checks in CI. |
+| 2 | 314 | 39 | 0.79 | 6.16 | Add control-flow graphs and fixed-point loop analysis to the 2.0.0 candidate. |
+| 3 | 366 | 39 | 0.84 | 6.49 | Trace indirect inputs through typed receivers, unpacking and comprehensions. Check paired validation verdicts. |
+| 4 | 380 | 39 | 0.90 | 7.22 | Require repeatable request paths for loop alerts, bound graph construction and harden local POST handling. |
+| 5 | 386 | 39 | 0.86 | 6.54 | Freeze masked project observations and reserve five groups for confirmation. |
+| 6 | 445 | 39 | 0.93 | 7.40 | Follow mutable aliases, per-field updates, copies and object effects across calls and returns. |
+| 7 | 447 | 39 | 0.91 | 6.97 | Record the blind confirmation and hold release after three additional Pysa misses. |
+| 8 | 461 | 39 | 0.94 | 7.03 | Track shared class state, generated records, method binding, default and variadic arguments. Retain the release hold. |
+| 9 | 481 | 39 | 1.97 | 9.20 | Restore constructor recall through local initialization, allocation and parent delegation. |
+| 10 | 495 | 39 | 1.16 | 8.69 | Resolve inherited members, multiple receiver paths and stored Python methods. |
+| 11 | 537 | 39 | 1.20 | 8.59 | Track property writes, list slices, mapping overlays and optional keys across aliases. |
+| 12 | 545 | 39 | 1.16 | 8.71 | Freeze six new Pysa groups, verify prediction hashes and audit origin positions separately from scoring. |
+| 13 | 555 | 39 | 0.95 | 7.31 | Preserve call and augmented-assignment order and check 300 generated list-edit sequences. |
+| 14 | 567 | 39 | 0.96 | 7.28 | Reconstruct Pysa issue paths and record separate evidence for all 31 direct-position disagreements. |
+| 15 | 584 | 39 | 0.95 | 7.36 | Preserve sequence and comprehension fields, separate type metadata and enforce per-observation regression checks. |
+| 16 | 620 | 39 | 1.00 | 7.25 | Separate dictionary keys from values, retain live views and verify both endpoints of new disagreements. |
+| 17 | 625 | 39 | 0.96 | 7.20 | Pin PyCG call graphs and Joern literal-flow assertions, and reserve 18 additional programs. |
+| 18 | 650 | 39 | 0.94 | 7.18 | Bound opaque writes by closed slot layouts and follow runtime constructors and simple default instances. |
+| 19 | 689 | 39 | 1.07 | 7.99 | Follow alternative field names, namespace mutations and callback binding. Lock the development labels in CI. |
+| 20 | 692 | 39 | 1.53 | 9.76 | Preserve both reserved results, flag one additional call edge and test 456 interactions between construction and mutation. |
+| 21 | 704 | 39 | 1.27 | 11.81 | Model ordinary dictionary unions and restore precision on the reviewed graph cases. |
+| 22 | 724 | 39 | 1.24 | 8.76 | Reject demonstrably incompatible callback alternatives and retain conservative behavior for unknown signatures. |
+
 ## 1.6.0 candidate
 
 Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process editor checks on openai_app.py and nine parse-and-detect passes on the five vulnerable fixtures. They exclude interpreter startup, rendering and the editor delay. Small timing differences may be noise. See [release gates](ROADMAP.md) for methodology. All rows passed local validation.

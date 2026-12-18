@@ -9,3 +9,67 @@ Run `python datasets/check_sdk.py` with network access to fetch immutable upstre
 Labels are local observations of API syntax. Development examples exposed missing stream and raw-response methods. Four previously untested OpenAI files were run after correcting those misses. The split is by file within SDK repositories, with related examples on both sides. These nine files are now regression fixtures. No claim of independently adjudicated flaws, recall on unknown patterns, or project-level generalization follows.
 
 For a new evaluation, freeze the rule version and partition by project before tuning. Have two reviewers independently mark each rule, location and expected evidence including clean controls, adjudicate conflicts, and preserve failures and skipped samples. Report per-rule counts, precision, recall, incomplete coverage and latency separately. Keep user source out of shared results.
+
+## External labels for v2
+
+Run `python -B datasets/independent.py --check datasets/baseline-1.6.json` on the original engine. Use `--output results.json` to inspect each disagreement or `--cache path.json` for a verified offline run. Only the manifest, metrics, fingerprints and IDs are stored in Git. CI checks content IDs before parsing, rejects missing annotations and incomplete scans, and detects newly incorrect cases even when aggregate scores stay unchanged. No sample is imported or run. The requests fetch public fixture paths only.
+
+* **Control** uses 46 annotated sink lines across ten selected synthetic Python [Semgrep tests](https://github.com/semgrep/semgrep/tree/b311e7bbeed2ac31758514be1eaf4942242979ee/tests). Selection covers loop exits, branches, exceptions and basic propagation with single-line [ruleid and ok labels](https://docs.semgrep.dev/writing-rules/testing-rules). An isolated adapter maps artificial sources, sinks and sanitizers to our value domain. This measures propagation agreement, excluding production API recognition. It does not assert that upstream expectations prove Python reachability.
+* **Prompts** uses 21 positive and nine negative synthetic Python [Whitney prompt injection fixtures](https://github.com/transilienceai/whitney/tree/8e761ff5fab20cf1d9ca0ada245174040c5c55d5/tests/corpus/prompt_injection) from the first tier. Exclude real application extracts and deferred labels. A file matches when production detection emits 002 or 004 with a source trace. Generic formatting warnings are excluded. Whitney credits some mitigations where Live Guard still shows an external flow, so a disagreement requires review. Categories do not share a unit of analysis and are never pooled.
+
+The frozen 1.6 baseline is the pre-change measurement. These small, purpose-selected collections become regression data once inspected. Preserve upstream labels and keep new evaluations separate. Do not infer performance on unseen projects or treat a guard call as a guarantee of safety.
+
+### Control-flow comparison
+
+Run `python -B datasets/independent.py --check datasets/control-v2.json` to reproduce the first 2.0 comparison. The new graph eliminates nine upstream-negative disagreements. [try_finally1.py line 18](https://github.com/semgrep/semgrep/blob/b311e7bbeed2ac31758514be1eaf4942242979ee/tests/tainting_rules/python/try_finally1.py#L18) remains labeled positive. The inner unconditional raise propagates through both finally suites. The last sink is unreachable under this model. Retain it as one false negative against upstream labels and lock that semantic decision with an independent nested-finally test. No other case changed.
+
+### Indirect content comparison
+
+The current command is `python -B datasets/independent.py --check datasets/expected-v2.json`. When comparing historical results, check out the matching engine revision as well. The [current report](expected-v2.json) records 19 TP, 6 FP, 2 FN and 3 TN for prompt files. Remaining misses involve implicit agent tool results and inter-agent handoff. The six negative disagreements involve filters, classifiers or validation wrappers. Live Guard continues to show evidence where it cannot establish that the checked value alone reached the request. The unchanged control result retains the one upstream-positive discrepancy.
+
+During development, unpacking introduced a new negative disagreement. The regression gate caught it. The engine now pairs the output and verdict of [LLM Guard scan_prompt](https://github.com/protectai/llm-guard/blob/main/docs/get_started/quickstart.md) with a recognized injection scanner. It requires a passing branch for all verdicts to narrow rule 004. Tests cover unchecked results, reassignment, shadowed functions and alternate paths. An accepted value keeps its external trace and can still trigger rule 002. No claim about runtime scanner efficacy follows.
+
+## Masked project benchmarks
+
+See the [protocol and split](BLIND.md) for the independent project evaluation. The two groups of metrics use different oracles. Compare like observations across engine revisions. The [six additional Pysa modules](BLIND.md#reserved-pysa-modules) compare c672289 and b2ef2a4. Use the separate transfer results when reviewing these changes.
+
+## External call and literal-flow labels
+
+The [manifest](external.json) pins two previously unused upstream repositories. [PyCG's micro-benchmark](https://github.com/vitsalis/PyCG/tree/a159b6d8ee83542bef260c18472f47ff386268e4/evaluation/micro-benchmark) supplies hand-written call graphs. [Joern's Python tests](https://github.com/joernio/joern/blob/f6a27cb800470afc0d7714dbf956fbf65c80e926/joern-cli/frontends/pysrc2cpg/src/test/scala/io/joern/pysrc2cpg/dataflow/DataFlowTests.scala) supply literal-flow assertions. These measure prerequisites for detection. Neither supplies labels for actual application vulnerabilities. No downloaded source is run or redistributed.
+
+Run `python -B datasets/external.py initial --check datasets/external-current.json`. Use `--cache tmp/external-initial.json` for a local UTF-8 Git blob map. The comparator rejects incomplete analysis, missing or ambiguous labels, changes in coverage and newly incorrect cases. Historical scores below use engine 2ae46a2.
+
+- PyCG uses 28 single-module class and dynamic lookup cases selected by topic, then source hash, with additional allocation cases. The evaluation records calls reached from the module, excluding standalone editor previews. It counts distinct edges between the module or a named local function and a named local function or method. Built-ins, external destinations and unnamed functions are outside scope. The 24 excluded edges are counted separately. Predictions were sealed using only Python inputs before downloading the corresponding graph labels. The engine found 45 of 64 expected local edges, with zero extra edges. There is no true-negative denominator.
+- Joern uses nine default positive tests and two negative controls with a separate cross-argument policy. The pinned Scala fixture was inspected for compatible selector syntax, so this part was not blind. Only cases with one literal and one identifiable observation are selected. A synthetic adapter marks the literal and measures the selected argument. Joern's own assertions determine expected flow. The baseline matched seven of nine positives and both negative controls. The groups have different policies and very small denominators.
+- The [initial report](external-initial.json) is regression data after review. Eighteen further PyCG inputs in the inheritance and dictionary groups were reserved by metadata only, excluding a calibration example. Keep them separate from initial development. Shared upstream conventions and topic selection limit generalization.
+
+### Computed field checks
+
+The [development reference](external-current.json) now covers 64 of 64 named PyCG edges with zero extra edges, all nine Joern positive assertions and both separate negative controls. These cases informed development. CI uses the stricter reference and checks that it preserves earlier correct observations. The adapters and the label set are unchanged.
+
+A separate [generated regression test](../tests/test_dynamic.py) compares 80 traces of 12 operations each against a Python dictionary of marker values. It uses a fixed seed and four generated field names per trace. The engine sees source text only. Before computed updates (51efd52), all 135 positive and 185 negative final reads triggered the instruction rule. After computed updates the 135 positives still trigger and the 185 negatives are clear. These authored tests measure a narrow mutation model. They do not estimate field performance on other projects.
+
+### Reserved evaluation
+
+The [earlier engine](external-reserved-before.json) at 2ae46a2 and [frozen candidate](external-reserved.json) at ce64c95 used the same adapter. Their prediction hashes were recorded on [PR 2](https://github.com/Rishikesh324/Live-Guard/pull/2) before retrieving the graph labels. Both hashes matched after scoring. This is a source-disjoint split from the same PyCG repository, with 18 programs, 35 named local edges and 12 other edges outside the protocol. No program was skipped.
+
+| Revision | Matched | Extra | Missed | Edge precision | Edge recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2ae46a2 | 17 | 0 | 18 | 100% | 48.57% |
+| ce64c95 | 29 | 1 | 6 | 96.67% | 82.86% |
+
+All 17 earlier matches remained. Twelve misses were corrected. The extra edge called the left-hand function after a right-hand dictionary entry replaced it. This blocks the stricter reserved comparison. The six remaining misses involve nested functions, implicit key comparisons and dynamically constructed bases. The reserved labels are now regression data. Run `python -B datasets/external.py reserved --check datasets/external-reserved.json` for the candidate comparison and use `external-reserved-before.json` for the earlier baseline.
+
+After freezing the engine, a [separate authored model](../tests/test_constructor_mutations.py) enumerated 152 programs and 456 field observations with and without visible initializer bodies, inheritance, alias writes, deletion and helper calls. For a missing body the model permits storage in either slot or neither. Both engines found all 130 possible positive reads. Extra alerts fell from 118 to zero. These checks measure agreement with a particular model of possible writes. They cannot prove the behavior of an external constructor or substitute for independent labels.
+
+Before repairing the newly exposed regression, [16 more inputs](external-followup.json) were selected by metadata. For each of the PyCG operators and lists groups, take the first eight single-file cases with graphs sorted by source blob hash, excluding already selected sources. Keep this group separate.
+
+### Dictionary union correction
+
+The [post-review rerun](external-reserved-current.json) has 29 matched edges, zero extra and six misses. Earlier matches remain intact. The analyzer evaluates both operands before making a shallow copy, applies the existing mapping overlay to ordinary dictionaries, and preserves the original value for optional overrides. Unknown operands and custom operators still require review. The [regression tests](../tests/test_mapping_union.py) include 80 generated chains compared with explicit updates. This is a correction on reviewed cases. The first reserved evaluation remains the independent result. Run `python -B datasets/external.py reserved --check datasets/external-reserved-current.json`.
+
+### Additional pre-label check
+
+The first prediction-only run on the 16 additional cases stopped with incomplete analysis at 94999f7. A list lookup through a numeric parameter included an incompatible callback that re-entered the caller. The source with blob ID `0b786d0066c5ae8cae62f89f917bceb4bfde0fe5` was inspected for diagnosis before retrieving any graph labels. Count this source as development data and report the other 15 separately. No case was dropped. The earlier baseline completed all 16.
+
+An experiment tracking small integer indices throughout the heap changed a previously detected Pysa label. The fixture describes a neighboring index as a false alarm, but the published snapshot marks it positive. The experiment was discarded and that label remains unchanged. The narrower correction validates arguments for multiple possible Python callbacks. It leaves unknown decorators and unpacking conservative. Actual recursive paths still report incomplete analysis.

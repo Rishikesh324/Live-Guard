@@ -54,6 +54,55 @@ exports.run = async function () {
   await until(() => findings().some(d => d.code === 'LLM-SEC-002'))
   const instruction = findings().find(d => d.code === 'LLM-SEC-002')
   assert.deepEqual(instruction.relatedInformation.map(step => step.location.range.start.line), [0, 3])
+  const loop = [
+    'import openai, httpx',
+    "current = previous = 'fixed'",
+    'while True:',
+    '    client.responses.create(input=previous, max_output_tokens=32)',
+    '    previous = current',
+    '    current = httpx.get(url).text'
+  ].join('\n')
+  await replace(loop)
+  await until(() => findings().some(d => d.code === 'LLM-SEC-004'))
+  const indirect = findings().find(d => d.code === 'LLM-SEC-004')
+  assert.deepEqual(indirect.relatedInformation.map(step => step.location.range.start.line), [5, 4, 3])
+  assert(findings().some(d => d.code === 'LLM-SEC-009'))
+  await replace(loop + '\n    break')
+  await until(() => findings().length === 0)
+  const aliases = [
+    'class State: pass',
+    'obj = State()',
+    'obj.values = {}',
+    'alias = obj.values',
+    "alias['policy'] = input()",
+    "client.responses.create(instructions=obj.values['policy'])"
+  ]
+  await replace(aliases.join('\n'))
+  await until(() => findings().some(d => d.code === 'LLM-SEC-002'))
+  const field = findings().find(d => d.code === 'LLM-SEC-002')
+  assert.deepEqual(field.relatedInformation.map(step => step.location.range.start.line), [4, 5])
+  aliases.splice(5, 0, "alias['policy'] = 'fixed'")
+  await replace(aliases.join('\n'))
+  await until(() => findings().length === 0)
+  const inherited = [
+    'class Base:',
+    '    @property',
+    '    def prompt(self): return self.text',
+    '    @prompt.setter',
+    '    def prompt(self, value): self.text = value',
+    '    def read(self): return self.prompt',
+    'class Draft(Base):',
+    '    def read(self): return super().read()',
+    'draft = Draft()',
+    'read = draft.read',
+    'draft.prompt = input()',
+    'client.responses.create(instructions=read())'
+  ]
+  await replace(inherited.join('\n'))
+  await until(() => findings().some(d => d.code === 'LLM-SEC-002' && d.range.start.line === 11))
+  inherited.splice(11, 0, "draft.prompt = 'fixed'")
+  await replace(inherited.join('\n'))
+  await until(() => findings().length === 0)
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor')
   if (process.env.LIVE_GUARD_TEST_MARKER) {
     require('node:fs').writeFileSync(process.env.LIVE_GUARD_TEST_MARKER,'passed')

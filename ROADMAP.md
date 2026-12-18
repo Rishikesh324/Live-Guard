@@ -2,6 +2,10 @@
 
 Run `python -B tools/validate.py` from the repository root with Python 3.11+, test dependencies and Node. Rebuild the VSIX after source changes. Every checkpoint requires passing Python tests, paired rule checks, JS syntax, a credential disclosure canary in all three report formats and a reproducible package. Also inspect diffs and CI. The [changelog](CHANGELOG.md) records local results. Release requires green hosted jobs on the candidate and review of residual risks.
 
+## Candidate status
+
+The [2.0 milestones](#20-milestone-1---independent-validation) follow the historical 1.6 record. Use the [current evaluation](datasets/README.md#indirect-content-comparison) and [results](datasets/expected-v2.json) when checking this candidate.
+
 ## Scope and acceptance
 
 1. **Audit** (baseline verified) — reconcile workspace with upstream, reproduce the two false alarms and record the baseline.
@@ -49,3 +53,137 @@ The [Phase 6 workflow](https://github.com/Rishikesh324/Live-Guard/actions/runs/5
 The workflow runs on pushes, pull requests and manual dispatch. The Monday schedule runs once merged to the default branch. Triage dependency alerts, failed integrations and benchmark changes. Reproduce each confirmed regression with a small inert test, add an independent negative control and compare with the same runtime and workload. Retain the previous VSIX for rollback. Keep each candidate under review until every required check passes.
 
 Open research work includes independently adjudicated project-level accuracy, loops beyond one iteration, mutable aliases, confidence calibration and framework-specific adapters. Cross-language parsing, runtime enforcement and a trained ranking model each require a separate evaluation. This candidate supports local Python review. It cannot guarantee discovery of previously unseen problems.
+
+## 2.0 milestone 1 - independent validation
+
+[PR 1](https://github.com/Rishikesh324/Live-Guard/pull/1) merged at 635612e. Before engine changes, the [frozen report](datasets/baseline-1.6.json) recorded TP/FP/FN/TN of 21/9/0/16 on control lines and 9/6/12/3 on prompt files. Their F1 scores were 0.8235 and 0.5000. These are upstream label agreements on synthetic examples. The largest gaps involve exception paths, indirect content and differences in mitigation policy. The adapter lives outside the production package. Integrity, label alignment, coverage and incomplete-analysis failure tests passed. Local validation passed 302 tests, package and security checks and 9/9 public SDK examples. Median 500-module time was 7.93 ms. See [evaluation limits](datasets/README.md).
+
+Next verify control-flow convergence, termination and cleanup semantics, then improve indirect origin tracking with independent negative controls. Require fresh blind project review before claiming generalization.
+
+## 2.0 milestone 2 - control flow
+
+[Milestone 1 CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50015800765) passed. The graph uses a forward worklist, joining one trace per origin kind until inputs stabilize. It keeps only pending and join states and reuses compiled scopes per file. Straight-line code bypasses the graph. Exit-specific cleanup preserves pending returns and exceptions. Typed handlers are conservative, implicit exceptions are selective, and the analysis does not prove exact iteration counts or model context-manager exception suppression. Exceeding the graph or work budget makes analysis incomplete.
+
+[External results](datasets/control-v2.json) changed to 20/0/1/25 on control lines, F1 0.9756. The [one missed label](datasets/README.md#control-flow-comparison) follows an unhandled exception. Keeping unreachable code out of the data flow is deliberate. Prompt results stayed unchanged. Both the full gate and a repeat default pytest run passed 314 tests. Test discovery defaults to tests/ so local examples stay outside collection. A transient Windows loopback reset in the origin test cleared on repeat and merits follow-up. Windows VS Code, source privacy, package and nine SDK checks passed. Medians for 100 pre-parsed loops and 500 modules were 10.75 and 6.92 ms. These timings are local observations.
+
+## 2.0 milestone 3 - indirect content and validation
+
+[Milestone 2 CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50016574083) passed. Receiver models cover selected HTTP, database, retrieval, command-line, tool and chat APIs. The engine uses conservative unpacking for unknown rows, positional binding for literal pairs and isolated comprehension targets. A recognized passing verdict narrows only the missing-validation rule. Operations on aliases, framework-generated agent edges and mutable policies remain approximate. No integration imports a client SDK.
+
+The [prompt comparison](datasets/expected-v2.json) rose from 9 to 19 of 21 positives with 6 of 9 negative files still flagged. F1 was 0.8261. Control agreement remained 45/46. These are now development measurements. Local validation passed 366 tests, package integrity and privacy checks and nine SDK examples. The 100-loop and 500-module medians were 13.86 and 6.99 ms. Next reduce control-flow overhead and check local loopback reliability.
+
+## 2.0 milestone 4 - reliability and candidate checks
+
+[Milestone 3 CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50017658132) passed. The cost rule intersects forward and reverse reachability within each unconditional loop so a request followed by a guaranteed exit does not trigger a repeated-cost warning. Missing output limits remain an independent check. Loop analysis does not infer spending limits from dynamic guards or prove an infinite run. The solver prioritizes loop feedback, indexes imports once and bounds even folded graph construction. The optional browser server rejects ambiguous framing and incomplete bodies, limits socket waits and sends rejection responses before a bounded drain. Repeated origin checks returned the expected errors.
+
+380 tests passed locally, including separate failure controls. Windows desktop VS Code verified the new loop-carried retrieval trace, its removal after a break, fixes and live updates. All nine SDK examples, per-case checks on 76 external labels, JS syntax, report privacy and package reproducibility passed. Local medians were 14.27 ms for dense requests, 4.26 ms for 120 diagnostics, 13.42 ms for 100 loops and 6.72 ms for 500 pre-parsed modules. Compare only like workloads. No cross-platform speed claim follows.
+
+Candidate VSIX SHA-256 is `ce6507e478de9bf7708884d2c070a0258f3f5a0f586e9017e3b90aa84787f0de`. Check both branch and pull-request jobs before promotion. Keep 1.6.0 on main until review. Open work includes blind project-level annotation, implicit agent handoffs, mutable aliases, mitigation review and model-specific calibration. The current external suites are regression checks after development.
+
+## 2.0 milestone 5 - blind baseline
+
+[Previous PR checks](https://github.com/Rishikesh324/Live-Guard/actions/runs/50018608249) passed. The engine at 6952a97 was frozen before the [masked benchmark](datasets/BLIND.md). Observed CodeQL agreement was 205/225 and Pysa agreement was 118/188. Fifteen additional Pysa issue positions were outside scope. No individual case failures were used for implementation. Five further groups remain reserved. These results are synthetic propagation measurements with different label conventions. Local quality, security, packaging, 386 tests, nine SDK samples and the earlier 76 labels passed. The 100-loop and 500-module medians were 12.19 and 6.55 ms.
+
+## 2.0 milestone 6 - object state
+
+[Baseline CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50107675334) passed. Allocation sites and bounded call contexts distinguish object identities. Each path has immutable snapshots, with strong writes for unique targets and conservative joins for aliases, loops and dynamic keys. Branches, local methods, copies, cycles and object limits have explicit tests. The [comparison](datasets/BLIND.md#object-state-comparison) corrected 36 disagreements and introduced six, with no change to prior SDK or prompt regression gates. The project scores were stable across three additional hash seeds. Earlier language restricting inspection of individual cases applied to the initial measurement. New mismatches were reviewed after that freeze. The five confirmation groups remain unopened.
+
+The 445 local tests, Windows desktop alias trace and clear-on-overwrite check, privacy canaries and reproducible package passed. Median time for a pre-parsed 100-field alias workload was 1.29 ms. Other medians were 14.20 ms for 100 loops and 6.75 ms for 500 modules. More precise state carries overhead. The frozen candidate SHA-256 is `c63f61debe0fa27b53c7d3999d1b2c60b76a038d1c70384ef589119064011d75`.
+
+## 2.0 milestone 7 - confirmation and release review
+
+[Object-state CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50109755743) passed. The [frozen first comparison](datasets/BLIND.md#first-confirmation-on-the-reserved-groups) produced mixed results. CodeQL improved by one correct negative. Pysa had two fewer false positives and three more false negatives. No incident-level tuning used the reserved groups. Keep the PR in draft while this regression is unresolved. The package is unchanged from milestone 6.
+
+Reproduction passed for both groups and all earlier sample checks. All 447 local tests, privacy, packaging and syntax checks passed. Medians were 14.65 ms for 100 loops, 1.26 ms for 100 aliased fields and 6.86 ms for 500 modules. The separate paired release check exited 1 as intended.
+
+## 2.0 milestone 8 - object boundary follow-up
+
+[First confirmation CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50110284160) passed reproducibility checks. Locally authored tests exposed missing state across class attribute fallback, record positions and argument binding. The follow-up supports direct static and class methods, shared defaults, selected record factories and variadic arguments. Complex multiple inheritance, runtime descriptors and third-party mutations remain unmodeled. The [follow-up comparison](datasets/BLIND.md#follow-up-engine) preserved the initial confirmation report. The repeated Pysa check recovered one miss, while false alarms rose by two relative to the first confirmation. Against the original 6952a97 engine, two additional misses remain and the total number of false alarms is unchanged. Treat this as an unresolved release regression. Tag workflows enforce the paired comparison. Review mismatches independently and use a new blind split before claiming generalization.
+
+461 tests, the Windows VS Code extension, prior sample suites, privacy checks, syntax and packaging passed. Medians were 14.55 ms for 100 loops, 1.40 ms for 100 aliased fields and 7.81 ms for 500 pre-parsed modules. VSIX SHA-256 is `24bf1bae9c9a5008b2487a669ee47666f88d4f4634fd0a1bc7793f34f45f25cd`. The explicit release check exits 1.
+
+## 2.0 milestone 9 - constructor recall
+
+The [constructor review](datasets/BLIND.md#constructor-regression-review) records 13/18 Pysa positives recovered and 12 direct-probe false positives. Relative to c672289 the miss count fell from seven to five. An extra direct finding at a different location from the upstream caller keeps the release check red. The original references, manifest and scoring thresholds are unchanged. Six additional Pysa groups are reserved by content hash. There were 481 passing tests plus SDK, prior label, privacy and package checks. Median times for 100 loops, 100 aliased fields and 500 pre-parsed modules were 17.77, 1.65 and 9.71 ms. Next exercise full method resolution and mutable state across receiver alternatives.
+
+## 2.0 milestone 10 - inheritance and dynamic dispatch
+
+[Constructor CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50114402811) passed. The engine resolves local classes in C3 order, evaluates local dependencies before importers and binds virtual, class, static, property and callable members. Each candidate receives a separate incoming state and updates are merged after dispatch. Unknown bases, arbitrary metaclasses and external descriptors remain approximate. Inconsistent local hierarchies and exceeded depth, target or work limits mark analysis incomplete. Direct and inherited callbacks, alternative receiver writes, diamond order and shadows have tests.
+
+The 495 local tests, security and packaging checks, all nine SDK examples, prior prompt/control results and both project fingerprints passed. The one excess direct-probe disagreement still blocks release. Local medians were 11.45 ms for 100 calls with two receiver classes, 23.57 ms for 100 loops, 1.74 ms for 100 aliased fields and 9.75 ms for 500 pre-parsed modules. These measurements include the additional dispatch work.
+
+## 2.0 milestone 11 - mutation and alias precision
+
+[Dispatch CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50115817306) passed. Property setters and deleters, locally resolved indexing methods, list shifts, slice operations and starred unpacking now respect shared receiver identity and shallow copies. Mapping updates track conditional presence and wildcard order. Unknown slice bounds, mixed custom indexing implementations and arbitrary descriptors remain conservative or unsupported. Read the [paired results](datasets/BLIND.md#mutation-review) for two newly missed probes after an invalid unpack and the existing Pysa release hold.
+
+All 537 tests, the prior prompt and control labels, nine SDK samples, syntax checks, report privacy and package checks passed. Windows desktop VS Code followed a property setter through a stored method and parent call, then cleared the warning on overwrite. Median times were 19.78 ms for 100 loops, 1.84 ms for 100 aliased fields, 11.87 ms for 100 polymorphic calls and 9.81 ms for 500 pre-parsed modules. Freeze VSIX SHA-256 `78444f9d097724f32ad282f96a292caafcc7628737aa13631c5a20b2834a186a` for the six reserved Pysa groups.
+
+## 2.0 milestone 12 - first transfer measurement
+
+[Mutation CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50118203103) passed. The [six reserved Pysa modules](datasets/BLIND.md#reserved-pysa-modules) contributed 32 scored arguments. Against c672289 the candidate recovered one positive and added four false positives according to the direct-position protocol. All four new disagreements have an upstream issue at an exact source position on the trace. A separate diagnostic records this evidence without modifying scores. One module had no probes, and 26 issue positions were outside the direct observations. These modules are now regression data.
+
+The 545 local tests, privacy checks, package verification, syntax checks, nine SDK cases, prior sample results and three project fingerprints passed. Median times were 18.23 ms for 100 loops, 1.86 ms for 100 aliased fields, 11.31 ms for 100 polymorphic calls and 9.68 ms for 500 pre-parsed modules. The package hash remains identical to milestone 11. The strict tag comparison exits 1 on the confirmation and transfer false-positive counts. Keep the draft open. Obtain independently reviewed source-to-observation paths for a fresh set of modules before making broader claims.
+
+## 2.0 milestone 13 - evaluation order and generated mutation checks
+
+[Transfer comparison CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50118995273) passed. Six new checks failed before the fix. Method selection now precedes argument side effects. Rebinding a name leaves the previously selected receiver intact while mutations of the referenced object remain visible. A field masking one inherited method no longer hides another candidate's implementation. Augmented assignment reads and writes a single captured location. Dynamic indices, external descriptors and arbitrary operator overloads remain approximate.
+
+The 555 local tests include 300 generated sequences of 25 list operations checked against ordinary Python lists of Boolean markers. The local run covered 2,584 resulting element positions. No generated source is executed. Windows desktop VS Code, privacy checks, syntax, package verification, nine SDK samples, the 76 earlier labels and three frozen project comparisons passed. No prediction fingerprint changed. Higher direct-probe FP counts still block release. Median times were 16.55 ms for 100 loops, 1.53 ms for 100 aliased fields, 9.55 ms for 100 polymorphic calls and 8.07 ms for 500 pre-parsed modules. VSIX SHA-256 is `b74c877f6c8eee8e395af3e1326259278a770bf8b3a6a1ffc71f35d1d5410680`.
+
+## 2.0 milestone 14 - independent disagreement review
+
+[Prior CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50229368222) passed. The [review](datasets/BLIND.md#independent-review-of-the-8fa2008-disagreements) found 11 upstream paths to reported sinks and nine cases consistent with copied or shared Python state. The remaining observations include precision defects, unreachable operations and unknown model behavior. No evidence was used to remove labels or suppress alerts. Review coverage is now checked in CI.
+
+The unchanged package, all 567 local tests, report privacy checks, 76 earlier labels, nine SDK samples and three frozen project reports passed. Medians were 14.77 ms for 100 loops, 1.47 ms for 100 aliased fields, 9.20 ms for 100 polymorphic calls and 7.93 ms for 500 pre-parsed modules. The strict comparison remains blocked on two Pysa groups.
+
+## 2.0 milestone 15 - sequence and type precision
+
+[Review CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50299501009) passed. Thirteen new tests failed on the previous engine. Bounded list arithmetic now retains positions and shallow aliases. Large or unknown repeat counts use an element summary. Comprehensions track field shapes and merge potential side effects. Runtime type metadata can resolve local shared fields. Arbitrary metaclasses and custom operators remain approximate.
+
+All 584 tests, syntax checks, package and privacy validation, Windows desktop verification, nine SDK cases and 76 earlier labels passed. The [new guard](datasets/BLIND.md#precision-regression-checks) found three fewer Pysa false positives and no new errors. The original release comparison remains blocked. Medians were 15.30 ms for 100 loops, 1.55 ms for 100 aliased fields, 9.45 ms for 100 polymorphic calls and 8.23 ms for 500 pre-parsed modules.
+
+## 2.0 milestone 16 - mapping precision and endpoint verification
+
+[Sequence CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50300031572) passed. Key, value and item projections, list materialization, annotation contracts and writes through aliases have paired tests. The 620 local tests include 150 deterministic dictionary traces checked against independent Python marker data. Windows desktop, package, syntax and privacy checks, all SDK cases and the 76 earlier labels passed. The [comparison](datasets/BLIND.md#mapping-precision) shows 68 detected Pysa positives and 23 false positives across the three groups, up from 61 positives and down from 31 false positives. Every previously detected positive remained detected. The project data is now regression data.
+
+One new negative has a matching upstream issue at both endpoints. The strict individual check and the original aggregate check still fail and both block release tags. Routine CI checks each original positive, both error counts per group and requires matching endpoints for any new Pysa negative. Unresolved observations include opaque constructors, dynamic deletion and unsupported custom behavior. Next obtain independent path labels beyond these upstream projects before any release decision.
+
+Median times were 15.16 ms for 100 loops, 1.54 ms for 100 aliased fields, 9.74 ms for 100 polymorphic calls and 8.09 ms for 500 pre-parsed modules. VSIX SHA-256 is `c0b7d22981d6f953b4ad07560e3bd80f9d4148406e2f9bd850766fe205695763`.
+
+## 2.0 milestone 17 - independent labels
+
+[Previous CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50301268560) passed. The [independent evaluation](datasets/README.md#external-call-and-literal-flow-labels) scored 45/64 named local edges with no extras and matched 7/9 positive Joern flows and 2/2 negative controls. The engine and VSIX remain unchanged. All 625 local tests, privacy, packaging, syntax, SDK checks, 76 prior labels and 563 prior project observations passed their routine checks. The earlier release holds remain. Medians were 15.53 ms for 100 loops, 1.58 ms for 100 aliased fields, 9.55 ms for 100 polymorphic calls and 8.45 ms for 500 pre-parsed modules.
+
+## 2.0 milestone 18 - opaque constructors
+
+[Dataset CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50309165905) passed. Ellipsis-only initializers can write any valid slot, including inherited storage. Open layouts keep a wildcard. Argument positions and names alone cannot identify a field. An unimplemented allocator needs an instance return hint or concrete initialization. Treating every stub as an instance introduced an extra Pysa alert in development. Methods without call sites now get isolated previews using simple default initialization where available. Required arguments, allocator stubs without evidence and arbitrary initialization callbacks remain uncertain.
+
+Local checks passed with 650 tests, privacy and package checks, Windows desktop diagnostics, fixes and refresh, all SDK cases and the 76 previous labels. All 563 earlier project observations were unchanged. Development PyCG coverage rose from 45 to 47 of 64 local edges with no extra edges. Joern rose from 7 to 9 of 9 positive flows, with both separate negative controls still clear. These are synthetic checks. The release holds remain.
+
+Medians were 15.23 ms for 100 loops, 1.52 ms for 100 aliased fields, 9.58 ms for 100 polymorphic calls and 8.28 ms for 500 pre-parsed modules. VSIX SHA-256 is `a76aac7ba0a770449b43d3c9d1950ff137ccc6c568c8b083bc148e7f90a2c82d`.
+
+## 2.0 milestone 19 - computed object mutations
+
+[Constructor CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50310334215) passed. The value domain now distinguishes a complete set of short strings from a partial set with an unknown path. Each possible key receives the original heap before joining effects. Simple interpolation, constant slices, case conversion and class names can refine keys. Live instance namespaces bypass properties and indexing hooks. Plain class functions bind to instances and previously bound callbacks keep their receivers. These models have limits. Arbitrary descriptors, repeated choices correlated across statements, external code and dynamic names beyond the tracked set remain uncertain.
+
+On 320 generated field observations all 135 positives remained detected, and extra alerts fell from 185 to zero. Development results reached 64/64 named PyCG edges with no extras and 9/9 Joern positives with both negative controls clear. See [methods and scope](datasets/README.md#computed-field-checks). The 563 earlier project observations were unchanged, including under three additional hash seeds. The historical release blocks remain.
+
+All 689 tests, security and package checks, Windows desktop diagnostics, fixes and refresh, SDK samples and 76 prior labels passed routine validation. Medians were 17.71 ms for 100 loops, 1.64 ms for 100 aliased fields, 11.53 ms for 100 polymorphic calls and 9.87 ms for 500 pre-parsed modules. The expanded domain cost additional time on these workloads. Literal reuse is bounded within a module. VSIX SHA-256 is `805e0af2889cc62aa21a907a68239b02bb34e30eeff658b3ee5834ea091a247c`. Freeze this engine before measuring the reserved group.
+
+## 2.0 milestone 20 - reserved evaluation checkpoint
+
+[Mutation CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50311608932) passed. Both prediction seals matched the [18-program evaluation](datasets/README.md#reserved-evaluation). The frozen engine retained 17 matches, added 12 correct edges and one incorrect edge. The baseline comparison failed as expected on a replaced callback. Precision acceptance remains open pending a general correction and a separate rerun. Additional list and operator cases are reserved. Earlier release holds also remain.
+
+All 692 local tests, packaging, security, SDK and prior label checks passed. The engine and installed package contents did not change. Workload medians were 24.85 ms for 100 loops, 2.23 ms for 100 aliased fields, 17.26 ms for 100 polymorphic calls and 14.70 ms for 500 pre-parsed modules. The unchanged engine timed slower on this run. Individual timings are environment sensitive.
+
+## 2.0 milestone 21 - dictionary unions
+
+[Checkpoint CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50312454080) passed. Reuse the mapping overlay after evaluating both operands, keeping an independent outer map and shared nested values. The [post-review check](datasets/README.md#dictionary-union-correction) removed the extra edge while preserving all 29 correct edges. All three reserved references pass. The six remaining misses and both historical Pysa release blockers remain. Overloaded operators are outside this model.
+
+All 704 tests passed including 80 generated update chains. Windows desktop verification, security, packaging, SDK checks, 76 prior labels and 563 project observations passed. Workload medians were 20.66 ms for 100 loops, 1.99 ms for 100 aliased fields, 13.36 ms for 100 polymorphic calls and 11.61 ms for 500 pre-parsed modules. VSIX SHA-256 is `1d14a95e9c32246e96440fa6cca4a64711610e88b9988f492bb75836af4a4ab1`.
+
+## 2.0 milestone 22 - callback compatibility
+
+[Union CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50312840603) passed. An [incomplete analysis](datasets/README.md#additional-pre-label-check) during prediction led to a narrower change for possible call targets. The engine checks bound receivers, positional and keyword-only parameters, variadic arguments and defaults. Decorators and unpacking retain possible targets. The 16 additional predictions completed before graph label retrieval. One source was inspected for diagnosis. Keep it separate from the remaining 15.
+
+All 724 tests passed, including true recursion and incompatible alternatives. Security and package checks, Windows desktop verification, SDK samples, prior 76 labels, all 563 project observations and the two earlier external graph groups passed. The original release holds remain. Medians were 27.31 ms for 100 loops, 2.71 ms for 100 aliased fields, 15.64 ms for 100 polymorphic calls and 10.93 ms for 500 pre-parsed modules. VSIX SHA-256 is `0bb48dca2ec912e09a168bb4d0afc70a8413f6809fb4273850d97b321d2829c2`.

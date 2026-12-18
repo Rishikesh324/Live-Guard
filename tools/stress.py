@@ -16,6 +16,30 @@ def main():
         print(json.dumps(dict(workload=name, median_ms=measure(lambda: analyze(source), 3),
                               diagnostics=len(result["items"]),
                               previews=sum(bool(i.get("patch")) for i in result["items"]))))
+    loop = ("a = b = 'fixed'\nwhile more:\n"
+            " client.responses.create(instructions=b)\n b = a\n a = input()\n")
+    loops = [parse_source(loop * 100, "loops.py")]
+    result = detect(loops)
+    hits = result.findings_by_rule().get("LLM-SEC-002", [])
+    if result.errors or len(hits) != 100:
+        raise SystemExit("Loop convergence regression")
+    print(json.dumps(dict(workload="100 loops", median_ms=measure(lambda: detect(loops), 5))))
+    aliases = [parse_source("root = {}\na = root\n" +
+                            "".join(f"a[{i}] = [input()]\n" for i in range(100)) +
+                            "client.responses.create(instructions=root[99])", "aliases.py")]
+    result = detect(aliases)
+    if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 1:
+        raise SystemExit("Object identity regression")
+    print(json.dumps(dict(workload="100 aliased fields", median_ms=measure(lambda: detect(aliases), 5))))
+    dispatch = ("class Base:\n def choose(self): return 'ok'\n"
+                "class Variant(Base):\n def choose(self): return input()\n"
+                "reader = Variant() if flag else Base()\n" +
+                "client.responses.create(instructions=reader.choose())\n" * 100)
+    calls = [parse_source(dispatch, "dispatch.py")]
+    result = detect(calls)
+    if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
+        raise SystemExit("Dispatch convergence regression")
+    print(json.dumps(dict(workload="100 polymorphic calls", median_ms=measure(lambda: detect(calls), 5))))
     files = [parse_source("def plain():\n return 'fixed'", f"src/mod{i}.py") for i in range(500)]
     result = detect(files)
     if result.errors or result.files_analyzed != len(files) or result.findings:

@@ -1,0 +1,26 @@
+{
+  "split": "reserved",
+  "manifest_sha256": "e98a67f571d5c3e994a988b6ba3d4ca9003d06ac6b1cb65c819400ccb8150ab1",
+  "predictions_sha256": "22b7bd3f496988597b2349b3cf5e1ee3046cd23712312663cbad66d3151b00c8",
+  "results": {
+    "pycg": {
+      "files": 18,
+      "outside": 12,
+      "empty": 0,
+      "tp": 29,
+      "fp": 0,
+      "fn": 6,
+      "precision": 1.0,
+      "recall": 0.8286,
+      "labels_sha256": "61feb679e48f5e30382c14f62f315a8ff000c540af4eb6e04abe957d8755367b",
+      "mismatches": {
+        "433071b1eab077396655c489da4a393704aa802140d0fc234ce549de81b23360": "fn",
+        "6d7059edf01b4849fe9c8aadd20645d0d028889cefc081cd1a95ea0aa2741baa": "fn",
+        "91fd6660dd3efd6a8c90b6de6d7e29ebc5289946af30cd34277de74bce951c56": "fn",
+        "b1b5df8cdf7f72b483db823419324ce6199e42d09a163a986697f03c964e8e8a": "fn",
+        "dcdddd71d49ab9344dc87bc74096a3f8985cd8c45bccb072e983556777a3f032": "fn",
+        "ee9366d07b9ef702d49bfd44ad3c7eb2dbff611efd4b779394b21c6d7ca82620": "fn"
+      }
+    }
+  }
+}

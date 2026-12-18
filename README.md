@@ -15,7 +15,7 @@ If the status bar asks for Python, set **Live Guard: Python** in User Settings t
 
 ## What the analyzer checks
 
-Live Guard 1.6.0 classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
+The Live Guard 2.0.0 candidate classifies findings using the [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/). The [2025 edition](https://genai.owasp.org/llm-top-10/) supplies the historical labels for the paper and older reports.
 
 | Integration pattern | 2026 category | 2025 ID |
 | --- | --- | --- |
@@ -32,6 +32,18 @@ JSON exports use `scan_metadata.owasp_edition` and `owasp_category` for the curr
 
 The nine core rules run both in the editor and in project scans. The editor also shows informational prompt and agent paths and a supplementary SQL interpolation check. Project reports summarize the core rules. Saved-project scans can follow arguments and return values through unambiguous local functions, including selected cross-file imports. Live checks use only the active document. A high prompt alert indicates evidence of input reaching an instruction. Ordinary external content is a review item. Dynamic prompt construction with unresolved ownership is low severity. Model output traces start at the response and end at a sensitive operation. A clean scan means the enabled rules found no match in the parsed files.
 
+The 2.0 candidate also follows selected HTTP clients, database result reads, search and retrieval APIs, tool replies, uploads and command-line arguments. [Receiver models](llm_sast/origins.py) use import names and known constructors. The analyzer distinguishes matching scanner verdicts on accepted paths from an unused validation result. Runtime overrides and arbitrary mutation require manual review. See the [per-case comparisons](datasets/README.md) for false alarms and misses.
+
+### Candidate status
+
+The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#reserved-pysa-modules) reports restored Pysa confirmation recall. Higher false-positive counts on the confirmation and transfer groups block release. The [path review](datasets/BLIND.md#mapping-precision) also records a newly reported sink with an upstream issue at its caller. First-run results and repeat measurements are recorded separately.
+
+### Mutable object tracking
+
+Live Guard follows references to ordinary instances, lists and dictionaries through assignments, selected local calls and returns. A write to one known field replaces its previous value. Possible writes to several targets retain earlier evidence. Nested aliases, shallow copies, standard deep copies, cycles, selected list and mapping operations, and later overwrites have regression tests. Dictionary defaults remain possible when a key is missing on one path. Ordinary dictionary unions use a fresh shallow copy. A required right-hand field replaces the left-hand one, while optional overrides keep both alternatives. Dictionary views follow subsequent writes. A value supplied by a user does not automatically mark an unrelated key. For standalone functions, standard mapping annotations supply unknown initial contents. Local calls use the actual arguments. Literal list slices, bounded repetitions and concatenations preserve positions and shallow aliases. Comprehensions can retain separate fields in each element. Runtime class metadata is tracked separately from scalar payloads. Ellipsis-only initializers retain possible writes. A fully known literal slot layout restricts those writes to instance storage. A missing allocator body requires a declared instance return or a concrete initializer before Live Guard assumes allocation. Standalone method checks can use simple default initialization. Unknown factories and external object models still require review. Slice assignment and deletion change the shared list. Dynamic keys and bounds can affect several fields. For computed field access, Live Guard tracks up to 32 alternative strings of up to 128 characters each. Simple string construction, runtime class names and case conversion can resolve a field. The engine follows writes, reads and deletion through reflection and live instance namespaces, including selected dictionary operations. Possible names branch from the same state. An unknown name keeps a wildcard path. A function stored on an instance retains its calling convention, while a plain function stored on the class binds to the instance. When several callbacks are possible, Live Guard can exclude ordinary Python signatures with incompatible arguments. Custom decorators and unpacked calls keep the alternatives open. Method lookup precedes argument evaluation, and augmented assignments reuse the original target even when evaluating it has side effects. Local inheritance uses Python C3 order. Parent calls, property getters, setters and deleters, local indexing methods, stored bound methods and multiple runtime receivers are supported within the analysis limits. Unresolved external bases, custom descriptors, mutation by unknown libraries, custom copy hooks, arbitrary reflection and concurrent writes still need manual review.
+
+To limit memory and work, analysis allows 256 tracked fields per object, 32 possible references per value and a nested traversal depth of 24. Reaching a limit marks analysis incomplete. See the [masked project evaluation](datasets/BLIND.md) for measured agreement and remaining misses.
+
 ## Command line and dashboard
 
 From the repository root, scan one file or directory:
@@ -46,7 +58,7 @@ The CLI returns 0 for a completed scan without critical or high findings, 1 when
 
 When JSON reports have `scan_metadata.complete` set to false, the risk assessment is null. HTML and JSON can include local paths. Trace locations use file and line pairs. SARIF uses project-relative paths. Core findings omit source lines. [Operational guidance](SECURITY.md) covers report handling and CI exit codes.
 
-Project budgets are 1 MiB per file, 32 MiB of UTF-8 source, 750,000 AST nodes and 5,000 files. Split larger reviews into related groups and check incomplete results. Live analysis uses 256 KiB per file, up to two worker processes, eight preview attempts and 500 displayed diagnostics. Analysis is bounded and approximates loop bodies once. Review dynamic dispatch, aliases, runtime validation and unsupported frameworks manually. See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
+Project budgets are 1 MiB per file, 32 MiB of UTF-8 source, 750,000 AST nodes and 5,000 files. Split larger reviews into related groups and check incomplete results. Live analysis uses 256 KiB per file, up to two worker processes, eight preview attempts and 500 displayed diagnostics. Python flow analysis follows loop back edges until its evidence stabilizes. It handles break, continue, early returns, selected implicit exceptions and cleanup paths. A limit of 8,192 graph nodes per scope or exhaustion of the per-file work budget produces an incomplete result. Exception types and pattern matches are approximations. Structural checks can still report unreachable syntax. Review dynamic dispatch, aliases, runtime validation and unsupported frameworks manually. See the [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Research and verification
 
@@ -58,6 +70,10 @@ The checked-in five-file vulnerable fixture produced **39 findings** in this can
 python -m pip install -r requirements.txt
 python -B tools/validate.py
 python -B datasets/check_sdk.py
+python -B datasets/independent.py --check datasets/expected-v2.json
+python -B datasets/blind.py baseline --check datasets/blind-current.json
+python -B datasets/blind.py confirmation --check datasets/confirmation-current.json
+python -B datasets/compare.py
 python -m llm_sast.main sample_projects/vulnerable_app --json --html
 python vscode/build.py
 python vscode/verify.py

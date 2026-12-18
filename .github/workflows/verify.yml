@@ -38,6 +38,30 @@ jobs:
           python-version: '3.12'
       - name: Verify upstream SDK fixtures without executing them
         run: python -B datasets/check_sdk.py
+      - name: Compare pinned third-party labels with the baseline
+        run: python -B datasets/independent.py --check datasets/expected-v2.json
+      - name: Compare third-party call edges and flow assertions
+        run: python -B datasets/external.py initial --check datasets/external-current.json
+      - name: Check reserved graphs after the dictionary union correction
+        run: python -B datasets/external.py reserved --check datasets/external-reserved-current.json
+      - name: Reject release tags with new reserved graph disagreements
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/external.py reserved --check datasets/external-reserved-before.json
+      - name: Reproduce masked project benchmark
+        run: python -B datasets/blind.py baseline --check datasets/blind-current.json
+      - name: Reproduce confirmation and transfer results and report paired comparisons
+        run: |
+          python -B datasets/blind.py confirmation --audit --check datasets/confirmation-current.json
+          python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
+          python -B datasets/pysa_review.py --validate
+          python -B datasets/compare.py --first
+          python -B datasets/compare.py
+      - name: Reject release tags with increased error counts
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/compare.py --release
+      - name: Reject release tags with any newly incorrect observation
+        if: always() && startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/compare.py --guard
       - name: Audit resolved dependencies
         run: |
           python -m pip install pip-audit

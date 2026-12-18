@@ -1,0 +1,244 @@
+{
+  "ff195d9abdff0b51d3aca6e9c0e37b21a561a002fd1b56ab495fa8b493ab2c0b": {
+    "split": "baseline",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        136,
+        4
+      ]
+    ]
+  },
+  "13326d1559d6071737d15d781b5cfca4bc856dd8544a40cc6a79c0324ee26eb4": {
+    "split": "baseline",
+    "basis": "shallow-copy",
+    "callers": []
+  },
+  "6e2c7d153b15d782256572c3e7fb7372f8ee0799cc9de99427f5715cd01adc57": {
+    "split": "baseline",
+    "basis": "empty-iterator",
+    "callers": []
+  },
+  "d306735691515eb073bbd4c7ea37e6ce82f85ccd127bebe2c1b10fd6eb3593a0": {
+    "split": "baseline",
+    "basis": "mapping-projection",
+    "callers": []
+  },
+  "e9a560339d49af064520c03201b3c2b33b94e8aaa9199660e03d9ecb8be646d7": {
+    "split": "baseline",
+    "basis": "mapping-projection",
+    "callers": []
+  },
+  "b298af560eba3eaf35d7655d122e8d6b5aaf182a67da2a0c02e1f988c131ff70": {
+    "split": "baseline",
+    "basis": "mapping-projection",
+    "callers": []
+  },
+  "c55b48735dbc8bfe106f1ba068462a6ee57b1ba60a260c13dde72c4a2d8bbc86": {
+    "split": "baseline",
+    "basis": "lookup-contract",
+    "callers": []
+  },
+  "2c480f7185afbdf4e0dd98ac3b844aa54757faa9f356eaa8d0519ada7c8c2692": {
+    "split": "baseline",
+    "basis": "lookup-contract",
+    "callers": []
+  },
+  "571e05a172d1e1c98c1f3ba4fb470b4a8d198ff2432599bc28c9a57317705231": {
+    "split": "baseline",
+    "basis": "mapping-projection",
+    "callers": []
+  },
+  "850a0d7c88efcdc808c95fbbc8988141d57246874e0afb5dc6112d7bd5d8b87d": {
+    "split": "baseline",
+    "basis": "sequence-position",
+    "callers": []
+  },
+  "b31cd8f43153cf73671a4e62fc440318875345a767509cbb69ac959f504efd42": {
+    "split": "baseline",
+    "basis": "invalid-index",
+    "callers": []
+  },
+  "46aa138a7009fde325686b95172f313fe32db0f53d9bfc1a5f92b4cfde739b6b": {
+    "split": "baseline",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        33,
+        8
+      ],
+      [
+        38,
+        8
+      ],
+      [
+        46,
+        8
+      ],
+      [
+        54,
+        8
+      ],
+      [
+        62,
+        8
+      ],
+      [
+        69,
+        4
+      ],
+      [
+        74,
+        4
+      ]
+    ]
+  },
+  "a5e2249eeaa0321257f6387798dd1f0a537f0b0f48555529b51259d872260d23": {
+    "split": "confirmation",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        51,
+        4
+      ],
+      [
+        63,
+        4
+      ],
+      [
+        109,
+        4
+      ]
+    ]
+  },
+  "537182924e2b1f6a50a2d1bd77a16cb72833efb3afce4e86db464ae2fe2610fd": {
+    "split": "confirmation",
+    "basis": "alias-write",
+    "callers": []
+  },
+  "f8dc77361407ec8dcfe133a04b2b5f679f05ab2f380a37617994c04b28a46f08": {
+    "split": "confirmation",
+    "basis": "alias-write",
+    "callers": []
+  },
+  "a4c4a7258ab37f00591f500836cfda3c4cfa07a84af88bd16552d09ac49193f5": {
+    "split": "confirmation",
+    "basis": "alias-write",
+    "callers": []
+  },
+  "fdd5ade370c42285979164400ee72f8610bed74fef24b13a26ca8ad39a094875": {
+    "split": "confirmation",
+    "basis": "alias-write",
+    "callers": []
+  },
+  "e28d559dee72ff8d7948055cbd9b0ae4ef7b0a340234d391b8a01df32400816c": {
+    "split": "confirmation",
+    "basis": "alias-write",
+    "callers": []
+  },
+  "8d30a2f42989dec61e43dbe3403df8efe541e72ffd677253f14b4f51d11ecec2": {
+    "split": "confirmation",
+    "basis": "shared-field",
+    "callers": []
+  },
+  "3ccd118339d4229b50b58c12511948e2ce6089ca864143d2550fef7e97f27983": {
+    "split": "confirmation",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        77,
+        4
+      ]
+    ]
+  },
+  "dc408d48e1153717f2a517575a654fe87c3d0e12314026cd80774a0d27ef3235": {
+    "split": "confirmation",
+    "basis": "shared-field",
+    "callers": []
+  },
+  "4a334c31bb1a18814cb178d31a7a940a64c1f004c14d56c3fb87b7e359dba19d": {
+    "split": "confirmation",
+    "basis": "shared-field",
+    "callers": []
+  },
+  "4f4b5059986f4702ca0be27d1291efa07d31540ba37deac1236d36cdbbccbb0b": {
+    "split": "confirmation",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        62,
+        21
+      ]
+    ]
+  },
+  "456b84e21bd47e9350d6f85564ad11ce2dd56078707f62ad4d180a5d87f7189f": {
+    "split": "confirmation",
+    "basis": "opaque-model",
+    "callers": []
+  },
+  "56b20b51edb337fbdd7ab49ef34d025ce5d829bbf34fb810a56e417abcac3270": {
+    "split": "transfer",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        21,
+        29
+      ]
+    ]
+  },
+  "33b5c2a04baf15ba0b0ed5236ff7d25c8fc2e3075ddf6bfa06e0b3dba9db9a32": {
+    "split": "transfer",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        22,
+        13
+      ]
+    ]
+  },
+  "9c432e16ade47edae5b87252d88cc3d46d2e32bc674e6384b43712aa99020fa6": {
+    "split": "transfer",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        110,
+        27
+      ]
+    ]
+  },
+  "17d8c5953996a15d915107555a50081cf1eb80bdab65b5d43963a56392a75d28": {
+    "split": "transfer",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        109,
+        36
+      ]
+    ]
+  },
+  "483476692cb45b291f43baba98ea6c3ae1479f629092b6645efbd84eae5075d3": {
+    "split": "transfer",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        114,
+        35
+      ]
+    ]
+  },
+  "cf95a9e6e8332617106cc03cbf448de16ca3ee1e2403fa3b0c8fe7770ccc5506": {
+    "split": "transfer",
+    "basis": "type-metadata",
+    "callers": []
+  },
+  "47a45ac48380b294c584a499d996c325e77d3f38e408afd88ed322ec0cbb22c7": {
+    "split": "transfer",
+    "basis": "upstream-path",
+    "callers": [
+      [
+        80,
+        63
+      ]
+    ]
+  }
+}
