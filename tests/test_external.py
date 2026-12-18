@@ -67,3 +67,12 @@ def test_external_projects_are_fresh_and_pinned():
     assert all(len(group["commit"]) == 40 for group in manifest.values())
     assert {c["group"] for c in cases if c["split"] == "initial"} == {"classes", "dynamic"}
     assert {c["group"] for c in cases if c["split"] == "reserved"} == {"mro", "dicts"}
+
+def test_development_reference_preserves_every_prior_success():
+    def report(name):
+        return json.loads((external.HERE / name).read_text(encoding="utf8"))
+
+    reference = report("external-current.json")
+    external.verify(report("external-initial.json"), reference)
+    assert reference["manifest_sha256"] == external.digest(report("external.json"))
+    assert all(row["mismatches"] == {} for row in reference["results"].values())

@@ -3,7 +3,7 @@ import ast
 from dataclasses import dataclass, replace
 
 from llm_sast.control import LimitReached
-from llm_sast.values import FIXED, UNKNOWN, Value, join, merge_binding
+from llm_sast.values import FIXED, UNKNOWN, Value, join, literal_string, merge_binding
 
 ANY = object()
 MAX_FIELDS = 256
@@ -153,7 +153,7 @@ class Heap:
             index = state.index(ref, key)
             self.charge(len(state.fields) if index is ANY else 1)
             fallback = default
-            if ref.owner and (index not in state.fields or index in state.optional):
+            if ref.owner and not receiver.namespace and (index not in state.fields or index in state.optional):
                 fallback = self.shared_field(env, ref, index, default)
             values.append(state.read(index, fallback))
         if receiver.uncertain:
@@ -163,6 +163,9 @@ class Heap:
     def write(self, env, receiver, key, value, *, append=False, delete=False, clear=False, key_data=FIXED):
         for ref in receiver.refs:
             state = env[ref]
+            if receiver.namespace and ref.kind == "class":
+                # A class namespace is exposed through a read-only proxy.
+                continue
             self.charge(len(state.fields))
             fields = state.fields.copy()
             optional, masked = state.optional, state.masked
@@ -204,7 +207,7 @@ class Heap:
                     length = length + 1 if length is not None and not weak else None
                 if index is ANY:
                     masked = frozenset()
-                    if ref.kind == "dict":
+                    if ref.kind == "dict" or receiver.namespace:
                         keys = merge_binding(keys, key_data)
                 elif not weak:
                     optional = optional - {index}
@@ -306,10 +309,21 @@ class Heap:
             result[key] = join((result[key], item)) if key is ANY and key in result else item
         return State(result, key_data=keys)
 
+    def namespace_keys(self, env, ref):
+        state = env[ref]
+        methods = self.methods[ref.owner[1]] if ref.kind == "class" and ref.owner else ()
+        self.charge(len(state.fields) + len(methods))
+        names = [literal_string(k) for k in (*state.fields, *methods) if isinstance(k, str)]
+        if ref.kind == "class" or ANY in state.fields:
+            # Python supplies additional metadata. Preserve the unknown path.
+            names.append(state.key_data)
+        return join(names)
+
     def view_element(self, env, mapping, kind, node=None):
         """Read current cells on consumption. An items iterator yields a pair."""
         self.charge(len(mapping.refs))
-        keys = join(env[r].key_data for r in mapping.refs)
+        keys = join(self.namespace_keys(env, r) if mapping.namespace else env[r].key_data
+                    for r in mapping.refs)
         if mapping.uncertain:
             keys = join((keys, replace(mapping, refs=(), uncertain=False)))
         if kind == "dict_keys":
@@ -323,7 +337,7 @@ class Heap:
 
     @staticmethod
     def mapping_iterable(value):
-        return any(r.kind == "dict" or r.kind in VIEWS for r in value.refs)
+        return value.namespace or any(r.kind == "dict" or r.kind in VIEWS for r in value.refs)
 
     def sequence_snapshot(self, env, source, node):
         if self.mapping_iterable(source):
@@ -335,7 +349,9 @@ class Heap:
             return iterable
         elements = []
         for ref in iterable.refs:
-            if ref.kind == "dict":
+            if iterable.namespace:
+                elements.append(self.namespace_keys(env, ref))
+            elif ref.kind == "dict":
                 elements.append(env[ref].key_data)
             elif ref.kind in VIEWS:
                 elements.append(self.view_element(env, env[ref].fields[0], ref.kind, node))
@@ -449,20 +465,33 @@ class Heap:
             env[ref] = State(dict(enumerate(items)), len(items))
 
     def operation(self, env, path, node, receiver, method, args, kwargs):
-        kinds = {r.kind for r in receiver.refs}
+        kinds = {"dict"} if receiver.namespace else {r.kind for r in receiver.refs}
         if not kinds or not kinds <= {"list", "dict"}:
             return None
         if kinds == {"dict"} and method in {"keys", "values", "items"} and not args and not kwargs:
             return self.allocate(env, node, "dict_" + method, {0: receiver})
-        if method in {"__getitem__", "__delitem__", "__setitem__"} and args:
-            key = key_of(node.args[0])
-            if method == "__getitem__":
-                return self.read(env, receiver, key)
-            if method == "__delitem__":
-                self.write(env, receiver, key, FIXED, delete=True)
-            elif len(args) > 1:
-                self.write(env, receiver, key, args[1].at(path, node.lineno), key_data=args[0])
-            return FIXED
+        indexed = bool(args) and method in {"__getitem__", "__delitem__", "__setitem__"}
+        if indexed or method == "pop" or (kinds == {"dict"} and method in {"get", "setdefault"}):
+            offset = args[0] if args else FIXED
+            key = key_of(node.args[0]) if args else -1
+
+            def apply(local, index):
+                if method == "__delitem__":
+                    self.write(local, receiver, index, FIXED, delete=True)
+                    return FIXED
+                if method == "__setitem__":
+                    if len(args) > 1:
+                        self.write(local, receiver, index, args[1].at(path, node.lineno), key_data=offset)
+                    return FIXED
+                default = UNKNOWN if method == "__getitem__" else args[1] if len(args) > 1 else FIXED
+                result = self.read(local, receiver, index, default)
+                if method == "pop":
+                    self.write(local, receiver, index, FIXED, delete=True)
+                if method == "setdefault":
+                    self.write(local, receiver, index, result, key_data=offset)
+                return result
+
+            return self.selected(env, key, offset, apply)
         if kinds == {"list"} and method in {"reverse", "sort", "remove"}:
             self.sequence_edit(env, receiver, method)
             return FIXED
@@ -501,15 +530,6 @@ class Heap:
                     for i in range(length):
                         self.write(env, receiver, ANY, snapshot.read(i).at(path, node.lineno), append=True)
             return FIXED
-        if method == "pop" or (kinds == {"dict"} and method in {"get", "setdefault"}):
-            key = key_of(node.args[0]) if args else -1
-            default = args[1] if len(args) > 1 else FIXED
-            result = self.read(env, receiver, key, default)
-            if method == "pop":
-                self.write(env, receiver, key, FIXED, delete=True)
-            if method == "setdefault":
-                self.write(env, receiver, key, result, key_data=args[0] if args else FIXED)
-            return result
         if kinds == {"dict"} and method == "update":
             source = node.args[0] if isinstance(node, ast.Call) and args else None
             delta = self.mapping_state(env, source, args[0]) if args else State({})
@@ -517,6 +537,8 @@ class Heap:
             delta = self.overlay(delta, named)
             delta = replace(delta, fields={k: v.at(path, node.lineno) for k, v in delta.fields.items()})
             for ref in receiver.refs:
+                if receiver.namespace and ref.kind == "class":
+                    continue
                 original = env[ref]
                 updated = self.overlay(original, delta)
                 if receiver.uncertain or len(receiver.refs) > 1 or original.summary:

@@ -7,7 +7,7 @@ from pathlib import Path
 from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
-from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join
+from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join, literal_string, sum_value
 from llm_sast.dispatch import Dispatch
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
 from llm_sast.validation import paired_result, passing_verdict
@@ -67,7 +67,6 @@ class ProjectFlow(Heap, Dispatch):
         self.accessors = {}
         self.orders = {}
         self.defining = {}
-        self.selectors = set()
         self.frame = None
         self.shadowed = {}
         self.modules = {}
@@ -91,6 +90,7 @@ class ProjectFlow(Heap, Dispatch):
             self.shadowed[path] = self.aliases[path].keys() | self.functions[path].keys()
         for path, tree in self.module_order(files):
             self.graphs = {}
+            self.literals = {}
             self.remaining = 200_000
             try:
                 self.block(path, tree.body, self.globals[path], [])
@@ -131,7 +131,7 @@ class ProjectFlow(Heap, Dispatch):
         if function in self.active or len(self.active) >= 8:
             self.facts[path].error = "Data-flow call depth limit reached"
             # Preserve evidence and keep checking statements after the call.
-            return replace(join([*args, *keywords.values()]), fixed=False)
+            return replace(join([*args, *keywords.values()]), fixed=False).without_names()
         self.active.add(function)
         previous = self.context
         outer = self.frame
@@ -376,7 +376,8 @@ class ProjectFlow(Heap, Dispatch):
                     self.operation(env, path, stmt, old, "update", [value], {})
                     value = old
                 else:
-                    value = join([old, value]).at(path, stmt.lineno)
+                    value = (sum_value(old, value) if isinstance(stmt.op, ast.Add)
+                             else join([old, value]).without_names()).at(path, stmt.lineno)
             for target in targets:
                 if not paired_result(target, value, env):
                     self.bind(target, value, env, path, location)
@@ -397,7 +398,10 @@ class ProjectFlow(Heap, Dispatch):
                                 and all(r.kind == "list" for r in owner.refs)):
                             self.sequence_edit(env, owner, "delete", literal_slice(item.slice))
                             continue
-                    self.write(env, owner, key, FIXED, delete=True)
+                    if isinstance(item, ast.Subscript) and key is ANY and offset.selectors:
+                        self.selected_write(env, owner, offset, FIXED, delete=True)
+                    else:
+                        self.write(env, owner, key, FIXED, delete=True)
                     if isinstance(item.value, ast.Name) and owner.proof:
                         env[item.value.id] = replace(owner, proof=())
         elif isinstance(stmt, ast.Expr):
@@ -419,9 +423,24 @@ class ProjectFlow(Heap, Dispatch):
         result = self.index_call(env, owner, "__getitem__", node, [offset])
         if result is not None:
             return result
+        if owner.exact_names:
+            index = literal_slice(node.slice) if isinstance(node.slice, ast.Slice) else key_of(node.slice)
+            if isinstance(index, slice) or (isinstance(index, int) and
+                                            all(-len(s) <= index < len(s) for s in owner.selectors)):
+                return join(literal_string(s[index]) for s in owner.selectors)
+            return owner.without_names()
         if isinstance(node.slice, ast.Slice) and owner.refs:
             return self.slice_read(env, owner, node)
-        return self.read(env, owner, key_of(node.slice))
+        key = key_of(node.slice)
+        if key is ANY and offset.selectors:
+            return self.selected(env, key, offset, lambda local, k: self.read(local, owner, k))
+        return self.read(env, owner, key)
+
+    def selected_write(self, env, owner, offset, value, *, delete=False):
+        def apply(local, key):
+            self.write(local, owner, key, value, delete=delete, key_data=offset)
+            return FIXED
+        self.selected(env, ANY, offset, apply)
 
     def bind(self, target, value, env, path="", location=None):
         if isinstance(target, ast.Name):
@@ -441,7 +460,10 @@ class ProjectFlow(Heap, Dispatch):
                     self.sequence_edit(env, owner, "replace", literal_slice(target.slice), value)
                     return
                 key_data = offset if isinstance(target, ast.Subscript) else FIXED
-                self.write(env, owner, key, value, key_data=key_data)
+                if key is ANY and key_data.selectors:
+                    self.selected_write(env, owner, key_data, value)
+                else:
+                    self.write(env, owner, key, value, key_data=key_data)
             elif isinstance(target.value, ast.Name):
                 env[target.value.id] = join((owner, value))
         elif isinstance(target, ast.Starred):
@@ -462,19 +484,34 @@ class ProjectFlow(Heap, Dispatch):
         self.tick()
         if node is None or isinstance(node, ast.Constant):
             if node is not None and isinstance(node.value, str):
-                if node.value in self.selectors:
-                    return Value(fixed=True, instruction_role=node.value in {"system", "developer"},
-                                 selectors=(node.value,))
-                if node.value in ("system", "developer"):
-                    return Value(fixed=True, instruction_role=True)
+                # Keep reuse local to this module analysis and bound the memo.
+                if node.value in self.literals:
+                    return self.literals[node.value]
+                literal = literal_string(node.value)
+                if literal is not FIXED and len(self.literals) < 512:
+                    self.literals[node.value] = literal
+                return literal
             return FIXED
         if isinstance(node, ast.Name):
             if node.id in env:
                 return env[node.id]
             symbol = self.resolve(path, node.id)
-            if symbol and isinstance(symbol[1], ast.ClassDef):
-                return self.class_value(symbol, env)
+            if symbol:
+                if isinstance(symbol[1], ast.ClassDef):
+                    return self.class_value(symbol, env)
+                return Value(fixed=True, targets=((*symbol, None),))
             return UNKNOWN
+        if isinstance(node, ast.JoinedStr):
+            # Only simple string substitutions have exact names. Format specs
+            # and conversions still evaluate their inputs and propagate evidence.
+            result = literal_string("")
+            for part in node.values:
+                if (isinstance(part, ast.FormattedValue) and part.conversion in {-1, 115}
+                        and part.format_spec is None):
+                    part = part.value
+                value = self.contents(env, self.expr(path, part, env))
+                result = sum_value(result, value)
+            return result
         if isinstance(node, ast.NamedExpr):
             value = self.expr(path, node.value, env).at(path, node.lineno)
             if isinstance(node.target, ast.Name):
@@ -497,7 +534,10 @@ class ProjectFlow(Heap, Dispatch):
             result = self.sequence_result(env, node, left, right)
             if result is not None:
                 return result
-            return join((self.contents(env, left), self.contents(env, right)))
+            left, right = self.contents(env, left), self.contents(env, right)
+            if isinstance(node.op, ast.Add):
+                return sum_value(left, right)
+            return join((left, right)).without_names()
         if isinstance(node, (ast.List, ast.Tuple)):
             items = [self.expr(path, n, env).at(path, node.lineno) for n in node.elts]
             if any(item.proof == ("prompt_scanner",) for item in items):
@@ -544,9 +584,11 @@ class ProjectFlow(Heap, Dispatch):
             if node.attr == "__class__":
                 return self.runtime_type(env, owner)
             symbol = self.resolve(path, get_attribute_chain(node))
-            if symbol and isinstance(symbol[1], ast.ClassDef):
-                return self.class_value(symbol, env)
-            return replace(owner, providers=frozenset()) if owner.providers else owner
+            if symbol:
+                if isinstance(symbol[1], ast.ClassDef):
+                    return self.class_value(symbol, env)
+                return Value(fixed=True, targets=((*symbol, None),))
+            return replace(owner, providers=frozenset()) if owner.providers else owner.without_names()
         if isinstance(node, ast.Call):
             return self.call(path, node, env)
         if isinstance(node, ast.Dict):
@@ -566,7 +608,8 @@ class ProjectFlow(Heap, Dispatch):
             return self.allocate(env, node, "dict", self.overlay(state, State(fields)))
         if isinstance(node, ast.Await):
             return self.expr(path, node.value, env)
-        return join(self.contents(env, self.expr(path, child, env)) for child in ast.iter_child_nodes(node))
+        combined = join(self.contents(env, self.expr(path, child, env)) for child in ast.iter_child_nodes(node))
+        return combined if isinstance(node, ast.BoolOp) else combined.without_names()
 
     @staticmethod
     def container(fields, values, combined):
@@ -660,23 +703,16 @@ class ProjectFlow(Heap, Dispatch):
         if qualified in {"copy.copy", "copy.deepcopy"} and args:
             return self.clone(env, node, args[0], qualified == "copy.deepcopy")
         if qualified in {"getattr", "setattr", "delattr"} and len(args) >= 2 and args[0].refs:
-            key = key_of(node.args[1])
             if qualified == "getattr":
-                default = args[2] if len(args) > 2 else UNKNOWN
-                if key is ANY and args[1].selectors:
-                    choices = [self.attribute(env, args[0], k, node, default) for k in args[1].selectors]
-                    if not args[1].fixed:
-                        choices.append(self.read(env, args[0], ANY, default))
-                    return join(choices)
-                return self.attribute(env, args[0], key, node, default)
+                return self.reflect(env, node, qualified, args, args[2] if len(args) > 2 else UNKNOWN)
             if qualified == "delattr" or len(args) == 3:
                 item = args[2].at(path, line) if len(args) > 2 else FIXED
-                if not self.descriptor_write(env, args[0], key, node, item if qualified == "setattr" else None):
-                    self.write(env, args[0], key, item, delete=qualified == "delattr")
-                return FIXED
+                return self.reflect(env, node, qualified, args, item)
         if qualified == "types.SimpleNamespace":
             return self.allocate(env, node, "object", keywords)
         if qualified == "vars" and len(args) == 1 and args[0].refs:
+            if all(ref.kind in {"object", "class"} for ref in args[0].refs):
+                return replace(args[0], namespace=True)
             return args[0]
         if qualified == "dict":
             base = self.mapping_state(env, node.args[0], args[0]) if args else State({})
@@ -694,6 +730,11 @@ class ProjectFlow(Heap, Dispatch):
             handled = self.operation(env, path, node, receiver, method, args, keywords)
             if handled is not None:
                 return handled
+        if receiver.exact_names and not args and not keywords:
+            transform = {"upper": str.upper, "lower": str.lower, "casefold": str.casefold,
+                         "strip": str.strip}.get(method)
+            if transform:
+                return join(literal_string(transform(key)) for key in receiver.selectors)
         args = [self.contents(env, v) for v in args]
         keywords = {k: self.contents(env, v) for k, v in keywords.items()}
         receiver = self.contents(env, receiver)
@@ -730,6 +771,6 @@ class ProjectFlow(Heap, Dispatch):
         if name == "dict" or "system_instruction" in keywords:
             fields = {kw.arg: kw.value for kw in node.keywords}
             return self.container(fields, {v: keywords[k] for k, v in fields.items()}, values)
-        combined = join([receiver, values])
+        combined = join([receiver, values]).without_names()
         # Unsupported transformations may propagate evidence, but cannot prove a constant.
         return combined if method == "format" else replace(combined, fixed=False, providers=frozenset(), screened=False)

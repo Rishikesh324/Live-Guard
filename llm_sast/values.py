@@ -3,6 +3,9 @@ from dataclasses import dataclass, replace
 
 from llm_sast.control import LimitReached
 
+MAX_NAMES = 32
+MAX_NAME_LENGTH = 128
+
 Trace = tuple[tuple[str, int], ...]
 
 
@@ -21,6 +24,13 @@ class Value:
     instruction_role: bool = False
     targets: tuple = ()
     selectors: tuple[str, ...] = ()
+    exact_names: bool = False
+    namespace: bool = False
+
+    def without_names(self):
+        if not self.selectors:
+            return self
+        return replace(self, selectors=(), exact_names=False)
 
     def at(self, path, line):
         if not (self.external or self.trusted or self.output):
@@ -35,7 +45,8 @@ class Value:
             return self
         return Value(extend(self.external), extend(self.trusted), extend(self.output),
                      self.fixed, self.providers, self.proof, self.screened, self.indirect,
-                     self.refs, self.uncertain, self.instruction_role, self.targets, self.selectors)
+                     self.refs, self.uncertain, self.instruction_role, self.targets, self.selectors,
+                     self.exact_names, self.namespace)
 
 
 UNKNOWN = Value()
@@ -45,7 +56,7 @@ FIXED = Value(fixed=True)
 def join(values):
     """Keep a witness for each possible origin. Every path must agree on fixedness."""
     external = trusted = output = ()
-    fixed = screened = True
+    fixed = screened = exact_names = namespace = True
     indirect = False
     providers = frozenset()
     refs = targets = selectors = ()
@@ -53,10 +64,15 @@ def join(values):
     seen = False
     for value in values:
         role |= value.instruction_role
-        if value.selectors:
-            selectors = tuple(dict.fromkeys((*selectors, *value.selectors)))
-            if len(selectors) > 32:
-                raise LimitReached
+        namespace &= value.namespace
+        exact_names &= value.exact_names
+        if value.selectors and selectors != value.selectors:
+            selectors = (tuple(dict.fromkeys((*selectors, *value.selectors)))
+                         if selectors else value.selectors)
+            if len(selectors) > MAX_NAMES:
+                # Widen the key, never discard evidence or stop a large literal.
+                selectors = selectors[:MAX_NAMES]
+                exact_names = False
         if value.targets:
             uncertain |= value.uncertain or (seen and not targets)
             targets = tuple(dict.fromkeys((*targets, *value.targets)))
@@ -85,7 +101,8 @@ def join(values):
         return FIXED if fixed else UNKNOWN
     return Value(external, trusted, output, fixed, providers,
                  screened=bool(external) and screened, indirect=indirect, refs=refs,
-                 uncertain=uncertain, instruction_role=role, targets=targets, selectors=selectors)
+                 uncertain=uncertain, instruction_role=role, targets=targets, selectors=selectors,
+                 exact_names=exact_names, namespace=namespace)
 
 
 def merge_binding(left, right):
@@ -95,3 +112,19 @@ def merge_binding(left, right):
     if left.proof and left.proof == right.proof:
         return replace(combined, proof=left.proof)
     return combined
+
+
+def literal_string(text):
+    if len(text) > MAX_NAME_LENGTH:
+        return FIXED
+    return Value(fixed=True, selectors=(text,), exact_names=True,
+                 instruction_role=text in {"system", "developer"})
+
+
+def sum_value(left, right):
+    """A string sum has product semantics, unlike alternative paths."""
+    if left.exact_names and right.exact_names and len(left.selectors) * len(right.selectors) <= MAX_NAMES:
+        if len(left.selectors) == len(right.selectors) == 1:
+            return literal_string(left.selectors[0] + right.selectors[0])
+        return join(literal_string(a + b) for a in left.selectors for b in right.selectors)
+    return join((left, right)).without_names()

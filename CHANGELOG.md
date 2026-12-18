@@ -24,6 +24,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 16 | 620 | 39 | 1.00 | 7.25 | Separate dictionary keys from values, retain live views and verify both endpoints of new disagreements. |
 | 17 | 625 | 39 | 0.96 | 7.20 | Pin PyCG call graphs and Joern literal-flow assertions, and reserve 18 additional programs. |
 | 18 | 650 | 39 | 0.94 | 7.18 | Bound opaque writes by closed slot layouts and follow runtime constructors and simple default instances. |
+| 19 | 689 | 39 | 1.07 | 7.99 | Follow alternative field names, namespace mutations and callback binding. Lock the development labels in CI. |
 
 ## 1.6.0 candidate
 

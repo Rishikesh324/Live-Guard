@@ -41,7 +41,7 @@ jobs:
       - name: Compare pinned third-party labels with the baseline
         run: python -B datasets/independent.py --check datasets/expected-v2.json
       - name: Compare third-party call edges and flow assertions
-        run: python -B datasets/external.py initial --check datasets/external-initial.json
+        run: python -B datasets/external.py initial --check datasets/external-current.json
       - name: Reproduce masked project benchmark
         run: python -B datasets/blind.py baseline --check datasets/blind-current.json
       - name: Reproduce confirmation and transfer results and report paired comparisons

@@ -3,9 +3,9 @@ import ast
 from dataclasses import replace
 
 from llm_sast.control import LimitReached
-from llm_sast.heap import ANY, MAX_FIELDS, State
+from llm_sast.heap import ANY, MAX_FIELDS, State, key_of
 from llm_sast.utils import get_attribute_chain
-from llm_sast.values import FIXED, UNKNOWN, Value, join
+from llm_sast.values import FIXED, UNKNOWN, Value, join, literal_string
 
 
 def opaque_body(function):
@@ -65,7 +65,6 @@ class Dispatch:
             if member.name == "__init__" and self.simple_initializer(member):
                 self.preview_initializers.add(member)
             self.defining[member] = (path, cls)
-            self.selectors.add(member.name)
             for decorator in member.decorator_list:
                 if (isinstance(decorator, ast.Attribute)
                         and decorator.attr in {"setter", "deleter"}):
@@ -103,7 +102,7 @@ class Dispatch:
         return True
 
     def index_call(self, env, receiver, method, node, args):
-        if not receiver.refs or not any(r.owner for r in receiver.refs):
+        if receiver.namespace or not receiver.refs or not any(r.owner for r in receiver.refs):
             return None
         target = self.bindings(receiver, method, env)
         if target.targets and not target.uncertain:
@@ -140,19 +139,25 @@ class Dispatch:
 
     def import_value(self, path, value, env):
         """Bring reachable cells across a module boundary, preserving local writes."""
-        stack = list(value.refs)
+        def reachable(item):
+            yield from item.refs
+            for _, _, bound in item.targets:
+                if bound is not None:
+                    yield bound
+
+        stack = list(reachable(value))
         while stack:
             ref = stack.pop()
             if ref not in env and ref in self.globals[path]:
                 state = self.globals[path][ref]
                 self.charge(len(state.fields))
                 env[ref] = state
-                stack.extend(state.key_data.refs)
+                stack.extend(reachable(state.key_data))
                 for item in state.fields.values():
-                    stack.extend(item.refs)
+                    stack.extend(reachable(item))
         return value
 
-    def bindings(self, receiver, name, env, start=None, *, getter=False):
+    def bindings(self, receiver, name, env, start=None, *, getter=False, overrides=None):
         """Bind the defining method to each feasible runtime receiver."""
         targets = []
         uncertain = receiver.uncertain
@@ -161,7 +166,7 @@ class Dispatch:
             if not owner:
                 uncertain = True
                 continue
-            target = self.lookup(owner, name, start, env)
+            target = self.lookup(owner, name, start, env, overrides)
             if not target:
                 uncertain = True
                 continue
@@ -190,7 +195,7 @@ class Dispatch:
         resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
         target = None
         callee = None
-        if receiver.refs and any(r.owner for r in receiver.refs):
+        if not receiver.namespace and any(r.owner or r.kind == "object" for r in receiver.refs):
             if parent:
                 target = self.bindings(receiver, method, env, parent[0])
             elif method == "__class__":
@@ -211,19 +216,65 @@ class Dispatch:
                 target = self.bindings(callee, "__call__", env)
         return method, parent, receiver, resolved, target
 
-    def method_value(self, env, receiver, name):
-        # A field on one instance must not shadow a method on every path.
-        if not any(name in env[r].fields for r in receiver.refs):
-            return self.bindings(receiver, name, env)
-        values = [UNKNOWN] if receiver.uncertain else []
+    def method_value(self, env, receiver, name, default=UNKNOWN):
+        # Instance fields shadow class methods on just the paths that wrote them.
+        values = [default] if receiver.uncertain else []
         for ref in receiver.refs:
             state = env[ref]
-            single = Value(refs=(ref,), fixed=True)
-            if name in state.fields:
-                values.append(state.read(name))
-            if name not in state.fields or name in state.optional:
-                values.append(self.bindings(single, name, env))
+            if ref.kind != "class":
+                if name in state.fields or (ANY in state.fields and name not in state.masked):
+                    values.append(state.read(name))
+                if name in state.fields and name not in state.optional:
+                    continue
+            overrides = []
+            single = (receiver if len(receiver.refs) == 1 and not receiver.uncertain
+                      else Value(refs=(ref,), fixed=True))
+            method = self.bindings(single, name, env, overrides=overrides)
+            for field in overrides:
+                if ref.kind == "object" and field.targets:
+                    # A plain function binds only when retrieved from the class.
+                    # Stored bound methods keep their original receiver.
+                    choices = tuple((path, func, bound if bound is not None else ref)
+                                    for path, func, bound in field.targets)
+                    field = replace(field, targets=choices)
+                values.append(field)
+            if method.targets:
+                values.append(method)
+            elif not overrides or overrides[-1].uncertain:
+                values.append(default)
+        return join(values) if len(values) != 1 else values[0]
+
+    def selected(self, env, key, offset, action):
+        """Evaluate alternative keys from the same state, including property side effects."""
+        if key is not ANY or not offset.selectors:
+            return action(env, key)
+        names = offset.selectors
+        if not offset.exact_names:
+            names = (*names, ANY)
+        if len(names) == 1:
+            return action(env, names[0])
+        merged = None
+        values = []
+        for name in names:
+            local = self.fork(env)
+            values.append(action(local, name))
+            merged = local if merged is None else self.merge_env(merged, local)
+        env.clear()
+        env.update(merged)
         return join(values)
+
+    def reflect(self, env, node, operation, args, item):
+        receiver, offset = args[:2]
+
+        def apply(local, name):
+            if operation == "getattr":
+                return self.attribute(local, receiver, name, node, item)
+            delete = operation == "delattr"
+            if not self.descriptor_write(local, receiver, name, node, None if delete else item):
+                self.write(local, receiver, name, item, delete=delete)
+            return FIXED
+
+        return self.selected(env, key_of(node.args[1]), offset, apply)
 
     def runtime_type(self, env, value):
         # Metadata has no scalar payload. Known classes still own shared fields.
@@ -234,16 +285,20 @@ class Dispatch:
         return join(choices)
 
     def attribute(self, env, receiver, name, node, default=UNKNOWN):
-        if name == "__dict__" and all(r.kind == "object" for r in receiver.refs):
-            return receiver
-        if all(r.owner for r in receiver.refs):
+        if name == "__dict__" and all(r.kind in {"object", "class"} for r in receiver.refs):
+            return replace(receiver, namespace=True)
+        if (name == "__name__" and not receiver.uncertain and not receiver.namespace
+                and all(r.kind == "class" and r.owner and name not in env[r].fields
+                        and ANY not in env[r].fields for r in receiver.refs)):
+            return join(literal_string(r.owner[1].name) for r in receiver.refs)
+        if all(r.owner for r in receiver.refs) and not receiver.namespace:
             getter = self.bindings(receiver, name, env, getter=True)
             if getter.targets:
                 if getter.uncertain:
                     fallback = self.read(env, receiver, name, default)
                     return join((fallback, self.dispatch(getter, [], {}, env, node)))
                 return self.dispatch(getter, [], {}, env, node)
-            method = self.method_value(env, receiver, name)
+            method = self.method_value(env, receiver, name, default)
             if method.targets:
                 return method
         if name == "__class__" and not any(name in env[r].fields for r in receiver.refs):
@@ -307,7 +362,7 @@ class Dispatch:
         self.orders[owner] = tuple(order)
         return self.orders[owner]
 
-    def lookup(self, owner, name, start=None, env=None):
+    def lookup(self, owner, name, start=None, env=None, overrides=None):
         order = self.hierarchy(owner)
         if start is not None:
             if start not in order:
@@ -320,8 +375,13 @@ class Dispatch:
                 if shared.refs:
                     cell = shared.refs[0]
                     state = env.get(cell, self.globals[path].get(cell))
-                    if state and name in state.fields:
-                        return None
+                    if state:
+                        present = name in state.fields
+                        possible = ANY in state.fields and name not in state.masked
+                        if overrides is not None and (present or possible):
+                            overrides.append(self.import_value(path, state.read(name), env))
+                        if present and name not in state.optional:
+                            return None
             member = self.methods.get(cls, {}).get(name)
             if member:
                 return path, member
