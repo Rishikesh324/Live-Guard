@@ -22,6 +22,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 14 | 567 | 39 | 0.96 | 7.28 | Reconstruct Pysa issue paths and record separate evidence for all 31 direct-position disagreements. |
 | 15 | 584 | 39 | 0.95 | 7.36 | Preserve sequence and comprehension fields, separate type metadata and enforce per-observation regression checks. |
 | 16 | 620 | 39 | 1.00 | 7.25 | Separate dictionary keys from values, retain live views and verify both endpoints of new disagreements. |
+| 17 | 625 | 39 | 0.96 | 7.20 | Pin PyCG call graphs and Joern literal-flow assertions, and reserve 18 additional programs. |
 
 ## 1.6.0 candidate
 

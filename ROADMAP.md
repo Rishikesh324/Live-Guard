@@ -149,3 +149,7 @@ All 584 tests, syntax checks, package and privacy validation, Windows desktop ve
 One new negative has a matching upstream issue at both endpoints. The strict individual check and the original aggregate check still fail and both block release tags. Routine CI checks each original positive, both error counts per group and requires matching endpoints for any new Pysa negative. Unresolved observations include opaque constructors, dynamic deletion and unsupported custom behavior. Next obtain independent path labels beyond these upstream projects before any release decision.
 
 Median times were 15.16 ms for 100 loops, 1.54 ms for 100 aliased fields, 9.74 ms for 100 polymorphic calls and 8.09 ms for 500 pre-parsed modules. VSIX SHA-256 is `c0b7d22981d6f953b4ad07560e3bd80f9d4148406e2f9bd850766fe205695763`.
+
+## 2.0 milestone 17 - independent labels
+
+[Previous CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50301268560) passed. The [independent evaluation](datasets/README.md#external-call-and-literal-flow-labels) scored 45/64 named local edges with no extras and matched 7/9 positive Joern flows and 2/2 negative controls. The engine and VSIX remain unchanged. All 625 local tests, privacy, packaging, syntax, SDK checks, 76 prior labels and 563 prior project observations passed their routine checks. The earlier release holds remain. Medians were 15.53 ms for 100 loops, 1.58 ms for 100 aliased fields, 9.55 ms for 100 polymorphic calls and 8.45 ms for 500 pre-parsed modules.

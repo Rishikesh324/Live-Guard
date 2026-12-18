@@ -1,0 +1,354 @@
+{
+  "pycg": {
+    "repo": "vitsalis/PyCG",
+    "commit": "a159b6d8ee83542bef260c18472f47ff386268e4",
+    "prefix": "evaluation/micro-benchmark/snippets",
+    "cases": [
+      {
+        "group": "classes",
+        "name": "class_attribute_function",
+        "source": "025bd313a139b788fe92d3dd4dae49f2842612d1",
+        "graph": "07d0dd8b296785f678eb16b920f1836a6d7d10d2",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "self_assignment",
+        "source": "0389b259e4b94b42b8e31694af56d8cc7080929c",
+        "graph": "896d79747aa864123dab61a7e190db8d48c8a205",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "self_call",
+        "source": "0e9ffce54e73b23c6e35545bce396ad8b4bed4e7",
+        "graph": "cad61ad9d1ffa45a2afac56fa77bea3762cc0f4c",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "self_class_call",
+        "source": "158fa75c7a80a969abe733fc7bbb322bcd60e25f",
+        "graph": "eb7d1c6b4eb89479ca11f0f51fec594fb20d1992",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "type_of_instance_call",
+        "source": "15bc3b097e493ef3f38ae6aada14782a9e2c0fcf",
+        "graph": "881bc7a02c482dbab7c8646d6ce602afc9d799a0",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "per_instance_attributes",
+        "source": "2090d7a5d9e74a1816aa4a0c47998ea6ccf7ba8b",
+        "graph": "7a67a1fa2b7d84769e2e0cf8bea24b754e984abe",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "same_method_name_unrelated_classes",
+        "source": "20fb8b72cd6a54bfa46f1a0d55ea61e5d7fcf835",
+        "graph": "4cffe6d6d89175a3c0e54edcdb84c06467d97245",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "method_chaining",
+        "source": "31980e22a24a8dec08efcb22fffa70aa99978d72",
+        "graph": "30f3919b6d890bf8a564b0b9fb73b668c3010244",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "instance_attribute_outside_init",
+        "source": "336aea575370f8331c004459cc0d3c72b2fa3c49",
+        "graph": "70beb4cce541aebfb0d2dabc0eee93eab38043ac",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "static_method_call",
+        "source": "44c2cc349063127e30071e77c337dbdc19f26ab5",
+        "graph": "a87712dc1f33466f5f77cfdb7d5fb6ee09dbf108",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "method_assigned_after_creation",
+        "source": "502470640f0a86fd1ab73a034522d4056caf6231",
+        "graph": "3833ffb2a56f1370b2aeceaaec5e46b0a16e51b6",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "unbound_method_call",
+        "source": "52f2d8f88701643515a1890ac76f3063e6a55231",
+        "graph": "d9d7b4198365915965e22ec06332eccf6379d040",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "self_assign_func",
+        "source": "53890d917b31d3bcf0ad13f459cba30a99bfcefb",
+        "graph": "99f8bf011490b5adee937ccf359dcee0d3bd72a2",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "new_and_init",
+        "source": "575b1c5b11bc7d4bbecbddd5883715c2be69c4ae",
+        "graph": "0dc199441926b5163660e48479f15f02e3841427",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "getattr_constant",
+        "source": "01cfa760f6091750756334fc25f6ccb7c63432d5",
+        "graph": "ebe03eec2af19bf038a9d1e87d29012e05323a50",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "monkey_patch_method",
+        "source": "171a06a5eb8fae35926d8a572287ed9938f21fb6",
+        "graph": "550ed32c488c7a203c8d00356586a2da34c3270d",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "delattr_restores_method",
+        "source": "2aed1c7407320f56224f90ec73583e1cebc96067",
+        "graph": "31b74fe5422fd1e971905ea0e7c8b0a7e742e9ca",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "setattr_function",
+        "source": "5475a80be79375e097952382a92043221e6e038b",
+        "graph": "8d82818c946af708525c2127aa3f59cfc4fd2f7b",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "getattr_lowered_name",
+        "source": "71380915d2a60e4b9083ed0bad3f3ff82272571c",
+        "graph": "22406880c64c3cc0a9a3a80cd5636af11bbfbe8b",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "getattr_class_namespace",
+        "source": "7272a58fa58ae9d9c0e5b4aa1379fd0d1a84a3dc",
+        "graph": "8e2e01fa755e80e2ca3f476b5c62378e271a9d1c",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "hasattr_guard",
+        "source": "7d9e9e9846187f7996793b3472023ef16703c737",
+        "graph": "07e8787940b2c5339ef6252658187cd1cac06f62",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "instance_dict_write",
+        "source": "9070f3644815923ed5bc9455fa7d58763672dc63",
+        "graph": "090328a458b2e1f4945f22d68e6a3be33355827b",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "getattr_annotated_name",
+        "source": "97d1103938e1c8855a0be24a7b9a18992ba41cce",
+        "graph": "9e4578535c910ee049027de273761753b43eb23c",
+        "split": "initial"
+      },
+      {
+        "group": "dynamic",
+        "name": "getattr_default",
+        "source": "a27be9be0a4eac627b60d73423da8a4ed4dee5ed",
+        "graph": "37914c5c40ac5a6de4888702e894c1233886eafd",
+        "split": "initial"
+      },
+      {
+        "group": "mro",
+        "name": "self_assignment",
+        "source": "0293b783e2938da33920fd62a6951c7757e18e4c",
+        "graph": "48cbc511069f12775ca693aff77d3220f1942569",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "class_attribute_from_base",
+        "source": "0541c17f0da968a2060eac1c7c25624354c41191",
+        "graph": "c72ff2f6f1e86a22637f4528a7d05fe4c77962ef",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "mixin",
+        "source": "0cc029ac82311ddc07274a772574481887496115",
+        "graph": "1147ce1a09dc2bccf510f3fa427b3d99d87c3e58",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "deep_hierarchy",
+        "source": "107c6edd5c2a9ea2d2612e84c586a3654847ebae",
+        "graph": "8498646af097d5f8e0d9276f7f129cf16fcd083b",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "diamond_cooperative",
+        "source": "1107101002387882861125ceceb9970849ad0c9f",
+        "graph": "37094f083b8a346a137a0eeab1b06e58ca25716a",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "two_parents",
+        "source": "1123876159043665fef39c43e68f8d2e7745436c",
+        "graph": "c963347191f5ef6147609493b014e5496ecd20aa",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "super_depends_on_receiver",
+        "source": "1f5188824a71aceed8cc749a48abcfcc7ab45190",
+        "graph": "5fdcca57b2c49de7706128efd88fa7f4669a23c5",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "super_in_nested_function",
+        "source": "3d0f6b79d5efc93c4f6bb11070dd0a0b573e66ca",
+        "graph": "ba01595672ec7886031513052eacd8987a0a76fa",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "equal_keys_overwrite",
+        "source": "01489a09a3d5414485c05dd1fd651bdb9eec755c",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "get_compares_key",
+        "source": "05da1518638803271d83b1d0b864d2b4bc0186c4",
+        "graph": "496f087a66ed477e35b1649b03f7ed3a62b936dd",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "merge_operator",
+        "source": "07caaf61116b077a3f8f3d9f4e9447b5fe74fb14",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "function_keys",
+        "source": "0ccedffd6fd64f15a20d9ab8c4880cd202f2ac2a",
+        "graph": "393b0dba86370ce40f402609259a9096d3471372",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "call",
+        "source": "0ed12d8ee3c877e1291881edba9bf934b02885f8",
+        "graph": "ea68f1cfa0e1cbbedb1e3b8dc99d5698d6afb239",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "get",
+        "source": "101fbd22c83caf7d98a479a1b11e08a77aa1c266",
+        "graph": "927f003e48339ec72df9d8a3c2a4d069ce4f997d",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "unpack_merge",
+        "source": "1cbbdaa361078a7b8c750492facc077e1b379c0a",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "get_default",
+        "source": "28274b8976150062e806c771694094433223d464",
+        "graph": "927f003e48339ec72df9d8a3c2a4d069ce4f997d",
+        "split": "reserved"
+      },
+      {
+        "group": "dicts",
+        "name": "items_iteration",
+        "source": "2f467f661301ad9e2258fb5b096a86d056603a92",
+        "graph": "ce2ae7ef5b1280116a86a629274dc18ad70250ea",
+        "split": "reserved"
+      },
+      {
+        "group": "mro",
+        "name": "base_from_function_call",
+        "source": "3fa7485f2d0e5d5a09f2fa6b600694eb1517b7e3",
+        "graph": "cc2af50e4a139a23ade6a007e6ead9804df18fbf",
+        "split": "reserved"
+      },
+      {
+        "group": "classes",
+        "name": "new_returns_other_class",
+        "source": "9672e7954f91cb6769c639ac680f055a4636c70f",
+        "graph": "c2d125f6a3612153d6af64f6662e19c8b9e5b65c",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "new_shared_by_subclasses",
+        "source": "80a0f51818e66d8889efc3b01a29fec0f7f619dc",
+        "graph": "d167beb87285671abb8160886f09c0f1e04d3fb0",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "new_without_init",
+        "source": "cc4808ed4e646b988d516cb5a016ce68b78356be",
+        "graph": "68ef3dc19450261ec837b42f534006f778ee897a",
+        "split": "initial"
+      },
+      {
+        "group": "classes",
+        "name": "classmethod_alternative_constructor",
+        "source": "890e8672624df26f438c05d96d92228c328f9d56",
+        "graph": "5995417242f1bbc1eba91968624f78b927abdd6c",
+        "split": "initial"
+      }
+    ]
+  },
+  "joern": {
+    "repo": "joernio/joern",
+    "commit": "f6a27cb800470afc0d7714dbf956fbf65c80e926",
+    "path": "joern-cli/frontends/pysrc2cpg/src/test/scala/io/joern/pysrc2cpg/dataflow/DataFlowTests.scala",
+    "blob": "e1e3f2fdb03190a079c8133fd4710709a2836a3b",
+    "cases": {
+      "default": [
+        0,
+        1,
+        2,
+        3,
+        13,
+        14,
+        15,
+        18,
+        20
+      ],
+      "no-cross": [
+        54,
+        55
+      ]
+    }
+  }
+}
