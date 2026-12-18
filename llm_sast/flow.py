@@ -62,6 +62,8 @@ class ProjectFlow(Heap, Dispatch):
         self.context = ()
         self.functions = {}
         self.methods = {}
+        self.slots = {}
+        self.preview_initializers = set()
         self.accessors = {}
         self.orders = {}
         self.defining = {}
@@ -147,7 +149,7 @@ class ProjectFlow(Heap, Dispatch):
             for param in (*params.posonlyargs, *params.args, *params.kwonlyargs):
                 local[param.arg] = UNKNOWN
                 if caller is None and param.arg == "self":
-                    local[param.arg] = self.allocate(local, param, "object", {})
+                    local[param.arg] = self.preview_receiver(function, param, local)
                 elif (caller is None and param.annotation is not None
                       and mapping_parameter(param.annotation, self.aliases[path], self.functions[path],
                                             self.globals[path])):
@@ -321,7 +323,8 @@ class ProjectFlow(Heap, Dispatch):
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for _, default in self.default_arguments(stmt.args):
                 env[default] = self.expr(path, default, env)
-            self.invoke(path, stmt, [], {})
+            if stmt not in self.defining:
+                self.invoke(path, stmt, [], {})
         elif isinstance(stmt, ast.ClassDef):
             local = self.fork(env)
             self.block(path, stmt.body, local, [])
@@ -334,6 +337,11 @@ class ProjectFlow(Heap, Dispatch):
                     declared.update(n.id for n in targets if isinstance(n, ast.Name))
             fields = {k: local[k] for k in declared if k in local}
             env[stmt] = self.allocate(env, stmt, "class", fields, (path, stmt))
+            # Class attributes and default values must exist before methods
+            # are analyzed as possible standalone entry points.
+            for member in stmt.body:
+                if member in self.defining:
+                    self.invoke(path, member, [], {})
         elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             if stmt.value is None:
                 return

@@ -153,3 +153,11 @@ Median times were 15.16 ms for 100 loops, 1.54 ms for 100 aliased fields, 9.74 m
 ## 2.0 milestone 17 - independent labels
 
 [Previous CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50301268560) passed. The [independent evaluation](datasets/README.md#external-call-and-literal-flow-labels) scored 45/64 named local edges with no extras and matched 7/9 positive Joern flows and 2/2 negative controls. The engine and VSIX remain unchanged. All 625 local tests, privacy, packaging, syntax, SDK checks, 76 prior labels and 563 prior project observations passed their routine checks. The earlier release holds remain. Medians were 15.53 ms for 100 loops, 1.58 ms for 100 aliased fields, 9.55 ms for 100 polymorphic calls and 8.45 ms for 500 pre-parsed modules.
+
+## 2.0 milestone 18 - opaque constructors
+
+[Dataset CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50309165905) passed. Ellipsis-only initializers can write any valid slot, including inherited storage. Open layouts keep a wildcard. Argument positions and names alone cannot identify a field. An unimplemented allocator needs an instance return hint or concrete initialization. Treating every stub as an instance introduced an extra Pysa alert in development. Methods without call sites now get isolated previews using simple default initialization where available. Required arguments, allocator stubs without evidence and arbitrary initialization callbacks remain uncertain.
+
+Local checks passed with 650 tests, privacy and package checks, Windows desktop diagnostics, fixes and refresh, all SDK cases and the 76 previous labels. All 563 earlier project observations were unchanged. Development PyCG coverage rose from 45 to 47 of 64 local edges with no extra edges. Joern rose from 7 to 9 of 9 positive flows, with both separate negative controls still clear. These are synthetic checks. The release holds remain.
+
+Medians were 15.23 ms for 100 loops, 1.52 ms for 100 aliased fields, 9.58 ms for 100 polymorphic calls and 8.28 ms for 500 pre-parsed modules. VSIX SHA-256 is `a76aac7ba0a770449b43d3c9d1950ff137ccc6c568c8b083bc148e7f90a2c82d`.

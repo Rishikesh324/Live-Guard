@@ -3,7 +3,7 @@ import ast
 from dataclasses import replace
 
 from llm_sast.control import LimitReached
-from llm_sast.heap import ANY, State
+from llm_sast.heap import ANY, MAX_FIELDS, State
 from llm_sast.utils import get_attribute_chain
 from llm_sast.values import FIXED, UNKNOWN, Value, join
 
@@ -17,12 +17,53 @@ def opaque_body(function):
             and isinstance(body[0].value, ast.Constant) and body[0].value.value is Ellipsis)
 
 
+def direct_slots(cls):
+    """A literal layout is useful only when Python cannot add arbitrary fields."""
+    if cls.keywords or cls.decorator_list:
+        return None
+    layout = None
+    for member in cls.body:
+        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if member.name in {"__getattribute__", "__getattr__", "__setattr__", "__delattr__"}:
+                return None
+            continue
+        if isinstance(member, (ast.Pass, ast.Expr)):
+            continue
+        if not isinstance(member, (ast.Assign, ast.AnnAssign)):
+            return None
+        targets = member.targets if isinstance(member, ast.Assign) else [member.target]
+        if not all(isinstance(t, ast.Name) for t in targets):
+            return None
+        if not any(t.id == "__slots__" for t in targets):
+            continue
+        if layout is not None or len(targets) != 1:
+            return None
+        value = member.value
+        items = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+        if len(items) > MAX_FIELDS:
+            return None
+        layout = []
+        for item in items:
+            if not isinstance(item, ast.Constant) or not isinstance(item.value, str):
+                return None
+            name = item.value
+            if name == "__weakref__":
+                continue
+            if not name.isidentifier() or name.startswith("__"):
+                return None
+            layout.append(name)
+    return tuple(layout) if layout is not None else None
+
+
 class Dispatch:
     def index_methods(self, path, cls):
         self.methods[cls] = {}
+        self.slots[cls] = direct_slots(cls)
         for member in cls.body:
             if not isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
+            if member.name == "__init__" and self.simple_initializer(member):
+                self.preview_initializers.add(member)
             self.defining[member] = (path, cls)
             self.selectors.add(member.name)
             for decorator in member.decorator_list:
@@ -148,21 +189,26 @@ class Dispatch:
         receiver = parent[1] if parent else self.expr(path, node.func.value, env) if method else UNKNOWN
         resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
         target = None
+        callee = None
         if receiver.refs and any(r.owner for r in receiver.refs):
-            target = (self.bindings(receiver, method, env, parent[0]) if parent
-                      else self.method_value(env, receiver, method))
+            if parent:
+                target = self.bindings(receiver, method, env, parent[0])
+            elif method == "__class__":
+                callee = self.attribute(env, receiver, method, node.func)
+            else:
+                target = self.method_value(env, receiver, method)
         elif isinstance(node.func, ast.Name) and name in env:
             callee = env[name]
+        elif isinstance(node.func, (ast.Call, ast.Subscript)):
+            callee = self.expr(path, node.func, env)
+        if callee is not None:
             if callee.targets:
                 target = callee
             elif callee.refs and all(r.kind == "class" for r in callee.refs):
-                if len(callee.refs) == 1:
-                    resolved = callee.refs[0].owner
+                choices = tuple((*r.owner, None) for r in callee.refs)
+                target = Value(targets=choices, uncertain=callee.uncertain)
             elif callee.refs:
                 target = self.bindings(callee, "__call__", env)
-        elif isinstance(node.func, (ast.Call, ast.Subscript)):
-            callee = self.expr(path, node.func, env)
-            target = callee if callee.targets else self.bindings(callee, "__call__", env)
         return method, parent, receiver, resolved, target
 
     def method_value(self, env, receiver, name):
@@ -214,7 +260,9 @@ class Dispatch:
         for path, method, ref in target.targets:
             local = self.fork(env) if fork else env
             bound = [Value(fixed=True, refs=(ref,))] if ref else []
-            if ref and method.name == "__init__":
+            if isinstance(method, ast.ClassDef):
+                result = self.construct((path, method), node, args, keywords, local)
+            elif ref and method.name == "__init__":
                 result = self.initialize((path, method), bound[0], args, keywords, local, node)
             else:
                 result = self.invoke(path, method, [*bound, *args], keywords, local, node)
@@ -303,13 +351,90 @@ class Dispatch:
                 return start, self.expr(path, expr.args[1], env)
         return None
 
+    def preview_receiver(self, function, param, env):
+        """Model an ordinary default instance in a private method preview."""
+        owner = self.defining.get(function)
+        if not owner or function.name in {"__init__", "__new__"} or function.decorator_list:
+            return self.allocate(env, param, "object", {})
+        init = self.lookup(owner, "__init__")
+        if self.lookup(owner, "__new__") or (init and init[1] not in self.preview_initializers):
+            # Without a default instance, keep the open receiver used for
+            # standalone methods. Real call sites still dispatch normally.
+            return self.allocate(env, param, "object", {})
+        receiver = self.allocate(env, param, "object", {}, owner)
+        if init:
+            self.invoke(*init, [receiver], {}, env, param)
+        return receiver
+
+    @staticmethod
+    def simple_initializer(function):
+        # Never re-enter a preview through an initializer callback.
+        args = function.args
+        positional = [*args.posonlyargs, *args.args]
+        if (not positional or function.decorator_list or len(positional) > 1 + len(args.defaults)
+                or None in args.kw_defaults):
+            return False
+        for stmt in function.body:
+            if isinstance(stmt, ast.Pass) or (isinstance(stmt, ast.Expr)
+                                             and isinstance(stmt.value, ast.Constant)
+                                             and isinstance(stmt.value.value, str)):
+                continue
+            if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
+                target = stmt.targets[0]
+            elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+                target = stmt.target
+            else:
+                return False
+            if (not isinstance(target, ast.Attribute) or not isinstance(target.value, ast.Name)
+                    or target.value.id != positional[0].arg):
+                return False
+            if any(isinstance(n, ast.Name) and n.id == positional[0].arg for n in ast.walk(stmt.value)):
+                return False
+        return True
+
+    def closed_layout(self, owner):
+        slots = set()
+        for path, cls in self.hierarchy(owner):
+            layout = self.slots[cls]
+            if layout is None:
+                return None
+            self.charge(len(layout) + len(cls.bases))
+            slots.update(layout)
+            if len(slots) > MAX_FIELDS:
+                raise LimitReached
+            for base in cls.bases:
+                name = get_attribute_chain(base)
+                if name == "object" and name not in self.shadowed[path] and name not in self.globals[path]:
+                    continue
+                target = self.resolve(path, name)
+                if not target or not isinstance(target[1], ast.ClassDef):
+                    return None
+        return tuple(sorted(slots))
+
+    def opaque_writes(self, target, receiver, actual, named, env):
+        path, function = target
+        params = function.args
+        supplied = {p.arg for p in (*params.posonlyargs, *params.args)[:1 + len(actual)]}
+        inputs = [*actual, *named.values()]
+        for param, default in self.default_arguments(params):
+            if param.arg not in supplied and param.arg not in named:
+                saved = env.get(default, self.globals[path].get(default, UNKNOWN))
+                inputs.append(self.import_value(path, saved, env))
+        if not inputs:
+            return
+        possible = join(inputs)
+        for ref in receiver.refs:
+            slots = self.closed_layout(ref.owner) if ref.owner else None
+            # No field-to-argument correspondence is implied by matching names.
+            # A stub might leave a value set by an earlier allocator untouched.
+            weak = Value(refs=(ref,), uncertain=True)
+            for name in (ANY,) if slots is None else slots:
+                self.write(env, weak, name, possible)
+
     def initialize(self, target, receiver, actual, named, env, node):
         path, function = target
         if opaque_body(function):
-            # An initializer stub has an existing receiver but no field mapping.
-            # Preserve possible writes. A concrete pass never takes this path.
-            if actual or named:
-                self.write(env, receiver, ANY, join((*actual, *named.values())))
+            self.opaque_writes(target, receiver, actual, named, env)
             return FIXED
         return self.invoke(path, function, [receiver, *actual], named, env, node)
 
@@ -317,7 +442,20 @@ class Dispatch:
         _, cls = owner
         init = self.lookup(owner, "__init__")
         factory = self.lookup(owner, "__new__")
-        if factory:
+        if factory and opaque_body(factory[1]):
+            # Unlike __init__, an allocator has no pre-existing receiver.
+            # Require evidence of an instance result before modeling storage.
+            annotation = factory[1].returns
+            hint = (annotation.value if isinstance(annotation, ast.Constant)
+                    else get_attribute_chain(annotation) if annotation is not None else None)
+            if annotation is not None:
+                if hint not in {cls.name, "Self", "typing.Self", "typing_extensions.Self"}:
+                    return UNKNOWN
+            elif not init or opaque_body(init[1]):
+                return UNKNOWN
+            instance = self.allocate(env, node, "object", {}, owner)
+            self.opaque_writes(factory, instance, actual, named, env)
+        elif factory:
             # A custom allocator may return an unrelated object or None.
             # Never invent an instance by copying all constructor arguments.
             typ = self.class_value(owner, env)
