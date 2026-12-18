@@ -20,6 +20,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 12 | 545 | 39 | 1.16 | 8.71 | Freeze six new Pysa groups, verify prediction hashes and audit origin positions separately from scoring. |
 | 13 | 555 | 39 | 0.95 | 7.31 | Preserve call and augmented-assignment order and check 300 generated list-edit sequences. |
 | 14 | 567 | 39 | 0.96 | 7.28 | Reconstruct Pysa issue paths and record separate evidence for all 31 direct-position disagreements. |
+| 15 | 584 | 39 | 0.95 | 7.36 | Preserve sequence and comprehension fields, separate type metadata and enforce per-observation regression checks. |
 
 ## 1.6.0 candidate
 

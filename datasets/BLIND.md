@@ -111,3 +111,9 @@ Run `python -B datasets/pysa_review.py` or pass `--cache-dir tmp` with the three
 | Ellipsis constructor with a separate custom model | 1 | Unknown implementation. Retain uncertainty without guessing from parameter names. |
 
 The latter categories use manual review plus [independently authored CPython examples](../tests/test_pysa_review.py). They demonstrate language behavior, not execution of the downloaded programs. The [Pysa module snapshots](https://github.com/meta/pyre-check/tree/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration) are an upstream analyzer's expectations. None of these categories changes scoring or the release comparison.
+
+## Precision regression checks
+
+The three `*-precision.json` reports are unchanged copies of the corresponding `*-current.json` reports from 8fa2008. Run `python -B datasets/compare.py --guard` to reject any newly incorrect observation relative to those snapshots, including substitutions that preserve aggregate error counts. Reproduce current reports from upstream inputs before running the guard. The stricter historical release requirement still uses its original reference builds.
+
+Milestone 15 corrected two initial Pysa negatives and one transfer negative. All earlier correct observations remained correct. The changes distinguish positions in repeated sequences, preserve the separate fields of a comprehension element and keep ordinary type metadata separate from scalar input. Comprehensions still approximate zero or more iterations. None of these repeat measurements estimates accuracy on unseen projects.

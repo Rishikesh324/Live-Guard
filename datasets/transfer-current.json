@@ -1,7 +1,7 @@
 {
   "split": "transfer",
   "manifest_sha256": "f7562c74ddbbddd55d5eeefc0e8243312af9cdf1ea35191248a02b44e2f51c42",
-  "predictions_sha256": "13c218d96a8e5155dd2288a1f93799e4e8e26c13f771a7511c3aa378d5100be1",
+  "predictions_sha256": "eaee37230959db6eac263dd289602b5366be207fa43c50de1792cfad9bd3dd1c",
   "results": {
     "meta/pyre-check": {
       "projects": 6,
@@ -9,13 +9,13 @@
       "files_without_probes": 1,
       "other_issue_positions": 26,
       "tp": 7,
-      "fp": 7,
+      "fp": 6,
       "fn": 5,
-      "tn": 13,
+      "tn": 14,
       "labels_sha256": "7a7440a55bcc73dfe8d032a3b772b6c0c866def84c5b45dbb4a9711796f4fd3d",
-      "precision": 0.5,
+      "precision": 0.5385,
       "recall": 0.5833,
-      "f1": 0.5385,
+      "f1": 0.56,
       "mismatches": {
         "56b20b51edb337fbdd7ab49ef34d025ce5d829bbf34fb810a56e417abcac3270": "fp",
         "1b583801432213f2e5e7b598115bb2678a14230e4234f96b98e8df22c16af066": "fn",
@@ -27,7 +27,6 @@
         "e880a81c10369b3f8d1907d8ce4f027d4166c2b5e95381f13c091dd7f16fbec4": "fn",
         "c1f0398a992c1ce5c203bc55c965e69875c274170577df73e48717294bfe0cf6": "fn",
         "ceeaaeacd25f7e264d7047ffb85fa2d3fe11e09fe9bcd70b98fcd7b9b8ac367a": "fn",
-        "cf95a9e6e8332617106cc03cbf448de16ca3ee1e2403fa3b0c8fe7770ccc5506": "fp",
         "47a45ac48380b294c584a499d996c325e77d3f38e408afd88ed322ec0cbb22c7": "fp"
       }
     }

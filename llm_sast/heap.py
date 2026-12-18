@@ -283,6 +283,44 @@ class Heap:
             result[key] = join((result[key], item)) if key is ANY and key in result else item
         return State(result)
 
+    def sequence_result(self, env, node, left, right, *, inplace=False):
+        """Model shallow sequence operations, bounded even for huge multipliers."""
+        def is_sequence(value):
+            return value.refs and not value.uncertain and all(r.kind == "list" for r in value.refs)
+
+        if isinstance(node.op, ast.Add) and is_sequence(left) and is_sequence(right):
+            first, second = self.snapshot(env, left), self.snapshot(env, right)
+            if (first.length is None or second.length is None
+                    or first.length + second.length > MAX_FIELDS):
+                state = State({ANY: join((first.read(ANY), second.read(ANY)))})
+            else:
+                items = [part.read(i) for part in (first, second) for i in range(part.length)]
+                state = State(dict(enumerate(items)), len(items))
+        elif isinstance(node.op, ast.Mult) and (is_sequence(left) or (not inplace and is_sequence(right))):
+            count_expr = node.value if inplace else node.right
+            if not is_sequence(left):
+                left, right = right, left
+                count_expr = node.left
+            count = key_of(count_expr)
+            part = self.snapshot(env, left)
+            if (isinstance(count, int) and count <= 0) or part.length == 0:
+                state = State({}, 0)
+            elif not isinstance(count, int) or part.length is None or count > MAX_FIELDS // part.length:
+                state = State({ANY: part.read(ANY)})
+            else:
+                items = [part.read(i) for i in range(part.length)] * count
+                state = State(dict(enumerate(items)), len(items))
+        else:
+            return None
+        if not inplace:
+            return self.allocate(env, node, "list", state)
+        for ref in left.refs:
+            original = env[ref]
+            weak = len(left.refs) > 1 or original.summary
+            env[ref] = merge_state(original, state) if weak else state
+            self.charge(len(state.fields))
+        return left
+
     def sequence(self, env, ref):
         state = env[ref]
         self.charge(len(state.fields))

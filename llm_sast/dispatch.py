@@ -178,6 +178,14 @@ class Dispatch:
                 values.append(self.bindings(single, name, env))
         return join(values)
 
+    def runtime_type(self, env, value):
+        # Metadata has no scalar payload. Known classes still own shared fields.
+        choices = [self.class_value(ref.owner, env) if ref.owner and ref.kind == "object" else UNKNOWN
+                   for ref in value.refs]
+        if not choices or value.uncertain:
+            choices.append(UNKNOWN)
+        return join(choices)
+
     def attribute(self, env, receiver, name, node, default=UNKNOWN):
         if name == "__dict__" and all(r.kind == "object" for r in receiver.refs):
             return receiver
@@ -191,6 +199,8 @@ class Dispatch:
             method = self.method_value(env, receiver, name)
             if method.targets:
                 return method
+        if name == "__class__" and not any(name in env[r].fields for r in receiver.refs):
+            return self.runtime_type(env, receiver)
         return self.read(env, receiver, name, default)
 
     def dispatch(self, target, args, keywords, env, node):

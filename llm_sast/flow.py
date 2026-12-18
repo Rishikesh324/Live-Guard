@@ -9,7 +9,7 @@ from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join
 from llm_sast.dispatch import Dispatch
-from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice
+from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
 from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
 
@@ -355,6 +355,8 @@ class ProjectFlow(Heap, Dispatch):
                 if kinds == {"list"} and isinstance(stmt.op, ast.Add):
                     self.operation(env, path, stmt, old, "extend", [value], {})
                     value = old
+                elif kinds == {"list"} and isinstance(stmt.op, ast.Mult) and not old.uncertain:
+                    value = self.sequence_result(env, stmt, old, value, inplace=True)
                 elif kinds == {"dict"} and isinstance(stmt.op, ast.BitOr):
                     self.operation(env, path, stmt, old, "update", [value], {})
                     value = old
@@ -473,6 +475,13 @@ class ProjectFlow(Heap, Dispatch):
             env.clear()
             env.update(merged)
             return result
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mult)):
+            left = self.expr(path, node.left, env)
+            right = self.expr(path, node.right, env)
+            result = self.sequence_result(env, node, left, right)
+            if result is not None:
+                return result
+            return join((self.contents(env, left), self.contents(env, right)))
         if isinstance(node, (ast.List, ast.Tuple)):
             items = [self.expr(path, n, env).at(path, node.lineno) for n in node.elts]
             if any(item.proof == ("prompt_scanner",) for item in items):
@@ -489,7 +498,20 @@ class ProjectFlow(Heap, Dispatch):
                     scope, _ = split_guard(condition, scope, self.shadowed[path])
             if isinstance(node, ast.DictComp):
                 return join(self.contents(scope, self.expr(path, child, scope)) for child in (node.key, node.value))
-            return self.contents(scope, self.expr(path, node.elt, scope))
+            element = self.expr(path, node.elt, scope)
+            if isinstance(node, ast.ListComp):
+                # A comprehension may run zero or many times. Its local names
+                # stay in scope, but reachable cells and possible effects escape.
+                self.charge(len(scope))
+                for ref, state in scope.items():
+                    if isinstance(ref, Site) and env.get(ref) is not state:
+                        self.charge(len(state.fields))
+                        if ref in env:
+                            env[ref] = merge_state(env[ref], state)
+                        else:
+                            env[ref] = replace(state, summary=True)
+                return self.allocate(env, node, "list", {ANY: element})
+            return self.contents(scope, element)
         if isinstance(node, ast.Subscript):
             owner = self.expr(path, node.value, env)
             offset = self.expr(path, node.slice, env)
@@ -500,6 +522,8 @@ class ProjectFlow(Heap, Dispatch):
             owner = self.expr(path, node.value, env)
             if owner.refs:
                 return self.attribute(env, owner, node.attr, node)
+            if node.attr == "__class__":
+                return self.runtime_type(env, owner)
             symbol = self.resolve(path, get_attribute_chain(node))
             if symbol and isinstance(symbol[1], ast.ClassDef):
                 return self.class_value(symbol, env)
@@ -583,6 +607,8 @@ class ProjectFlow(Heap, Dispatch):
             return result.at(path, line)
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
+        if qualified == "type" and len(args) == 1 and not keywords and name not in env:
+            return self.runtime_type(env, args[0])
         if qualified == "collections.namedtuple" and len(node.args) >= 2:
             fields = node.args[1]
             names = ()

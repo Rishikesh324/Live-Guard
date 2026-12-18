@@ -37,10 +37,21 @@ def compare(before, after):
     return outcomes
 
 
-def paired(prefix, version="after"):
+def paired(prefix, version="after", *, reference="before"):
     def read(suffix):
         return json.loads((HERE / f"{prefix}-{suffix}.json").read_text(encoding="utf8"))
-    return compare(read("before"), read(version))
+    return compare(read(reference), read(version))
+
+
+def require_no_new_errors():
+    """Reject substitutions even if an equal number of errors disappeared."""
+    failed = False
+    for suite in ("blind", "confirmation", "transfer"):
+        for repo, delta in paired(suite, "current", reference="precision").items():
+            print(suite, repo, "corrected", delta["corrected"], "introduced", delta["introduced"])
+            failed |= bool(delta["introduced"])
+    if failed:
+        raise SystemExit("New observation errors relative to the precision baseline")
 
 
 if __name__ == "__main__":
@@ -48,7 +59,12 @@ if __name__ == "__main__":
     parser.add_argument("--release", action="store_true",
                         help="Fail when either error count increases in any comparison")
     parser.add_argument("--first", action="store_true", help="Show the original frozen comparison")
+    parser.add_argument("--guard", action="store_true", help="Reject new individual errors since 8fa2008")
     args = parser.parse_args()
+    if args.guard:
+        require_no_new_errors()
+        if not (args.release or args.first):
+            raise SystemExit(0)
     failed = False
     for suite in ("blind", "confirmation", "transfer"):
         for repo, difference in paired(suite, "after" if args.first else "current").items():

@@ -135,3 +135,9 @@ The 555 local tests include 300 generated sequences of 25 list operations checke
 [Prior CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50229368222) passed. The [review](datasets/BLIND.md#independent-review-of-the-8fa2008-disagreements) found 11 upstream paths to reported sinks and nine cases consistent with copied or shared Python state. The remaining observations include precision defects, unreachable operations and unknown model behavior. No evidence was used to remove labels or suppress alerts. Review coverage is now checked in CI.
 
 The unchanged package, all 567 local tests, report privacy checks, 76 earlier labels, nine SDK samples and three frozen project reports passed. Medians were 14.77 ms for 100 loops, 1.47 ms for 100 aliased fields, 9.20 ms for 100 polymorphic calls and 7.93 ms for 500 pre-parsed modules. The strict comparison remains blocked on two Pysa groups.
+
+## 2.0 milestone 15 - sequence and type precision
+
+[Review CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50299501009) passed. Thirteen new tests failed on the previous engine. Bounded list arithmetic now retains positions and shallow aliases. Large or unknown repeat counts use an element summary. Comprehensions track field shapes and merge potential side effects. Runtime type metadata can resolve local shared fields. Arbitrary metaclasses and custom operators remain approximate.
+
+All 584 tests, syntax checks, package and privacy validation, Windows desktop verification, nine SDK cases and 76 earlier labels passed. The [new guard](datasets/BLIND.md#precision-regression-checks) found three fewer Pysa false positives and no new errors. The original release comparison remains blocked. Medians were 15.30 ms for 100 loops, 1.55 ms for 100 aliased fields, 9.45 ms for 100 polymorphic calls and 8.23 ms for 500 pre-parsed modules.

@@ -157,3 +157,22 @@ def test_audit_cannot_relabel_or_guess_the_origin_column():
     ambiguous = {}
     blind.predict({path: case[path] + " + _test_source()"}, origins=ambiguous)
     assert ambiguous == {}
+
+def test_precision_guard_rejects_substituted_errors_even_when_totals_match(monkeypatch):
+    from datasets import compare
+    original = json.loads((blind.HERE / "blind-precision.json").read_text(encoding="utf8"))
+    changed = json.loads(json.dumps(original))
+    row = changed["results"]["meta/pyre-check"]["mismatches"]
+    for kind in ("fn", "fp"):
+        key = next(k for k, v in row.items() if v == kind)
+        row[blind.digest("another " + kind)] = row.pop(key)
+    delta = compare.compare(original, changed)
+    assert not delta["meta/pyre-check"]["regression"]
+    monkeypatch.setattr(compare, "paired", lambda *args, **kwargs: delta)
+    with pytest.raises(SystemExit, match="New observation"):
+        compare.require_no_new_errors()
+
+
+def test_current_reports_keep_every_correct_observation_from_precision_baseline():
+    from datasets.compare import require_no_new_errors
+    require_no_new_errors()
