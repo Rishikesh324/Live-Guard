@@ -140,6 +140,44 @@ class Dispatch:
             targets.append((path, member, bound))
         return Value(targets=tuple(dict.fromkeys(targets)), uncertain=uncertain)
 
+    def resolve_callee(self, path, node, name, env):
+        """Resolve a member, bound callback, local function or class before argument effects."""
+        method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+        parent = self.super_target(path, node.func.value, env) if method else None
+        receiver = parent[1] if parent else self.expr(path, node.func.value, env) if method else UNKNOWN
+        resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
+        target = None
+        if receiver.refs and any(r.owner for r in receiver.refs):
+            target = (self.bindings(receiver, method, env, parent[0]) if parent
+                      else self.method_value(env, receiver, method))
+        elif isinstance(node.func, ast.Name) and name in env:
+            callee = env[name]
+            if callee.targets:
+                target = callee
+            elif callee.refs and all(r.kind == "class" for r in callee.refs):
+                if len(callee.refs) == 1:
+                    resolved = callee.refs[0].owner
+            elif callee.refs:
+                target = self.bindings(callee, "__call__", env)
+        elif isinstance(node.func, (ast.Call, ast.Subscript)):
+            callee = self.expr(path, node.func, env)
+            target = callee if callee.targets else self.bindings(callee, "__call__", env)
+        return method, parent, receiver, resolved, target
+
+    def method_value(self, env, receiver, name):
+        # A field on one instance must not shadow a method on every path.
+        if not any(name in env[r].fields for r in receiver.refs):
+            return self.bindings(receiver, name, env)
+        values = [UNKNOWN] if receiver.uncertain else []
+        for ref in receiver.refs:
+            state = env[ref]
+            single = Value(refs=(ref,), fixed=True)
+            if name in state.fields:
+                values.append(state.read(name))
+            if name not in state.fields or name in state.optional:
+                values.append(self.bindings(single, name, env))
+        return join(values)
+
     def attribute(self, env, receiver, name, node, default=UNKNOWN):
         if name == "__dict__" and all(r.kind == "object" for r in receiver.refs):
             return receiver
@@ -150,10 +188,9 @@ class Dispatch:
                     fallback = self.read(env, receiver, name, default)
                     return join((fallback, self.dispatch(getter, [], {}, env, node)))
                 return self.dispatch(getter, [], {}, env, node)
-            if not any(name in env[r].fields for r in receiver.refs):
-                method = self.bindings(receiver, name, env)
-                if method.targets:
-                    return method
+            method = self.method_value(env, receiver, name)
+            if method.targets:
+                return method
         return self.read(env, receiver, name, default)
 
     def dispatch(self, target, args, keywords, env, node):

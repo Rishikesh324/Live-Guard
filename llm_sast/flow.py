@@ -341,6 +341,9 @@ class ProjectFlow(Heap, Dispatch):
                 for element, item in zip(target.elts, items):
                     self.bind(element, item, env, path)
                 return
+            location = None
+            if isinstance(stmt, ast.AugAssign):
+                old, location = self.load_target(path, target, env)
             value = self.expr(path, stmt.value, env).at(path, stmt.lineno)
             if (isinstance(stmt.value, ast.Name) and value.proof
                     and value.proof[0] in {"scanners", "verdict"}):
@@ -348,18 +351,18 @@ class ProjectFlow(Heap, Dispatch):
                 value = replace(value, proof=())
                 env[stmt.value.id] = value
             if isinstance(stmt, ast.AugAssign):
-                old = self.expr(path, target, env)
                 kinds = {r.kind for r in old.refs}
                 if kinds == {"list"} and isinstance(stmt.op, ast.Add):
                     self.operation(env, path, stmt, old, "extend", [value], {})
-                    return
-                if kinds == {"dict"} and isinstance(stmt.op, ast.BitOr):
+                    value = old
+                elif kinds == {"dict"} and isinstance(stmt.op, ast.BitOr):
                     self.operation(env, path, stmt, old, "update", [value], {})
-                    return
-                value = join([old, value]).at(path, stmt.lineno)
+                    value = old
+                else:
+                    value = join([old, value]).at(path, stmt.lineno)
             for target in targets:
                 if not paired_result(target, value, env):
-                    self.bind(target, value, env, path)
+                    self.bind(target, value, env, path, location)
         elif isinstance(stmt, ast.Delete):
             for item in stmt.targets:
                 if isinstance(item, ast.Name):
@@ -383,14 +386,34 @@ class ProjectFlow(Heap, Dispatch):
         elif isinstance(stmt, ast.Expr):
             self.expr(path, stmt.value, env)
 
-    def bind(self, target, value, env, path=""):
+    def load_target(self, path, target, env):
+        """Capture an augmented assignment's location once, before its RHS."""
+        if isinstance(target, ast.Attribute):
+            owner = self.expr(path, target.value, env)
+            current = self.attribute(env, owner, target.attr, target) if owner.refs else owner
+            return current, (owner, None)
+        if isinstance(target, ast.Subscript):
+            owner = self.expr(path, target.value, env)
+            offset = self.expr(path, target.slice, env)
+            return self.subscript(env, owner, offset, target), (owner, offset)
+        return self.expr(path, target, env), None
+
+    def subscript(self, env, owner, offset, node):
+        result = self.index_call(env, owner, "__getitem__", node, [offset])
+        if result is not None:
+            return result
+        if isinstance(node.slice, ast.Slice) and owner.refs:
+            return self.slice_read(env, owner, node)
+        return self.read(env, owner, key_of(node.slice))
+
+    def bind(self, target, value, env, path="", location=None):
         if isinstance(target, ast.Name):
             env[target.id] = value
         elif isinstance(target, (ast.Subscript, ast.Attribute)):
-            owner = self.expr(path, target.value, env)
+            owner = location[0] if location else self.expr(path, target.value, env)
             key = target.attr if isinstance(target, ast.Attribute) else key_of(target.slice)
             if isinstance(target, ast.Subscript):
-                offset = self.expr(path, target.slice, env)
+                offset = location[1] if location else self.expr(path, target.slice, env)
                 if self.index_call(env, owner, "__setitem__", target, [offset, value]) is not None:
                     return
             if owner.refs:
@@ -470,12 +493,7 @@ class ProjectFlow(Heap, Dispatch):
         if isinstance(node, ast.Subscript):
             owner = self.expr(path, node.value, env)
             offset = self.expr(path, node.slice, env)
-            result = self.index_call(env, owner, "__getitem__", node, [offset])
-            if result is not None:
-                return result
-            if isinstance(node.slice, ast.Slice) and owner.refs:
-                return self.slice_read(env, owner, node)
-            return self.read(env, owner, key_of(node.slice))
+            return self.subscript(env, owner, offset, node)
         if isinstance(node, ast.Attribute):
             if canonical(get_attribute_chain(node), self.aliases[path], env) in SOURCES:
                 return Value(external=((path, node.lineno),))
@@ -521,6 +539,11 @@ class ProjectFlow(Heap, Dispatch):
         name = get_attribute_chain(node.func)
         facts = self.facts[path]
         line = node.lineno
+        # The receiver and callable are captured before evaluating arguments.
+        # Mutations to that object remain visible even if its name is rebound.
+        qualified = canonical(name, self.aliases[path], env)
+        factory = env.get(name)
+        method, parent, receiver, resolved, target = self.resolve_callee(path, node, name, env)
         args = [self.expr(path, child, env) for child in node.args]
         keywords = {}
         for kw in node.keywords:
@@ -532,9 +555,6 @@ class ProjectFlow(Heap, Dispatch):
                     keywords[None] = fields[ANY]
             else:
                 keywords[kw.arg] = arg
-        method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
-        parent = self.super_target(path, node.func.value, env) if method else None
-        receiver = parent[1] if parent else self.expr(path, node.func.value, env) if method else UNKNOWN
         if method == "__new__" and (parent or name == "object.__new__"):
             if not args:
                 return UNKNOWN
@@ -546,27 +566,8 @@ class ProjectFlow(Heap, Dispatch):
                         return self.invoke(*allocator, args, keywords, env, node)
                 return self.allocate(env, node, "object", {}, owner)
             return UNKNOWN
-        resolved = self.resolve(path, name) if name.partition(".")[0] not in env else None
-        target = None
-        if receiver.refs and any(r.owner for r in receiver.refs):
-            if not parent and any(method in env[r].fields for r in receiver.refs):
-                target = self.read(env, receiver, method)
-            else:
-                target = self.bindings(receiver, method, env, parent[0] if parent else None)
-            if parent and method == "__init__" and not target.targets:
-                return FIXED
-        elif isinstance(node.func, ast.Name) and name in env:
-            callee = env[name]
-            if callee.targets:
-                target = callee
-            elif callee.refs and all(r.kind == "class" for r in callee.refs):
-                if len(callee.refs) == 1:
-                    resolved = callee.refs[0].owner
-            elif callee.refs:
-                target = self.bindings(callee, "__call__", env)
-        elif isinstance(node.func, (ast.Call, ast.Subscript)):
-            callee = self.expr(path, node.func, env)
-            target = callee if callee.targets else self.bindings(callee, "__call__", env)
+        if parent and method == "__init__" and target is not None and not target.targets:
+            return FIXED
         if target and target.targets:
             result = self.dispatch(target, [v.at(path, line) for v in args],
                                    {ANY if k is None else k: v.at(path, line) for k, v in keywords.items()},
@@ -580,7 +581,6 @@ class ProjectFlow(Heap, Dispatch):
                 return self.construct(resolved, node, actual, named, env)
             result = self.invoke(target_path, function, actual, named, env, node)
             return result.at(path, line)
-        qualified = canonical(name, self.aliases[path], env)
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
         if qualified == "collections.namedtuple" and len(node.args) >= 2:
@@ -593,7 +593,6 @@ class ProjectFlow(Heap, Dispatch):
             if names and all(names):
                 self.charge(len(names))
                 return Value(proof=("record_type", names))
-        factory = env.get(name)
         if factory and factory.proof and factory.proof[0] == "record_type":
             columns = factory.proof[1]
             fields = dict(zip(columns, args))

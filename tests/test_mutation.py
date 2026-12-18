@@ -167,3 +167,97 @@ def test_exact_slice_unpack_keeps_distinct_fields():
     source = "rows=['unused',input(),'fixed']\nleft,right=rows[1:]"
     assert traced(source, "left")
     assert not traced(source, "right")
+
+@pytest.mark.parametrize("initial, expected", [("input()", True), ("'ok'", False)])
+def test_lookup_captures_receiver_before_argument_replacement(initial, expected):
+    source = f"""
+        class Doc:
+            def __init__(self, value): self.text = value
+            def show(self, ignored): return self.text
+        d = Doc({initial})
+    """
+    other = "'ok'" if expected else "input()"
+    assert traced(source, f"d.show(d := Doc({other}))") is expected
+
+
+def test_bound_target_is_captured_before_argument_side_effects():
+    code = """
+        class Source:
+            def choose(self, ignored): return input()
+            def safe(self, ignored): return 'ok'
+        x = Source()
+        x.report = x.choose
+        def reset():
+            x.report = x.safe
+    """
+    assert traced(code, "x.report(reset())")
+    assert not traced(code + "    reset()\n", "x.report(None)")
+
+
+def test_mixed_shadow_and_inherited_method_keep_both_alternatives():
+    code = """
+        class Parent:
+            def read(self): return input()
+            def public(self): return 'fixed'
+        class Child(Parent): pass
+        a, b = Child(), Child()
+        a.read = a.public
+        selected = a if flag else b
+    """
+    assert traced(code, "selected.read()")
+    assert traced(code + "    callback=selected.read\n", "callback()")
+    assert not traced(code, "a.read()")
+
+
+def test_augmented_assignment_uses_one_target_and_original_value():
+    code = """
+        class Item: pass
+        a, b = Item(), Item()
+        a.text = input()
+        b.text = 'ok'
+        queue = [a,b]
+        queue.pop(0).text += '!'
+    """
+    assert traced(code, "a.text")
+    assert not traced(code, "b.text")
+    assert not traced(code, "queue[0].text")
+
+
+def test_augmented_assignment_reads_before_mutating_rhs_and_calls_setter():
+    code = """
+        class Item:
+            @property
+            def text(self): return self.saved
+            @text.setter
+            def text(self, v): self.saved = v
+        item = Item()
+        item.text = input()
+        def reset():
+            item.saved = 'ok'
+            return '!'
+        item.text += reset()
+    """
+    assert traced(code, "item.saved")
+
+def test_augmented_slice_writes_back_after_mutation():
+    source = "items=['a','b']\nother=items\nother[0:1] += [input()]"
+    assert traced(source, "items[1]")
+    assert not traced(source, "items[2]")
+
+
+def test_side_effecting_index_evaluated_once_for_augmented_write():
+    source = "rows=['a','b']\nindices=[0,1]\nrows[indices.pop()] += input()"
+    assert traced(source, "rows")
+    assert not traced(source + "\nindices.append(input())", "indices[0]")
+
+
+def test_receiver_mutations_remain_visible_during_argument_evaluation():
+    source = """
+        class Page:
+            text = 'fixed'
+            def read(self, ignored): return self.text
+        page = Page()
+        def write():
+            page.text = input()
+    """
+    assert traced(source, "page.read(write())")

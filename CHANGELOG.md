@@ -18,6 +18,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 10 | 495 | 39 | 1.16 | 8.69 | Resolve inherited members, multiple receiver paths and stored Python methods. |
 | 11 | 537 | 39 | 1.20 | 8.59 | Track property writes, list slices, mapping overlays and optional keys across aliases. |
 | 12 | 545 | 39 | 1.16 | 8.71 | Freeze six new Pysa groups, verify prediction hashes and audit origin positions separately from scoring. |
+| 13 | 555 | 39 | 0.95 | 7.31 | Preserve call and augmented-assignment order and check 300 generated list-edit sequences. |
 
 ## 1.6.0 candidate
 
