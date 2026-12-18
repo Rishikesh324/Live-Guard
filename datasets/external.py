@@ -128,13 +128,14 @@ def fetch_graph_inputs(spec, cases, cache, labels):
 
 
 def evaluate(split, cache=None, seal_only=False):
-    manifest = json.loads((HERE / "external.json").read_text(encoding="utf8"))
+    filename = "external-followup.json" if split == "followup" else "external.json"
+    manifest = json.loads((HERE / filename).read_text(encoding="utf8"))
     spec = manifest["pycg"]
     all_cases = spec["cases"]
     if len({c["source"] for c in all_cases}) != len(all_cases):
         raise ValueError("Repeated Python inputs")
     cases = [c for c in all_cases if c["split"] == split]
-    if len(cases) != {"initial": 28, "reserved": 18}[split]:
+    if len(cases) != {"initial": 28, "reserved": 18, "followup": 16}[split]:
         raise ValueError("Changed graph coverage")
     sources = fetch_graph_inputs(spec, cases, cache, False)
     predicted, names = set(), {}
@@ -184,7 +185,7 @@ def verify(reference, report):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("split", choices=["initial", "reserved"])
+    cli.add_argument("split", choices=["initial", "reserved", "followup"])
     cli.add_argument("--cache", type=Path)
     cli.add_argument("--output", type=Path)
     cli.add_argument("--seal-only", action="store_true")

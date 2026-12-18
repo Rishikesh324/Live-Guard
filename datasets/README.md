@@ -48,3 +48,18 @@ Run `python -B datasets/external.py initial --check datasets/external-current.js
 The [development reference](external-current.json) now covers 64 of 64 named PyCG edges with zero extra edges, all nine Joern positive assertions and both separate negative controls. These cases informed development. CI uses the stricter reference and checks that it preserves earlier correct observations. The adapters and the label set are unchanged.
 
 A separate [generated regression test](../tests/test_dynamic.py) compares 80 traces of 12 operations each against a Python dictionary of marker values. It uses a fixed seed and four generated field names per trace. The engine sees source text only. Before computed updates (51efd52), all 135 positive and 185 negative final reads triggered the instruction rule. After computed updates the 135 positives still trigger and the 185 negatives are clear. These authored tests measure a narrow mutation model. They do not estimate field performance on other projects.
+
+### Reserved evaluation
+
+The [earlier engine](external-reserved-before.json) at 2ae46a2 and [frozen candidate](external-reserved.json) at ce64c95 used the same adapter. Their prediction hashes were recorded on [PR 2](https://github.com/Rishikesh324/Live-Guard/pull/2) before retrieving the graph labels. Both hashes matched after scoring. This is a source-disjoint split from the same PyCG repository, with 18 programs, 35 named local edges and 12 other edges outside the protocol. No program was skipped.
+
+| Revision | Matched | Extra | Missed | Edge precision | Edge recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2ae46a2 | 17 | 0 | 18 | 100% | 48.57% |
+| ce64c95 | 29 | 1 | 6 | 96.67% | 82.86% |
+
+All 17 earlier matches remained. Twelve misses were corrected. The extra edge called the left-hand function after a right-hand dictionary entry replaced it. This blocks the stricter reserved comparison. The six remaining misses involve nested functions, implicit key comparisons and dynamically constructed bases. The reserved labels are now regression data. Run `python -B datasets/external.py reserved --check datasets/external-reserved.json` for the candidate comparison and use `external-reserved-before.json` for the earlier baseline.
+
+After freezing the engine, a [separate authored model](../tests/test_constructor_mutations.py) enumerated 152 programs and 456 field observations with and without visible initializer bodies, inheritance, alias writes, deletion and helper calls. For a missing body the model permits storage in either slot or neither. Both engines found all 130 possible positive reads. Extra alerts fell from 118 to zero. These checks measure agreement with a particular model of possible writes. They cannot prove the behavior of an external constructor or substitute for independent labels.
+
+Before repairing the newly exposed regression, [16 more inputs](external-followup.json) were selected by metadata. For each of the PyCG operators and lists groups, take the first eight single-file cases with graphs sorted by source blob hash, excluding already selected sources. Keep this group separate.

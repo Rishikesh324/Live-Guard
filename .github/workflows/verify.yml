@@ -42,6 +42,11 @@ jobs:
         run: python -B datasets/independent.py --check datasets/expected-v2.json
       - name: Compare third-party call edges and flow assertions
         run: python -B datasets/external.py initial --check datasets/external-current.json
+      - name: Check reserved graphs against the frozen candidate
+        run: python -B datasets/external.py reserved --check datasets/external-reserved.json
+      - name: Reject release tags with new reserved graph disagreements
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/external.py reserved --check datasets/external-reserved-before.json
       - name: Reproduce masked project benchmark
         run: python -B datasets/blind.py baseline --check datasets/blind-current.json
       - name: Reproduce confirmation and transfer results and report paired comparisons
