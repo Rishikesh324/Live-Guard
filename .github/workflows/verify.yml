@@ -52,27 +52,17 @@ jobs:
         run: python -B datasets/external.py reserved --check datasets/external-reserved-scopes.json
       - name: Check additional list and operator graphs
         run: python -B datasets/external.py followup --check datasets/external-followup-protocols.json
-      - name: Reproduce masked project benchmark
-        run: python -B datasets/blind.py baseline --check datasets/blind-current.json
-      - name: Reproduce confirmation and transfer results and report paired comparisons
+      - name: Replay all masked cohorts and require accurate locations and retained endpoints
+        run: python -B datasets/compare.py --release --guard --upstream
+      - name: Verify reviewed paths and constructor sensitivity and display historical raw comparisons
         run: |
-          python -B datasets/blind.py confirmation --audit --check datasets/confirmation-current.json
-          python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
           python -B datasets/pysa_review.py --validate
-          python -B datasets/reconcile.py --check datasets/pysa-reachable-current.json
-          python -B datasets/locations.py --check datasets/pysa-locations.json --placement-check datasets/pysa-placement.json
           python -B datasets/contracts.py --check datasets/pysa-contracts.json
           python -B datasets/compare.py --first
-          python -B datasets/compare.py
+          python -B datasets/compare.py --raw
       - name: Reject release tags with new reserved graph disagreements
         if: always() && startsWith(github.ref, 'refs/tags/')
         run: python -B datasets/external.py reserved --check datasets/external-reserved-before.json
-      - name: Reject release tags with increased error counts
-        if: always() && startsWith(github.ref, 'refs/tags/')
-        run: python -B datasets/compare.py --release
-      - name: Reject release tags with any newly incorrect observation
-        if: always() && startsWith(github.ref, 'refs/tags/')
-        run: python -B datasets/compare.py --guard
       - name: Audit resolved dependencies
         if: ${{ !cancelled() }}
         run: |

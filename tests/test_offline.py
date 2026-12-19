@@ -66,7 +66,7 @@ def test_combined_command_always_provides_cache_paths(monkeypatch, tmp_path):
     assert len({cmd[cmd.index("--check") + 1] for cmd in commands if "--check" in cmd}) == 13
 
 
-def test_historical_comparisons_report_all_failures(monkeypatch, tmp_path):
+def test_release_comparisons_report_all_failures(monkeypatch, tmp_path):
     seen = []
 
     def fail(*args):
@@ -74,14 +74,13 @@ def test_historical_comparisons_report_all_failures(monkeypatch, tmp_path):
         raise subprocess.CalledProcessError(1, args)
 
     monkeypatch.setattr(validate, "run", fail)
-    with pytest.raises(SystemExit, match="dependencies, reserved, --release, --guard"):
+    with pytest.raises(SystemExit, match="dependencies, reserved, project accuracy and retention"):
         validate.release_checks(tmp_path)
     assert seen == [
         ("-m", "pip", "check"),
         ("datasets/external.py", "reserved", "--check", "datasets/external-reserved-before.json",
          "--cache", tmp_path / "external-reserved.json"),
-        ("datasets/compare.py", "--release"),
-        ("datasets/compare.py", "--guard"),
+        ("datasets/compare.py", "--release", "--guard", "--cache-dir", tmp_path),
     ]
 
 

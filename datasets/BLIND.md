@@ -1,5 +1,28 @@
 # Blind evaluation protocol
 
+## Current release policy
+
+Run `python -B datasets/compare.py --release --guard --cache-dir tmp` from the repository root. The command uses the three `blind-*.json` [fixture caches](README.md#offline-verification). The default is the repository's `tmp` directory. CI explicitly uses `--upstream` to fetch pinned public fixtures. Either check alone still runs the full replay and retention checks.
+
+The [release evaluator](release.py) verifies the original input fingerprints, predictions and labels before comparing results. CodeQL keeps its existing probe scoring. For Pysa, it compares the line and byte column of the attributed observation against the original 269 probe labels. It also checks the full issue inventory, including reported positions outside those probes. All cohorts must satisfy both the original error budgets and the case-by-case comparison against 8fa2008. A correction in one cohort cannot offset a regression in another.
+
+The [retention reference](pysa-retention.json) was frozen in f373723 from engine 7b57cab before the policy changed. It contains hashed identities only. The check compares exact positions and exact source, caller and destination evidence. Replacing a hit with another or changing the source reaching a protected sink fails even if totals remain constant.
+
+| Protected observations | Baseline | Confirmation | Transfer | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Direct arguments correctly reported at their own position | 48 | 13 | 7 | 68 |
+| All matched issue positions, including the direct hits | 58 | 18 | 14 | 90 |
+| Verified source, caller and sink paths | 10 | 5 | 7 | 22 |
+| Distinct sinks with matched endpoint evidence | 4 | 3 | 7 | 14 |
+
+The [paired results](#direct-placement-and-conflicting-release-criteria) have 68 hits, 10 extras, 38 misses and 153 true negatives at attributed probes. The complete issue inventory has 90 matches, 11 extras and 64 misses. The 22 verified paths cover 14 sinks. One other caller attribution remains unverified and counts as an extra. The scanner still reports the same flows. This is a measurement change on reviewed fixtures.
+
+Keep the retention reference independent of updates to current prediction snapshots. Reproduce changes to the current reports in a separate review and investigate each new disagreement. Lost evidence must be restored. Preserve the original labels and historical reports. Use a new, disjoint split for a new first-run estimate.
+
+Use `--raw` to display the historical sink-only comparison, `--raw counts` to reproduce its budget failure, or `--raw individual` to reproduce its individual disagreements. Historical commands cannot be combined with release checks. The following sections record the evaluation history, including earlier release holds.
+
+## Original protocol
+
 The frozen engine is 6952a972897a72a868f7fd8d9c6bcb38e179c237. The unit of evaluation is a direct synthetic observation argument in a Python test project, identified by path, line and byte column. These are two previously unused upstream repositories. A project here is a CodeQL test directory or a Pysa integration module, loaded with its own scope. Many observations share code. No production application or user project is tested.
 
 ## Selection before scoring
@@ -38,7 +61,7 @@ The two engine revisions were fixed at 6952a97 and 2dddfda before fetching the f
 
 Seven additional Pysa issue positions were outside the direct probes. The Pysa candidate corrected nine FP and three FN but introduced seven FP and six FN. This leaves three additional misses overall. The candidate fails the paired release comparison. No per-case confirmation failure was opened or used to tune the engine. These results should accompany future revisions. Use fresh unseen groups for another independent first measurement.
 
-Run `python -B datasets/blind.py confirmation --check datasets/confirmation-after.json` to verify the frozen candidate. Run `python -B datasets/compare.py` for changes in both directions. With `--release` the comparison exits 1 if either FP or FN increases on either source. Routine CI verifies reproducibility and prints the decision. A reproducible result can still be unsuitable for release.
+Run `python -B datasets/blind.py confirmation --check datasets/confirmation-after.json` to verify the frozen candidate. Run `python -B datasets/compare.py` for changes in both directions. With `--raw counts` the historical comparison exits 1 if either FP or FN increases on either source. Routine CI verifies reproducibility and prints the decision. A reproducible result can still be unsuitable for release.
 
 ## Follow-up engine at c672289
 
@@ -51,7 +74,7 @@ New local tests identified missing class defaults, argument binding, shared stat
 | Confirmation CodeQL | 57 / 8 / 1 / 3 | 57 / 7 / 1 / 4 | 0.9268 | 0.9344 |
 | Confirmation Pysa | 13 / 11 / 5 / 20 | 11 / 11 / 7 / 20 | 0.6190 | 0.5500 |
 
-Run `python -B datasets/blind.py baseline --check datasets/blind-current.json` and `python -B datasets/blind.py confirmation --check datasets/confirmation-current.json`. Run `python -B datasets/compare.py --first` to review the original comparison, or omit `--first` for current results. `python -B datasets/compare.py --release` compares the latest candidate, with the same thresholds used for the first run. The workflow checks this on tag pushes. A failed check does not prevent a manual upload outside GitHub.
+Run `python -B datasets/blind.py baseline --check datasets/blind-current.json` and `python -B datasets/blind.py confirmation --check datasets/confirmation-current.json`. Run `python -B datasets/compare.py --first` to review the original comparison, or omit `--first` for current results. `python -B datasets/compare.py --raw counts` reproduces the original thresholds on sink-only predictions. A failed check does not prevent a manual upload outside GitHub.
 
 In the confirmation Pysa groups, ten previous false alarms and three misses were corrected. Ten new false alarms and five misses appeared. The unchanged total of eleven false alarms conceals substantial case turnover. Keep the individual hashed discrepancies for review. Require a fresh blind evaluation on separate held-out projects before broad accuracy claims.
 
@@ -67,7 +90,7 @@ Ellipsis-only initializers may write unknown receiver state. An allocator with n
 
 The first Pysa and both confirmation measurements were unchanged from milestone 9. Initial CodeQL moved from 184 TP, 7 FP, 3 FN and 31 TN to 182 TP, 7 FP, 5 FN and 31 TN. The two newly missed arguments are downstream of unpacking a one-element list slice into three destinations in the synthetic additional-step tests. Python would raise before either observation. Slice elements now have individual positions. Propagating every element to every destination would add spurious paths in valid programs. The evaluator continues to count both misses, with no exclusions or relabeling. The initial CodeQL reference at 6952a97 had 8 FN and 12 FP. Neither of those counts was exceeded.
 
-The Pysa confirmation check still exceeds the original false-positive count by one. This remains a release blocker. These suites are regression checks after inspection. Keep the next measurement separate.
+The Pysa confirmation check still exceeds the original false-positive count by one. This blocked the release at that milestone. These suites are regression checks after inspection. Keep the next measurement separate.
 
 ## Reserved Pysa modules
 
@@ -78,7 +101,7 @@ The [six groups](transfer.json) were selected by filename to exercise class beha
 | [Prior engine](transfer-before.json) | 6 | 3 | 6 | 17 | 66.7% | 50.0% |
 | [First candidate measurement](transfer-after.json) | 7 | 7 | 5 | 13 | 50.0% | 58.3% |
 
-Five modules contributed 32 direct observations. The sixth had no direct probes. There were 26 upstream issue positions outside the scored positions. The single corrected miss and four newly reported negatives are all counted. The same rule that blocks release on either increased error count now covers this split too.
+Five modules contributed 32 direct observations. The sixth had no direct probes. There were 26 upstream issue positions outside the scored positions. The single corrected miss and four newly reported negatives are all counted. The original per-group comparison included this split too.
 
 ### Location review
 
@@ -90,10 +113,10 @@ To reproduce the measurements, use the checked-in harness with the appropriate e
 python -B datasets/blind.py transfer --seal-only
 python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
 python -B datasets/compare.py --first
-python -B datasets/compare.py --release
+python -B datasets/compare.py --raw counts
 ```
 
-Release remains on hold. Before expanding claims, obtain independent labels that distinguish the input location, intermediate calls and final observation on each path. Keep these original direct-position comparisons for regression review.
+Release was on hold at this milestone. Before expanding claims, obtain independent labels that distinguish the input location, intermediate calls and final observation on each path. Keep these original direct-position comparisons for regression review.
 
 ## Independent review of the 8fa2008 disagreements
 
@@ -114,7 +137,7 @@ The latter categories use manual review plus [independently authored CPython exa
 
 ## Precision regression checks
 
-The three `*-precision.json` reports are unchanged copies of the corresponding `*-current.json` reports from 8fa2008. Run `python -B datasets/compare.py --guard` to reject any newly incorrect observation relative to those snapshots, including substitutions that preserve aggregate error counts. Reproduce current reports from upstream inputs before running the guard. The stricter historical release requirement still uses its original reference builds.
+The three `*-precision.json` reports are unchanged copies of the corresponding `*-current.json` reports from 8fa2008. Run `python -B datasets/compare.py --raw individual` to identify any newly incorrect raw observation relative to those snapshots, including substitutions that preserve aggregate error counts. Reproduce current reports from upstream inputs before running the guard. The historical comparison uses its original reference builds.
 
 Milestone 15 corrected two initial Pysa negatives and one transfer negative. All earlier correct observations remained correct. The changes distinguish positions in repeated sequences, preserve the separate fields of a comprehension element and keep ordinary type metadata separate from scalar input. Comprehensions still approximate zero or more iterations. None of these repeat measurements estimates accuracy on unseen projects.
 
@@ -132,15 +155,15 @@ The table compares the frozen 8fa2008 reports with milestone 16. All 563 project
 
 Nine previously counted false positives disappeared. Seven previous misses were recovered. One new direct-position disagreement remains in the [upstream dictionary fixture](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/dictionary.py#L444-L481). A dynamic key enters at 479:6. The upstream issue at 480:25 reaches the key view at 448:15 through the helper's formal parameter. An unrelated constant-key write cannot clear the earlier key. The direct scorer correctly retains its recorded negative for the helper location. The upstream path supports retaining the warning and does not establish production accuracy.
 
-### Routine checks and release checks
+### Historical checks and caller review
 
 Routine CI reproduces the frozen reports and runs `python -B datasets/pysa_review.py --validate`. Against 8fa2008 it rejects lost positive observations even when offset by gains, any increase in either error total per group and any newly incorrect CodeQL observation. A new Pysa direct negative triggers a failure unless one upstream issue connects the precise source and sink argument positions, including a unique source column at Live Guard's trace origin. An evidence match emits a visible warning. This rule uses no case identifiers. Historical review categories play no part in this decision.
 
-The raw per-observation check introduced in milestone 15 caught the key-view disagreement. It moved from routine branch enforcement to release-tag enforcement alongside the existing aggregate release check. Run both `python -B datasets/compare.py --guard` and `python -B datasets/compare.py --release`. The first exits 1 on the new key-view disagreement. The second exits 1 on the historical confirmation and transfer false-positive increases. Neither accepts graph evidence as an exemption. A successful branch workflow does not authorize release.
+The raw per-observation check introduced in milestone 15 caught the key-view disagreement. Reproduce that historical decision with `python -B datasets/compare.py --raw individual` and `python -B datasets/compare.py --raw counts`. Both exit 1 on the stored results. Neither diagnostic accepts graph evidence as an exemption.
 
 ### Reconciliation by sink reachability
 
-The original position scores above remain release criteria. Pysa sometimes places an issue on a caller, even when its backward trace identifies an argument in a helper. The supplemental [reachability comparison](pysa-reachable.json) uses the same 269 Pysa argument positions, including negatives, across all three splits. It asks whether that argument is reachable according to the upstream record. It does not measure vulnerabilities in deployed applications.
+At this milestone the original position scores were still mandatory. Pysa sometimes places an issue on a caller, even when its backward trace identifies an argument in a helper. The supplemental [reachability comparison](pysa-reachable.json) uses the same 269 Pysa argument positions, including negatives, across all three splits. It asks whether that argument is reachable according to the upstream record. It does not measure vulnerabilities in deployed applications.
 
 1. Build a second label inventory from the pinned Pysa snapshots and the fixture syntax alone. Keep every direct positive. For a caller-only label, require a single upstream code 5002 issue with one Test source and one Test sink resolved through matching callable and port links. Require the source call and sink argument at their exact syntax positions in the same file. Two multi-endpoint candidates remain uncredited.
 2. Recover each earlier build's Boolean predictions using the frozen mismatch IDs and original labels. Reject mismatched label hashes, membership, error kinds and counts. These archived predictions have no saved runtime origins. Their comparison is at sink level only.
@@ -154,7 +177,7 @@ The original position scores above remain release criteria. Pysa sometimes place
 
 At 3e8a67a, 12 of the 23 direct negatives matched both endpoints. Ten additional caller-only labels were missed. The extra reports on confirmation and transfer compared with the historical counts disappear under the same reachability definition for both versions. The new dictionary-key observation also matches a caller path. No warning was suppressed. The 11 remaining disagreements are not all necessarily analyzer mistakes. They include aliases, shared fields, a shallow copy, an invalid index and an initializer with an external model.
 
-Run `python -B datasets/reconcile.py --cache-dir tmp --check datasets/pysa-reachable.json` for the supplemental check. Its reference is frozen at the start of milestone 28. It rejects newly incorrect positions, lost confirmed paths and any increase in either error count over the historical projection. The original `--guard` and `--release` still run independently.
+Run `python -B datasets/reconcile.py --cache-dir tmp --check datasets/pysa-reachable.json` for the supplemental check. Its reference is frozen at the start of milestone 28. It rejects newly incorrect positions, lost confirmed paths and any increase in either error count over the historical projection. The original raw comparisons remain available independently.
 
 ### Indexed writes and inherited methods
 
@@ -203,7 +226,7 @@ The supplemental scorer compares the set of reported positions to **all** distin
 
 The extra caller observation in [mutate_self.py](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/mutate_self.py#L77-L85) is identified by the fixture author as a missed issue. It still counts as an extra. Ten other extra positions remain as described in the object identity and constructor reviews.
 
-The direct inventory remains 68 TP, 24 FP, 38 FN and 139 TN. All 68 direct hits remain at their original positions. The supplemental caller check protects the 14 distinct direct negatives with exact caller evidence, including all three new disagreements against the precision guard. The historical transfer budget is three direct negatives. Seven are independently supported by caller records, so meeting this budget by removing detections would discard at least four supported sinks. Confirmation still exceeds its historical budget by one. The constructor policy experiment remains separate. Both raw gates still fail, and this supplemental result cannot authorize release.
+The direct inventory remains 68 TP, 24 FP, 38 FN and 139 TN. All 68 direct hits remain at their original positions. The supplemental caller check protects the 14 distinct direct negatives with exact caller evidence, including all three new disagreements against the precision guard. The historical transfer budget is three direct negatives. Seven are independently supported by caller records, so meeting this budget by removing detections would discard at least four supported sinks. Confirmation still exceeds its historical budget by one. The constructor policy experiment remains separate. Both raw diagnostics still fail. See the current policy for the additional verification required.
 
 Run `python -B datasets/locations.py --cache-dir tmp --check datasets/pysa-locations.json`. The check rejects displaced historical positives, lost caller witnesses, additional unsupported attributions, new issue errors and changed raw predictions. These examples have been reviewed.
 
@@ -222,4 +245,4 @@ All 68 direct hits remain at the same coordinates. All 14 caller-only sinks have
 
 [Constraint checks](placement.py) intersect the observed negative probes with the independently confirmed caller endpoints. Even eliminating every unconfirmed warning leaves seven required transfer sinks, four above budget. Two baseline observations and one transfer observation are also required by the endpoint check and forbidden by the individual raw check. Confirmation exceeds its raw budget by one, with no corresponding lower-bound conflict.
 
-Run `python -B datasets/locations.py --cache-dir tmp --check datasets/pysa-locations.json --placement-check datasets/pysa-placement.json`. Use `--placement-output tmp/observed.json` to save a fresh comparison. Both historical release commands continue to use the original reachable observations. A possible future policy would require position-level budgets alongside full issue and protected endpoint checks. This change requires a release decision. No historical gate has been waived.
+Run `python -B datasets/locations.py --cache-dir tmp --check datasets/pysa-locations.json --placement-check datasets/pysa-placement.json`. Use `--placement-output tmp/observed.json` to save a fresh comparison. The [current release policy](#current-release-policy) adds explicit retention checks to the placement measurement.

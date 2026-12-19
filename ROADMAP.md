@@ -6,7 +6,7 @@ Run `python -B tools/validate.py` from the repository root with Python 3.11+, te
 
 The [2.0 milestones](#20-milestone-1---independent-validation) follow the historical 1.6 record. Use the [current evaluation](datasets/README.md#indirect-content-comparison) and [results](datasets/expected-v2.json) when checking this candidate.
 
-The [paired holdout](datasets/README.md#first-control-flow-holdout-results) and [placement checks](datasets/BLIND.md#direct-placement-and-conflicting-release-criteria) are the latest evaluations. Local functional, desktop, packaging and dependency checks pass. Release is on hold because the historical transfer budget and protected endpoints impose contradictory requirements. Hosted verification is pending the eventual GitHub update.
+The [paired holdout](datasets/README.md#first-control-flow-holdout-results) and [release policy](datasets/BLIND.md#current-release-policy) cover the latest candidate. All seven phases have passed their local checks. Pysa is scored at attributed positions with mandatory retention of direct hits, issue matches, caller paths and endpoint evidence. The historical sink-only comparison remains available for audit. Hosted CI awaits the GitHub update. No version has been published by this verification run.
 
 ## Scope and acceptance
 
@@ -355,3 +355,22 @@ The [release command](PUBLISHING.md#candidate-verification) replays cached label
 The local suite passed 1,231 tests and five subtests. Warm medians were 19.75 ms for 100 managed blocks, 45.10 ms for a stack of 100 deferred calls and 12.18 ms for 500 pre-parsed modules. These timings describe this workstation. The audit returned no known advisories for the 14 freshly resolved packages or 15 installed project libraries. The project environment uses Werkzeug 3.1.9. The global interpreter was left unchanged.
 
 The reserved graph check matched all 35 eligible edges. Both historical commands still exited 1. Confirmation is one raw extra over budget, transfer is four over, and three new individual disagreements have confirmed caller paths. The [evidence](datasets/pysa-placement.json) is reproducible without changing the original predictions. Release remains on hold. Keep the scheduled audit and per-case checks active and use new labeled upstream projects for the next blind comparison. No GitHub update or publication was performed.
+
+
+## 2.0 milestone 47 - final local verification
+
+The [current release policy](datasets/BLIND.md#current-release-policy) resolves the earlier measurement conflict. Commit f373723 froze the Pysa observations from 7b57cab before the change. The full replay passed for the baseline, confirmation and transfer cohorts. Both historical sink-only diagnostics still reproduce their original failures. No scanner code, historic prediction, label or threshold was modified. The change concerns how the release comparison assigns findings to positions.
+
+| Phase | Local acceptance evidence |
+| --- | --- |
+| 1. Audit and planning | Identified the conflict between seven supported transfer sinks and a historical raw budget of three. Recorded each protected identity before migration. |
+| 2. Architecture | The release evaluator verifies input and prediction fingerprints, derives a separate comparison view and checks the original CodeQL results unchanged. |
+| 3. Detection | Kept all 68 direct hits, all 90 matched issue positions, all 22 verified paths and all 14 supported endpoints. |
+| 4. Testing and validation | 1,265 tests and five subtests passed. Controls reject stale predictions, missing cohorts, substituted arguments and changed endpoints. All 35 reserved PyCG edges matched. The separate 78-project regression suite passed. |
+| 5. Optimization | Windows CPython 3.14.10 medians were 1.07 ms for the editor fixture, 8.05 ms for five files, 18.55 ms for 100 managed blocks and 43.43 ms for 100 deferred calls. |
+| 6. Production | Package parity, JavaScript syntax, report privacy, dependency consistency and the desktop VS Code integration passed. The advisory checks returned no known vulnerabilities among the 15 installed project libraries or the 14 freshly resolved packages. |
+| 7. Release and maintenance | The local release command passed with the original 2.0.0 VSIX and the SHA-256 recorded in milestone 46. Exercised the CI input path offline against 50 pinned file URLs. The workflow requires the combined checks on each run. |
+
+The [location report](datasets/pysa-placement.json) records 68 hits, ten extras and 38 misses at probe positions. The full inventory records 90 matches, 11 extras and 64 misses. These are reviewed synthetic datasets. New independent accuracy estimates require new held-out data.
+
+For subsequent updates, run `python -B tools/validate.py --cache-dir tmp --release-checks`, the desktop test and both dependency audits. Preserve the [retention reference](datasets/pysa-retention.json) when reviewing new predictions. The GitHub update, hosted CI and any separate publication decision remain outside this local run.

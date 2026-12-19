@@ -1,4 +1,4 @@
-"""Check the original Pysa positions against attributed reports, beside raw reachability."""
+"""Evaluate report positions against the original Pysa probes and audit raw reachability."""
 import json
 from pathlib import Path
 

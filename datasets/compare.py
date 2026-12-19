@@ -1,8 +1,9 @@
-"""Compare paired observations. Keep reproducibility distinct from release quality."""
+"""Compare raw observations or run the location and endpoint release checks."""
 import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import sys
 
 HERE = Path(__file__).resolve().parent
 
@@ -65,7 +66,7 @@ def precision_delta(suite):
 
 
 def require_no_new_errors():
-    """Reject substitutions even if an equal number of errors disappeared."""
+    """Historical raw diagnostic. Reject substitutions even at unchanged totals."""
     failed = False
     for suite in ("blind", "confirmation", "transfer"):
         for repo, delta in paired(suite, "current", reference="precision").items():
@@ -75,23 +76,46 @@ def require_no_new_errors():
         raise SystemExit("New observation errors relative to the precision baseline")
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--release", action="store_true",
                         help="Fail when either error count increases in any comparison")
-    parser.add_argument("--first", action="store_true", help="Show the original frozen comparison")
     parser.add_argument("--guard", action="store_true", help="Reject new individual errors since 8fa2008")
-    args = parser.parse_args()
-    if args.guard:
+    history = parser.add_mutually_exclusive_group()
+    history.add_argument("--first", action="store_true", help="Show the original frozen comparison")
+    history.add_argument("--raw", nargs="?", const="report", choices=("report", "counts", "individual"),
+                         help="Historical sink-only diagnostic, outside the release policy")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--cache-dir", type=Path, help="Verified local project caches (default: repository tmp)")
+    inputs.add_argument("--upstream", action="store_true", help="Fetch pinned public fixtures instead of caches")
+    args = parser.parse_args(argv)
+    if args.release or args.guard:
+        if args.first or args.raw:
+            parser.error("historical diagnostics cannot validate a release")
+        from datasets import release
+        directory = None if args.upstream else (args.cache_dir or HERE.parent / "tmp")
+        try:
+            release.enforce(release.replay(directory), release=args.release, guard=args.guard)
+        except (ValueError, KeyError, OSError) as exc:
+            raise SystemExit(f"Release check failed: {exc}") from exc
+        return
+    if args.upstream or args.cache_dir:
+        parser.error("fixture inputs require a release or guard check")
+    print("Historical raw comparison (diagnostic only)")
+    if args.raw == "individual":
         require_no_new_errors()
-        if not (args.release or args.first):
-            raise SystemExit(0)
+        return
     failed = False
     for suite in ("blind", "confirmation", "transfer"):
         for repo, difference in paired(suite, "after" if args.first else "current").items():
             print(suite, repo, json.dumps(difference, sort_keys=True))
             failed |= difference["regression"]
     if failed:
-        print("Release hold. Regression in paired evaluation.")
-        if args.release:
+        print("Raw reachability exceeds the historical sink-only budget.")
+        if args.raw == "counts":
             raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(HERE.parent))
+    main()

@@ -48,7 +48,7 @@ def point_id(path, point):
     return blind.digest(f"{path}#{point[0]}:{point[1]}")
 
 
-def score(files, models, results, *, positions=None):
+def score(files, models, results, *, positions=None, hits=None):
     expected, predicted, original, links, moves = set(), set(), [], set(), set()
     backed, used, displaced = set(), set(), set()
     for path, source in files.items():
@@ -87,6 +87,12 @@ def score(files, models, results, *, positions=None):
                  corroborated_sinks=sorted(backed), caller_positives=sorted(used))
     if positions is not None:
         positions.update(placement.evaluate(original, predicted, group))
+    if hits is not None:
+        direct = {point for point, label, hit in original if label and hit}
+        matched = expected & predicted
+        if not direct <= matched or displaced:
+            raise ValueError("Direct issue no longer at its own argument")
+        hits.update(direct_hits=sorted(direct), additional_issues=sorted(matched - direct))
     return group
 
 
@@ -110,7 +116,7 @@ def check_history(group, prefix, reachable):
         raise ValueError("Additional direct disagreement without exact issue attribution")
 
 
-def evaluate(directory=None, *, placements=None):
+def evaluate(directory=None, *, placements=None, hits=None):
     groups = {}
     reachable = json.loads((HERE / "pysa-reachable-current.json").read_text(encoding="utf8"))
     for split, prefix in SPLITS.items():
@@ -120,7 +126,10 @@ def evaluate(directory=None, *, placements=None):
         results, fingerprint = freeze(files)
         models = blind.fetch(entries, blobs, ".models")
         positions = {}
-        group = score(files, models, results, positions=positions)
+        observed = {} if hits is not None else None
+        group = score(files, models, results, positions=positions, hits=observed)
+        if hits is not None:
+            hits[split] = observed
         check_history(group, prefix, reachable[split])
         checked = placement.check(prefix, group, positions)
         limits = checked["constraints"]
@@ -148,8 +157,12 @@ def verify(reference, groups):
             raise ValueError("New issue position error")
         if set(new["displaced"]) - set(old["displaced"]):
             raise ValueError("Displaced direct positive")
+        if not set(new["verified"]) <= set(new["assigned"]):
+            raise ValueError("Verified path missing from observations")
         if set(old["verified"]) - set(new["verified"]):
             raise ValueError("Lost an exact issue path")
+        if set(old["corroborated_sinks"]) - set(new["corroborated_sinks"]):
+            raise ValueError("Lost a corroborated sink")
         if set(new["assigned"]) - set(new["verified"]) - (set(old["assigned"]) - set(old["verified"])):
             raise ValueError("New uncorroborated attribution")
 

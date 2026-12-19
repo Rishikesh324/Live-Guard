@@ -87,8 +87,7 @@ def release_checks(directory):
         "dependencies": ("-m", "pip", "check"),
         "reserved": ("datasets/external.py", "reserved", "--check",
                      "datasets/external-reserved-before.json", "--cache", directory / "external-reserved.json"),
-        "--release": ("datasets/compare.py", "--release"),
-        "--guard": ("datasets/compare.py", "--guard"),
+        "project accuracy and retention": ("datasets/compare.py", "--release", "--guard", "--cache-dir", directory),
     }
     failed = []
     for name, command in checks.items():

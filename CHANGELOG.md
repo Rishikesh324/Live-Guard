@@ -52,6 +52,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 44 | 1219 | 39 | 1.05 | 8.03 | Follow contextlib wrappers, stack registration, callback arguments, resource transfer and reverse cleanup. |
 | 45 | 1229 | 39 | 1.14 | 8.57 | Compare exact report placements and compute the minimum endpoint losses imposed by the historical budgets. |
 | 46 | 1231 | 39 | 1.09 | 9.02 | Test inherited cleanup in desktop VS Code, audit dashboard dependencies and replay all release checks from local caches. |
+| 47 | 1265 | 39 | 1.07 | 8.05 | Require exact Pysa issue placement and retain every protected direct hit, issue, source, caller and sink in release checks. |
 
 ## 1.6.0 candidate
 
