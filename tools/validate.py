@@ -68,6 +68,8 @@ def validate_cached(directory):
     for split, prefix in (("baseline", "blind"), ("confirmation", "confirmation"), ("transfer", "transfer")):
         check("blind.py", f"blind-{split}.json", split, "--check", f"datasets/{prefix}-current.json")
     run(sys.executable, "-B", "datasets/pysa_review.py", "--validate", "--cache-dir", directory)
+    run(sys.executable, "-B", "datasets/reconcile.py", "--cache-dir", directory,
+        "--check", "datasets/pysa-reachable.json")
 
 
 def release_checks():

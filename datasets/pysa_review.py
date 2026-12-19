@@ -45,7 +45,7 @@ def endpoints(roots, models, direction):
                 stack.extend(models.get(edge, ()))
 
 
-def paths(source, snapshot, filename, *, origins=None):
+def paths(source, snapshot, filename, *, origins=None, unique=False):
     """Match both ends of one issue against syntax in the same pinned module."""
     tree = ast.parse(source)
     sources = {(n.lineno, n.col_offset) for n in ast.walk(tree) if call_name(n) == "_test_source"}
@@ -74,6 +74,10 @@ def paths(source, snapshot, filename, *, origins=None):
             direction = trace["name"]
             if direction in ("forward", "backward"):
                 ends[direction].update(endpoints(trace["roots"], models, direction))
+        # A polymorphic issue can name several sources and destinations.
+        # Never manufacture exact endpoint pairs from their Cartesian product.
+        if unique and (len(ends["forward"]) != 1 or len(ends["backward"]) != 1):
+            continue
         starts = ends["forward"] & sources
         for sink in ends["backward"] & probes:
             if starts and (origins is None or origins.get(sink) in starts):

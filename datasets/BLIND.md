@@ -137,3 +137,21 @@ Nine previously counted false positives disappeared. Seven previous misses were 
 Routine CI reproduces the frozen reports and runs `python -B datasets/pysa_review.py --validate`. Against 8fa2008 it rejects lost positive observations even when offset by gains, any increase in either error total per group and any newly incorrect CodeQL observation. A new Pysa direct negative triggers a failure unless one upstream issue connects the precise source and sink argument positions, including a unique source column at Live Guard's trace origin. An evidence match emits a visible warning. This rule uses no case identifiers. Historical review categories play no part in this decision.
 
 The raw per-observation check introduced in milestone 15 caught the key-view disagreement. It moved from routine branch enforcement to release-tag enforcement alongside the existing aggregate release check. Run both `python -B datasets/compare.py --guard` and `python -B datasets/compare.py --release`. The first exits 1 on the new key-view disagreement. The second exits 1 on the historical confirmation and transfer false-positive increases. Neither accepts graph evidence as an exemption. A successful branch workflow does not authorize release.
+
+### Reconciliation by sink reachability
+
+The original position scores above remain release criteria. Pysa sometimes places an issue on a caller, even when its backward trace identifies an argument in a helper. The supplemental [reachability comparison](pysa-reachable.json) uses the same 269 Pysa argument positions, including negatives, across all three splits. It asks whether that argument is reachable according to the upstream record. It does not measure vulnerabilities in deployed applications.
+
+1. Build a second label inventory from the pinned Pysa snapshots and the fixture syntax alone. Keep every direct positive. For a caller-only label, require a single upstream code 5002 issue with one Test source and one Test sink resolved through matching callable and port links. Require the source call and sink argument at their exact syntax positions in the same file. Two multi-endpoint candidates remain uncredited.
+2. Recover each earlier build's Boolean predictions using the frozen mismatch IDs and original labels. Reject mismatched label hashes, membership, error kinds and counts. These archived predictions have no saved runtime origins. Their comparison is at sink level only.
+3. Require current predictions to reproduce the direct record. For **every** reported caller-only positive, check the engine's source line and unambiguous byte column against the same issue as the sink. A missing or changed witness fails the check. Unreported caller positives count as misses.
+
+| Pysa group | Historical TP / FP / FN / TN | At 8fa2008 | At 3e8a67a |
+| --- | --- | --- | --- |
+| Initial | 31 / 25 / 49 / 83 | 43 / 10 / 37 / 98 | 51 / 2 / 29 / 106 |
+| Confirmation | 13 / 11 / 9 / 16 | 16 / 9 / 6 / 18 | 16 / 9 / 6 / 18 |
+| Transfer | 8 / 1 / 18 / 5 | 13 / 1 / 13 / 5 | 13 / 0 / 13 / 6 |
+
+At 3e8a67a, 12 of the 23 direct negatives matched both endpoints. Ten additional caller-only labels were missed. The extra reports on confirmation and transfer compared with the historical counts disappear under the same reachability definition for both versions. The new dictionary-key observation also matches a caller path. No warning was suppressed. The 11 remaining disagreements are not all necessarily analyzer mistakes. They include aliases, shared fields, a shallow copy, an invalid index and an initializer with an external model.
+
+Run `python -B datasets/reconcile.py --cache-dir tmp --check datasets/pysa-reachable.json` for the supplemental check. Its reference is frozen at the start of milestone 28. It rejects newly incorrect positions, lost confirmed paths and any increase in either error count over the historical projection. The original `--guard` and `--release` still run independently.
