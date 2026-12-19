@@ -108,15 +108,43 @@ The local [scope controls](../tests/test_scopes.py) generate 108 small functions
 
 ### Offline verification
 
-From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups and the Pysa path review. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
+From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups the Pysa reviews and the two fresh synthetic cohorts. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
 
 Each file below is a UTF-8 JSON object keyed by 40-character lowercase Git blob IDs. Values are the exact text of the upstream files including line endings. Caches are local inputs excluded from version control. Supply both the Python inputs and the graph or model labels when required.
 
 | Files | Contents |
 | --- | --- |
 | `sdk-cache.json` | SDK examples |
+| `fresh.json` | All 62 Python sources and 56 DataFlowBench case files from [the fresh manifest](fresh.json) |
 | `independent-v2.json` | Independent control and prompt examples |
 | `external-initial.json`, `external-reserved.json`, `external-followup.json` | PyCG inputs and reference graphs, plus Joern assertions for the initial group |
 | `blind-baseline.json`, `blind-confirmation.json`, `blind-transfer.json` | Masked project inputs and paired Pysa snapshots |
 
 The loader rejects absent, oversized or malformed cache files, duplicate IDs, invalid entries and missing requested objects. Each cache is limited to 32 MiB and each requested blob to 256 KiB. Content IDs are checked before parsing source. A supplied cache never falls back to a network download. Running the individual dataset scripts without a cache retains their existing download behavior.
+
+## Fresh paired flow and guard evaluation
+
+The [manifest](fresh.json) pins new inputs from [DataFlowBench](https://github.com/BrokkAi/dataflowbench/tree/90f0f174f23c93b7185a5bb1492051e0584c64ec/cases/taint/python) and [CodeQL](https://github.com/github/codeql/tree/35beec2e515b88daea5a6476938a92c582e385f3/python/ql/test/library-tests/dataflow/tainttracking). The local engine was frozen at a23446e. Predictions from that version and an archive of 3e8a67a had the same digest, `48f6d6d84951849c4160ee16eda085567c4000e5622eddebaf03377e7da63767`, before opening the separate verdict files. The [first scores](fresh-before.json) consequently apply to both. No downstream engine change was made to optimize this result.
+
+- DataFlowBench supplies 28 paired Python templates. The alias-propagation pair was used to understand the format and excluded. Policy-specific model and native families and explicitly recursive families are out of scope for this bounded, ordinary source/sink adapter. The adapter checks one question per file. Does a declared source reach any invocation of the declared sink? It validates the author's explicit flow or non-flow against both declaration anchors. It never infers the verdict from a filename.
+- CodeQL supplies four previously unused directories with the supported assertion vocabulary. The basic directory lacks these assertions. Each file is isolated. Count one observation per assertion argument. Both verdict names become identical observation calls. The custom group includes policy assumptions the general engine does not share. It receives no fixture-specific sanitizer rules.
+- These are independently authored synthetic fixtures, with related cases within families. Public directory names and inline assertions reveal outcomes to readers. The evaluation masks them from the engine and uses a neutral path. This is not an independently administered blind trial. The two groups use different units, so their scores stay separate. Neither estimates detection rates for deployed projects.
+
+| Group | Files | TP | FP | FN | TN |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DataFlowBench | 56 | 25 | 1 | 3 | 27 |
+| CodeQL common sanitizer | 1 | 29 | 9 | 0 | 6 |
+| CodeQL custom sanitizer | 3 | 36 | 35 | 0 | 0 |
+| CodeQL instance tests | 1 | 2 | 1 | 0 | 0 |
+| CodeQL global propagation | 1 | 1 | 0 | 1 | 4 |
+
+DataFlowBench disagreements involve an anonymous implementation, two exception paths and a loop. CodeQL had 45 false positives across 55 negatives. All 35 custom sanitizer negatives were reported. An arbitrary predicate name or type check cannot establish that an input is safe for an LLM. Future work should test explicit, context-specific validation contracts and exception flow with separate controls.
+
+To reproduce offline, use the following commands. The first pass needs only source objects. The second requires the full cache. Omitting the cache option downloads the pinned public fixtures.
+
+```text
+python -B datasets/fresh.py --cache tmp/fresh.json --seal-only --output tmp/predictions.json
+python -B datasets/fresh.py --cache tmp/fresh.json --seal tmp/predictions.json --check datasets/fresh-before.json
+```
+
+Both the offline suite and CI compare label hashes, coverage and individual disagreements. A lost detection cannot be offset with a gain elsewhere. The first results are now a regression set.

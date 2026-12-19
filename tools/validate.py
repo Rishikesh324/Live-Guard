@@ -61,6 +61,7 @@ def validate_cached(directory):
 
     check("check_sdk.py", "sdk-cache.json")
     check("independent.py", "independent-v2.json", "--check", "datasets/expected-v2.json")
+    check("fresh.py", "fresh.json", "--check", "datasets/fresh-before.json")
     for split, reference in (("initial", "current"), ("reserved", "reserved-scopes"),
                              ("followup", "followup-protocols")):
         check("external.py", f"external-{split}.json", split,

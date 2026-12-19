@@ -231,3 +231,9 @@ Standalone previews resolve declared indexing methods through local inheritance 
 The [paired comparison](datasets/BLIND.md#indexed-writes-and-inherited-methods) removed one impossible write and recovered two previously missed caller paths. No direct positives or matched paths were lost. Direct negatives increased by one overall. The historical release checks remain blocked on three newly reported direct negatives against the precision baseline and increases of one and four in confirmation and transfer against the initial comparison. No threshold or label changed.
 
 All 855 tests, package, report privacy, cached datasets, and Windows desktop extension checks passed. Medians were 17.65 ms for 100 loops, 1.65 ms for 100 aliased fields, 11.34 ms for 100 polymorphic calls and 9.44 ms for 500 pre-parsed modules. VSIX SHA-256 is `a60819a18f44722adf3300d8096ccde1985201f455b8ad8ef5bd488e8e27be25`.
+
+## 2.0 milestone 30 - independent synthetic evaluation
+
+[Paired predictions](datasets/README.md#fresh-paired-flow-and-guard-evaluation) matched across engines 3e8a67a and a23446e and two additional hash seeds. DataFlowBench had 25 TP, 1 FP, 3 FN and 27 TN. CodeQL had 68 TP, 45 FP, 1 FN and 10 TN. Public labels were masked from the engine. These synthetic families do not establish real-world accuracy. The custom sanitizer group had no correctly rejected negatives. Model explicit policy separately from inference. Exception transfer and branch validation need additional independent controls.
+
+All 882 tests, local dependency metadata, report privacy, package, cached suites and workload checks passed. No changes to the extension or engine followed the fresh scores. Medians for 100 loops, 100 aliased fields and 500 pre-parsed modules were 17.51 ms, 1.69 ms and 9.52 ms. The Pysa release checks remain blocked. Remote jobs and the online dependency advisory audit were not run.

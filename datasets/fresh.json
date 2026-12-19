@@ -1,0 +1,318 @@
+{
+  "dataflowbench": {
+    "repo": "BrokkAi/dataflowbench",
+    "sha": "90f0f174f23c93b7185a5bb1492051e0584c64ec",
+    "files": [
+      {
+        "path": "cases/taint/python/anonymous-implementation-negative/anonymous_implementation.py",
+        "blob": "4d76fddbae104a3d7b9d11cef212b2a3d199e034",
+        "label": "d00e5599520b213691dd09e4d9bfe67927a13eb5"
+      },
+      {
+        "path": "cases/taint/python/anonymous-implementation-positive/anonymous_implementation.py",
+        "blob": "4919c5ac8e0cbfa2e9903cc8174f98abbae62570",
+        "label": "a7c628cf109ac8c134a4171817375eda8c9068e9"
+      },
+      {
+        "path": "cases/taint/python/argument-position-negative/argument_position.py",
+        "blob": "90a393cfc36b8aa304902d00a26228654e64e56a",
+        "label": "acda7f17e6c198270c476453d668490414419e8c"
+      },
+      {
+        "path": "cases/taint/python/argument-position-positive/argument_position.py",
+        "blob": "3a4eeffdf1c47a0af3cf3a60ce4e88f63aae4a32",
+        "label": "f8cc71d0b7ba28eced5afc8df85c18d5af4d2260"
+      },
+      {
+        "path": "cases/taint/python/arithmetic-expression-negative/arithmetic_expression.py",
+        "blob": "6b29b9b68a84047bf9c018f5f89e35076aaeabac",
+        "label": "76af7bcc011b668014eca9d7c4a6e646575f5287"
+      },
+      {
+        "path": "cases/taint/python/arithmetic-expression-positive/arithmetic_expression.py",
+        "blob": "ae1c34c5bd1384f84b2d79bd31d8c796200874d3",
+        "label": "1987c802c82a9b4abc95179b5d2d35a3e31415a1"
+      },
+      {
+        "path": "cases/taint/python/array-element-negative/array_element.py",
+        "blob": "3db6bdae4c85dce9bc4e4950eb27af5ba830cb69",
+        "label": "0513abb78f2f9b5bc86def7178b312401950e2de"
+      },
+      {
+        "path": "cases/taint/python/array-element-positive/array_element.py",
+        "blob": "402eeed1cdf2f44f8e7547d35222a0247bad1f53",
+        "label": "b97b936a8ce682eeea78caeb550bd52e9742e08d"
+      },
+      {
+        "path": "cases/taint/python/branch-join-negative/branch_join.py",
+        "blob": "600a5594e3e19a24846a5b4dd80c0b224af65b15",
+        "label": "761ac2847ee963bdbbb5b9ed981ecacf1e4a99eb"
+      },
+      {
+        "path": "cases/taint/python/branch-join-positive/branch_join.py",
+        "blob": "350bf7d67266d28322685b36c3d8a42511b91999",
+        "label": "633fce517bd1dabdd0f9df943f2ebb227f24b890"
+      },
+      {
+        "path": "cases/taint/python/call-context-negative/call_context.py",
+        "blob": "b16481022beed83232502161a66b70bd4b0b546d",
+        "label": "8c7774753b2925b058e00719ad801757bec566be"
+      },
+      {
+        "path": "cases/taint/python/call-context-positive/call_context.py",
+        "blob": "b6801e421276b6fcabb5213ba8d3032c609c70d7",
+        "label": "505d85969c1044e27c5184fdd99bbcf7e08b8c01"
+      },
+      {
+        "path": "cases/taint/python/callback-registration-negative/callback_registration.py",
+        "blob": "356caf815ff215c3ce04d558e6a4212df4beaf82",
+        "label": "26e094b1dcf1f78b06f37e733312c19086009365"
+      },
+      {
+        "path": "cases/taint/python/callback-registration-positive/callback_registration.py",
+        "blob": "dae605fe03805d7dee3cad8b97bb07846682da15",
+        "label": "71cccad8d94f5c484fc7c16bd708c04e2f92a825"
+      },
+      {
+        "path": "cases/taint/python/closure-capture-negative/closure_capture.py",
+        "blob": "6cf8eef423481c33d781a9f27e51e59c00627ff0",
+        "label": "b8433991a49dd16bc34e3e326fd3f6ebcfa7142f"
+      },
+      {
+        "path": "cases/taint/python/closure-capture-positive/closure_capture.py",
+        "blob": "54dbc1c409bc3cfef8a97f82173b4dc31254d1d6",
+        "label": "7648d38de7f263e57bf2e0086fe676a52ab7c36b"
+      },
+      {
+        "path": "cases/taint/python/computed-property-negative/computed_property.py",
+        "blob": "c049a0925fc8f7121c46e7b9a178267844373bf4",
+        "label": "38496e03b80250fe332f7896e5b9bf3c37bc974f"
+      },
+      {
+        "path": "cases/taint/python/computed-property-positive/computed_property.py",
+        "blob": "6b9b0d91278aeef72877132865d8b3db85dd8734",
+        "label": "338a83004a8608e25e952d99ff70e555f14119b4"
+      },
+      {
+        "path": "cases/taint/python/context-pair-depth2-negative/context_pair_depth2.py",
+        "blob": "54edf75b883b81a7cde4fddd066aeb4100a7e7ec",
+        "label": "792c8b26823aea1c653499bd5b4a39deca065672"
+      },
+      {
+        "path": "cases/taint/python/context-pair-depth2-positive/context_pair_depth2.py",
+        "blob": "7cbe5175213a8334774c56594c6345c8100d2ce3",
+        "label": "227fd849483c7b6ab0de8711457159cc94c3515e"
+      },
+      {
+        "path": "cases/taint/python/deep-relay-chain-negative/deep_relay_chain.py",
+        "blob": "217181e06b3bd081ba52e4670820af8041ade91b",
+        "label": "c332b8435e18555d4a3400dc7647106f77870b93"
+      },
+      {
+        "path": "cases/taint/python/deep-relay-chain-positive/deep_relay_chain.py",
+        "blob": "6c6cdfba8f680e718d0c947af083f95267a33905",
+        "label": "1bedc2569d7116204cc85d73e511806da22974e0"
+      },
+      {
+        "path": "cases/taint/python/direct-negative/direct_flow.py",
+        "blob": "4604e351618e652aec7b73729f905996c9ab15f9",
+        "label": "968e6568e871a4b9f60ac6c434d3dadf79482301"
+      },
+      {
+        "path": "cases/taint/python/direct-positive/direct_flow.py",
+        "blob": "db7ec0aa6943e9cd48d46477f0ebdd72ce105375",
+        "label": "d1a30773e1943260649b3e1e9aa3917368589dc6"
+      },
+      {
+        "path": "cases/taint/python/dispatch-table-negative/dispatch_table.py",
+        "blob": "c0ed0b95cdbabd1b3c2d22109bccf16dff472ce2",
+        "label": "768664efad307ba7b839dac76082b9fd0f7a465e"
+      },
+      {
+        "path": "cases/taint/python/dispatch-table-positive/dispatch_table.py",
+        "blob": "b59f5668b9ffbbfa5b52974dff877ce390006123",
+        "label": "cd142df2c8da4d82bfbae18da8037a8c391684ba"
+      },
+      {
+        "path": "cases/taint/python/element-object-negative/element_object.py",
+        "blob": "64d28228bc9ff2216b3a29075e051e3c8e428e55",
+        "label": "04dad083227c8605133b429d8775ea2b2ab2b3db"
+      },
+      {
+        "path": "cases/taint/python/element-object-positive/element_object.py",
+        "blob": "15e13fc615d61bd2b32744cc4d6af79355e854e3",
+        "label": "bfc9e8b608d7025157bd50108703fde8bcf83a50"
+      },
+      {
+        "path": "cases/taint/python/exception-catch-negative/exception_catch.py",
+        "blob": "7680158642dc5d944656f7516ae7db1af10d4b85",
+        "label": "6361e412c44df0860d39e4957829281174f869e1"
+      },
+      {
+        "path": "cases/taint/python/exception-catch-positive/exception_catch.py",
+        "blob": "45c2b553d8f2aa171a0e3cee671993164a61755a",
+        "label": "bec4732ef80c92a6042f64751962470596339346"
+      },
+      {
+        "path": "cases/taint/python/function-field-negative/function_field.py",
+        "blob": "39ac667b311bfdc8dda169cb26457849739b4e5f",
+        "label": "96a5461928834994e0468ffad33b8c5de7471bab"
+      },
+      {
+        "path": "cases/taint/python/function-field-positive/function_field.py",
+        "blob": "a2835fca158b4aeded35ee373824beb2b70e3394",
+        "label": "399830a6b3d668cb747a8a77bb75dda2202758df"
+      },
+      {
+        "path": "cases/taint/python/infeasible-branch-negative/infeasible_branch.py",
+        "blob": "f9cb264b588043016d0b1cf19663d014520f3f73",
+        "label": "94710e03628c7e6c03d0d9dc4998277125b95ae9"
+      },
+      {
+        "path": "cases/taint/python/infeasible-branch-positive/infeasible_branch.py",
+        "blob": "7c7754ae4c44f2a3d889d93fc6898aebef1c29c1",
+        "label": "a91428038315622a4bd6955a7a20eea1f41b99d4"
+      },
+      {
+        "path": "cases/taint/python/interprocedural-exception-persistence-negative/interprocedural_exception_persistence.py",
+        "blob": "e69f0931f9c35160931dea954405c9f4f3716020",
+        "label": "4e52bff0630625dc569ba730da107017cb867513"
+      },
+      {
+        "path": "cases/taint/python/interprocedural-exception-persistence-positive/interprocedural_exception_persistence.py",
+        "blob": "8d9acb6c2f27cad53d2091a2cef3c1d4ba7b0e41",
+        "label": "2e96c18bb7d71c7f247487dc1287a42687399e45"
+      },
+      {
+        "path": "cases/taint/python/local-chain-negative/local_chain.py",
+        "blob": "ee3247a468fcba33ea677ff18db241d2c3d6676f",
+        "label": "335665cae60c0f6f3aa10c31e7c7defcae31ab05"
+      },
+      {
+        "path": "cases/taint/python/local-chain-positive/local_chain.py",
+        "blob": "b7fd2840090f893d3c7f9df68c855acc3300ef17",
+        "label": "bb39cae17a01c9b88082c63eabaff5d261bd0679"
+      },
+      {
+        "path": "cases/taint/python/local-overwrite-negative/local_overwrite.py",
+        "blob": "10ccfc1141d121a618c9cc5fb49bb6c643f99088",
+        "label": "5036c0d16f03e0fc7f3b71037800583514f28c30"
+      },
+      {
+        "path": "cases/taint/python/local-overwrite-positive/local_overwrite.py",
+        "blob": "1dee0f29517f58d01a926fd75d8ddd5e986d33ad",
+        "label": "5cded59979912c634d18591463fa038d2788627d"
+      },
+      {
+        "path": "cases/taint/python/loop-carried-negative/loop_carried.py",
+        "blob": "55a3ecf02af4329cd89fa075814520592c604a89",
+        "label": "31d4ed45556fa494c2db7a9e7bdcb56e5a0d3e92"
+      },
+      {
+        "path": "cases/taint/python/loop-carried-positive/loop_carried.py",
+        "blob": "a0f40b0bff4f8a049f3169dd256b4bd49b48aa04",
+        "label": "045a76fa9b4250b1f897e2fe3131de4dd1d8e82d"
+      },
+      {
+        "path": "cases/taint/python/map-iteration-negative/map_iteration.py",
+        "blob": "79e18576a5cd64e7ad871aa2ac62e7d0ed3c892c",
+        "label": "b8fd44febdc42f3ed2c7a889bc41921fd413af7d"
+      },
+      {
+        "path": "cases/taint/python/map-iteration-positive/map_iteration.py",
+        "blob": "9b262c5039d0bac63da8d51ea782165a2020ff17",
+        "label": "401800ecea765d281f44fc8bb10495201382c252"
+      },
+      {
+        "path": "cases/taint/python/nested-access-path-negative/nested_access_path.py",
+        "blob": "260c40c2b01bf82341c2bd986788a2436c2fcdeb",
+        "label": "a044904770aefbf447aed6f3b9e782ce0cf191d5"
+      },
+      {
+        "path": "cases/taint/python/nested-access-path-positive/nested_access_path.py",
+        "blob": "591f546705aed58f6f631d0268b173292e757c96",
+        "label": "fa42199e164d785bdb3e82ae44e822e1cb566674"
+      },
+      {
+        "path": "cases/taint/python/object-separation-negative/object_separation.py",
+        "blob": "5e064bba44ed565d84d1de2415477d75f96337a4",
+        "label": "44802eaa4e02a1d4f38649cea4ff3e7a79040299"
+      },
+      {
+        "path": "cases/taint/python/object-separation-positive/object_separation.py",
+        "blob": "c9887bf58d19250d66721b0bee4c6af4bd67bd40",
+        "label": "3e3c68689e6a99c8186850a209fa6d42d064c629"
+      },
+      {
+        "path": "cases/taint/python/reflective-invocation-negative/reflective_invocation.py",
+        "blob": "d095bf85d62d5bc3cff828dd72297ba2e292990e",
+        "label": "1ca87b5f2f1c5c5329c35d6fd7f5a63e398e11f0"
+      },
+      {
+        "path": "cases/taint/python/reflective-invocation-positive/reflective_invocation.py",
+        "blob": "0d4f5bc1ec58509ea1e75b0acf4caff05235d0aa",
+        "label": "e504f35ef60380e042de0f50409aa4b17b71e22f"
+      },
+      {
+        "path": "cases/taint/python/return-relay-one-hop-negative/return_relay.py",
+        "blob": "84d62f3e311533fd1008ec695074bee161448c71",
+        "label": "e44ab4a090099a9100362866448267312ee06fb3"
+      },
+      {
+        "path": "cases/taint/python/return-relay-one-hop-positive/return_relay.py",
+        "blob": "a7bddf7e5de138a168d1cd70f0a9d40d4b56fc54",
+        "label": "8354194d7a113626db3e2bd3124ab561ed871889"
+      },
+      {
+        "path": "cases/taint/python/return-relay-two-hop-negative/return_relay.py",
+        "blob": "40c9af8a326c7183db32de74fef0f4347865cf7c",
+        "label": "1808857365c004d9fbd2f0cab69ba993fe9cf52b"
+      },
+      {
+        "path": "cases/taint/python/return-relay-two-hop-positive/return_relay.py",
+        "blob": "e4a193db0d9983b51b0a8c43169cf1d857f068da",
+        "label": "0db1d0876e67a52aee259e2dba6155fdce060ca8"
+      },
+      {
+        "path": "cases/taint/python/same-object-field-negative/same_object_field.py",
+        "blob": "4da82bfc7787c29243a8b91d3f1126490aebbed2",
+        "label": "b352041c416f668208a656ce88843437c1c3396d"
+      },
+      {
+        "path": "cases/taint/python/same-object-field-positive/same_object_field.py",
+        "blob": "4b3ebb12b6b1f613c06d54b23d58dfe16bfe60a1",
+        "label": "e6791b8da41b6898d16dcada5bb4639da51a2e4a"
+      }
+    ]
+  },
+  "codeql": {
+    "repo": "github/codeql",
+    "sha": "35beec2e515b88daea5a6476938a92c582e385f3",
+    "files": [
+      {
+        "path": "python/ql/test/library-tests/dataflow/tainttracking/commonSanitizer/test_const_compare.py",
+        "blob": "2e7fff62c0d7cadbc96a410c479a6f2394a9818f"
+      },
+      {
+        "path": "python/ql/test/library-tests/dataflow/tainttracking/customSanitizer/test.py",
+        "blob": "27b5c59827adf73ef757a0475790435cff5e58f2"
+      },
+      {
+        "path": "python/ql/test/library-tests/dataflow/tainttracking/customSanitizer/test_logical.py",
+        "blob": "ff215f97f41b11aa91850796a79536537506c28d"
+      },
+      {
+        "path": "python/ql/test/library-tests/dataflow/tainttracking/customSanitizer/test_reference.py",
+        "blob": "83f8565286bee50c308cddca23f4214111069fed"
+      },
+      {
+        "path": "python/ql/test/library-tests/dataflow/tainttracking/isinstance/test.py",
+        "blob": "edd9eba2c243d5e049b15768323ec67b03782216"
+      },
+      {
+        "path": "python/ql/test/library-tests/dataflow/tainttracking/unwanted-global-flow/test.py",
+        "blob": "d4f9bda2eec35eccd5ecc9e58ca872e0bf083378"
+      }
+    ]
+  }
+}
