@@ -154,3 +154,6 @@ def test_check_rejects_substitution_or_loss(change):
 
 def test_guard_reference_retains_each_original_observation():
     fresh.verify(read("fresh-guards.json"), read("fresh-before.json"))
+
+def test_exception_reference_keeps_all_previous_guards():
+    fresh.verify(read("fresh-exceptions.json"), read("fresh-guards.json"))

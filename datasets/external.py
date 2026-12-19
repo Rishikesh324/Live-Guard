@@ -41,7 +41,7 @@ class CallGraph(ProjectFlow):
         if self.facts["main.py"].error:
             raise ValueError("Incomplete call graph analysis")
 
-    def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None):
+    def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None, direct=False):
         previous = self.preview
         self.preview |= caller is None
         try:
@@ -49,7 +49,7 @@ class CallGraph(ProjectFlow):
                 origin = self.names.get(self.frame[0]) if self.frame else "main"
                 if origin:
                     self.edges.add((origin, self.names[function]))
-            return super().invoke(path, function, args, keywords, caller, site, closure=closure)
+            return super().invoke(path, function, args, keywords, caller, site, closure=closure, direct=direct)
         finally:
             self.preview = previous
 

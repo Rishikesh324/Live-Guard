@@ -249,3 +249,12 @@ All 902 tests, current and supplemental offline comparisons, package, security c
 [Guard rerun](datasets/README.md#scalar-validation-regression-checks) reduced custom false positives from 35 to 6 and common false positives from 9 to 2. All previously detected cases stayed detected. A per-observation comparison against the original results and a new guard reference prevent a gain from hiding a lost positive. No original Pysa scores or release conditions changed. The suite has been reviewed and now measures regressions.
 
 All 942 tests, package and privacy checks, offline comparisons, Windows VS Code verification and dependency metadata passed. Medians were 24.66 ms for 100 guards, 22.99 ms for 100 loops and 11.42 ms for 500 pre-parsed modules. Timings varied with host load. A repeat guard run took 34.25 ms. No speedup is inferred. VSIX SHA-256 is `efa5ca443c31a793c2d50c1c582142da7e07b1cf5d0e8194c3da120347b809c2`. The original release holds remain.
+
+
+## 2.0 milestone 33 - exception propagation
+
+Explicit failures carry their raised object and shared heap changes to the caller's handler. Ordinary return state stays separate. A nested handler in a cleanup restores the pending exception. The first matching handler receives known exception types. Unresolved types, exception groups and implicit failures remain conservative. Direct synchronous calls can stop normal execution on a proven exceptional exit. Arbitrary dispatch, generator scheduling and external exception contracts remain open.
+
+The [exception comparison](datasets/README.md#exception-propagation-regression-checks) recovered two DataFlowBench positives with zero new disagreements. The CodeQL guard gains held. The original project observations are unchanged. All 968 tests, cached comparisons, privacy checks, package checks, dependency metadata and Windows VS Code verification passed. The historical Pysa checks `--guard` and `--release` still exited 1. Release remains blocked. No remote jobs or online dependency advisory audit ran.
+
+The local validation run measured medians of 24.24 ms for 100 scalar guards, 26.35 ms for 100 caught exceptions, 20.35 ms for 100 loops and 11.09 ms for 500 pre-parsed modules. VSIX SHA-256 is `f3efb6e0449c8f72327b45b35b0e4bbff08caa83399462260b104a7cd62c6399`. Next investigate the remaining loop and anonymous implementation cases with independent controls and validate generalization on previously unused projects.

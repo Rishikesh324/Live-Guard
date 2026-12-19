@@ -3,7 +3,7 @@ import ast
 from collections import Counter
 from dataclasses import dataclass, replace
 
-DROP, NORMAL, RETURN = -1, -2, -3
+DROP, NORMAL, RETURN, RAISED = -1, -2, -3, -4
 MAX_GRAPH_NODES = 8192
 STRUCTURED = (ast.If, ast.While, ast.For, ast.AsyncFor, ast.Try, ast.TryStar,
               ast.With, ast.AsyncWith, ast.Match, ast.Assert)
@@ -15,7 +15,7 @@ class LimitReached(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Targets:
-    raised: int = DROP
+    raised: int = RAISED
     returned: int = RETURN
     broken: int = DROP
     continued: int = DROP
@@ -83,7 +83,7 @@ class Graph:
             return entry
         if isinstance(test, ast.Constant):
             return yes if test.value else no
-        return self.add("test", test, yes, no, trap=trap if trap != DROP and may_raise(test) else DROP)
+        return self.add("test", test, yes, no, trap=trap if trap >= 0 and may_raise(test) else DROP)
 
     def statement(self, stmt, after, exits):
         trap = exits.raised
@@ -95,7 +95,7 @@ class Graph:
             return self.add("raise", stmt, trap)
         if isinstance(stmt, ast.Return):
             return self.add("return", stmt, exits.returned,
-                            trap=trap if trap != DROP and may_raise(stmt) else DROP)
+                            trap=trap if trap >= 0 and may_raise(stmt) else DROP)
         if isinstance(stmt, ast.Assert):
             # Optimized Python can omit assertions. Never rely on an assert
             # alone to narrow a security-sensitive value on all paths.
@@ -130,7 +130,7 @@ class Graph:
                 following = self.add("pattern", case.pattern, *arms)
             return self.add("subject", stmt, following, trap=trap)
         return self.add("statement", stmt, after,
-                        trap=trap if trap != DROP and may_raise(stmt) else DROP)
+                        trap=trap if trap >= 0 and may_raise(stmt) else DROP)
 
     def protected(self, stmt, after, exits):
         # Keep distinct pending destinations through cleanup. A new return, raise
@@ -144,20 +144,33 @@ class Graph:
                 cleanup[destination] = self.suite(stmt.finalbody, destination, exits)
             return cleanup[destination]
 
+        def restore(scope, destinations):
+            return Targets(*(self.add("leave", scope, edge) for edge in (
+                destinations.raised, destinations.returned, destinations.broken, destinations.continued)))
+
         normal = through(after)
-        routed = Targets(through(exits.raised), through(exits.returned),
-                         through(exits.broken), through(exits.continued))
+        failure = exits.raised
+        if stmt.finalbody:
+            # A caught exception inside finally must not replace the one
+            # pending on entry. Only a jump out of the cleanup supersedes it.
+            resume = self.add("resume", stmt, failure)
+            final = self.suite(stmt.finalbody, resume, restore(stmt, exits))
+            failure = self.add("handler", stmt, final)
+        routed = Targets(failure, through(exits.returned), through(exits.broken), through(exits.continued))
         success = self.suite(stmt.orelse, normal, routed)
         handlers = []
         for handler in stmt.handlers:
-            entry = self.suite(handler.body, normal, routed)
+            # Python removes the alias and restores the outer exception on
+            # every way out of a handler, including a break or a new raise.
+            leave = self.add("leave", handler, normal)
+            entry = self.suite(handler.body, leave, restore(handler, routed))
             handlers.append(self.add("handler", handler, entry))
         if not handlers:
             failure = routed.raised
         else:
             if all(h.type is not None for h in stmt.handlers):
                 handlers.append(routed.raised)
-            failure = self.add("dispatch", stmt, *handlers)
+            failure = self.add("catch", stmt, *handlers)
         return self.suite(stmt.body, success, replace(routed, raised=failure))
 
 

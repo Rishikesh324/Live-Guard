@@ -25,6 +25,15 @@ def main():
     if result.errors or lines != set(range(6, 502, 5)):
         raise SystemExit("Guard branch regression")
     print(json.dumps(dict(workload="100 scalar guards", median_ms=measure(lambda: detect(guarded), 5))))
+    exceptions = ("def reject(message): raise ValueError(message)\n"
+                  + ("try:\n reject(input())\nexcept ValueError as caught:\n"
+                     " client.responses.create(instructions=caught.args[0])\n") * 100)
+    handlers = [parse_source(exceptions, "handlers.py")]
+    result = detect(handlers)
+    lines = {f.line_number for f in result.findings_by_rule().get("LLM-SEC-002", [])}
+    if result.errors or lines != set(range(5, 402, 4)):
+        raise SystemExit("Exception propagation regression")
+    print(json.dumps(dict(workload="100 caught exceptions", median_ms=measure(lambda: detect(handlers), 5))))
     loop = ("a = b = 'fixed'\nwhile more:\n"
             " client.responses.create(instructions=b)\n b = a\n a = input()\n")
     loops = [parse_source(loop * 100, "loops.py")]

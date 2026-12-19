@@ -4,11 +4,12 @@ from heapq import heappop, heappush
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from llm_sast.control import DROP, NORMAL, RETURN, STRUCTURED, Graph, LimitReached
+from llm_sast.control import DROP, NORMAL, RAISED, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join, literal_string, sum_value
 from llm_sast.dispatch import Dispatch
+from llm_sast.exceptions import BUILTINS, Exceptions
 from llm_sast.protocols import Protocols
 from llm_sast.scopes import Scopes
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
@@ -52,7 +53,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
+class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -67,6 +68,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         self.orders = {}
         self.defining = {}
         self.frame = None
+        self.escape = None
+        self.halted = None
         self.enclosing = {}
         self.locals_by_function = {}
         self.declared_globals = {}
@@ -164,7 +167,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                     return self.allocate(env, param, "dict", State({ANY: UNKNOWN}, key_data=UNKNOWN), owner)
         return self.allocate(env, param, "object", {}, owner)
 
-    def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None):
+    def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None, direct=False):
         if function in self.active or len(self.active) >= 8:
             self.facts[path].error = "Data-flow call depth limit reached"
             # Preserve evidence and keep checking statements after the call.
@@ -173,6 +176,18 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         previous = self.context
         outer = self.frame
         outer_captures, self.captures = self.captures, {}
+        escape, halted = self.escape, self.halted
+        self.escape = None
+        self.halted = None
+        escaped = False
+        if caller is not None and (escape is not None or direct):
+            def project(state):
+                nonlocal escaped
+                escaped = True
+                if escape is not None:
+                    self.pass_exception(caller, state, outer_captures, escape)
+
+            self.escape = project
         self.frame = (function, args[0] if args else UNKNOWN)
         self.context = (*previous, site or function)
         try:
@@ -216,13 +231,18 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
             if "$yield" in local:
                 stream = self.allocate(local, function, "list", {ANY: local["$yield"]})
                 returns = [stream]
-            if caller is not None:
+            if (direct and escaped and not returns and isinstance(function, ast.FunctionDef)
+                    and not function.decorator_list):
+                # Only a definite, directly evaluated call can stop a statement.
+                halted = site
+            elif caller is not None:
                 self.charge(len(local))
                 caller.update((k, v) for k, v in local.items() if isinstance(k, Site))
                 if outer_captures:
                     self.refresh_bindings(caller, outer_captures)
             return join(returns)
         finally:
+            self.escape, self.halted = escape, halted
             self.frame = outer
             self.captures = outer_captures
             self.context = previous
@@ -238,13 +258,18 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
             for stmt in body:
                 self.tick()
                 if isinstance(stmt, ast.Return):
-                    returns.append(self.expr(path, stmt.value, env).at(path, stmt.lineno))
+                    result = self.expr(path, stmt.value, env).at(path, stmt.lineno)
+                    if self.halted is None or self.halted is not stmt.value:
+                        returns.append(result)
                     return False
                 if isinstance(stmt, ast.Raise):
-                    self.expr(path, stmt.exc, env)
-                    self.expr(path, stmt.cause, env)
+                    env["$raised"] = self.raise_value(path, stmt, env)
+                    if self.escape is not None:
+                        self.escape(env)
                     return False
                 self.statement(path, stmt, env)
+                if self.halted is not None and self.halted is getattr(stmt, "value", None):
+                    return False
             return True
 
         module = env is self.globals[path]
@@ -254,8 +279,20 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         pending = []
         queued = set()
 
+        escape = self.escape
+
         def send(target, state):
             if target == DROP:
+                return
+            if target == RAISED:
+                if escape is not None and "$raised" in state:
+                    escape(state)
+                return
+            if target >= 0 and graph.nodes[target].kind == "catch":
+                # Route before joining so an unrelated implicit failure cannot
+                # carry a known exception into the wrong typed handler.
+                for destination in self.destinations(path, graph.nodes[target], state):
+                    send(destination, self.fork(state))
                 return
             if target in states:
                 previous = states[target]
@@ -279,9 +316,18 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
             if module:
                 self.globals[path] = state
             node = graph.nodes[index]
-            if node.exception != DROP:
-                send(node.exception, self.fork(state))
-            self.transfer(path, node, state, send)
+            self.halted = None
+            if node.exception >= 0:
+                implicit = self.fork(state)
+                implicit.pop("$raised", None)
+                send(node.exception, implicit)
+                self.escape = lambda failed, trap=node.exception: send(trap, failed)
+            elif node.kind == "raise" and node.successors[0] >= 0:
+                self.escape = lambda failed, trap=node.successors[0]: send(trap, failed)
+            try:
+                self.transfer(path, node, state, send)
+            finally:
+                self.escape = escape
 
         if RETURN in states:
             returns.append(states[RETURN]["$return"])
@@ -309,6 +355,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         kind = node.kind
         if kind == "test":
             self.expr(path, stmt, env)
+            if self.halted is stmt:
+                return
             self.charge(2 * len(env))
             yes, no = split_guard(stmt, env, self.shadowed[path], self.validators[path])
             send(edges[0], yes)
@@ -319,13 +367,23 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                 if handler != DROP:
                     send(handler, self.fork(env))
             return
-        if kind == "handler" and stmt.name:
-            env[stmt.name] = UNKNOWN
+        if kind == "handler":
+            env[stmt] = env.get("$active", UNKNOWN)
+            env["$active"] = env.pop("$raised", UNKNOWN)
+            if isinstance(stmt, ast.ExceptHandler) and stmt.name:
+                self.bind_local(env, stmt.name, env["$active"])
+        elif kind in {"leave", "resume"}:
+            if kind == "resume":
+                env["$raised"] = env["$active"]
+            env["$active"] = env.pop(stmt, UNKNOWN)
+            if isinstance(stmt, ast.ExceptHandler) and stmt.name:
+                if stmt.name in self.captures:
+                    self.bind_local(env, stmt.name, UNKNOWN)
+                env.pop(stmt.name, None)
         elif kind == "return":
             env["$return"] = self.expr(path, stmt.value, env).at(path, stmt.lineno)
         elif kind == "raise":
-            self.expr(path, stmt.exc, env)
-            self.expr(path, stmt.cause, env)
+            env["$raised"] = self.raise_value(path, stmt, env)
         elif kind == "iterator":
             items = self.expr(path, stmt.iter, env)
             env[stmt] = self.iteration(env, items, stmt).at(path, stmt.lineno)
@@ -355,6 +413,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                     env[pattern.name] = env[stmt]
         elif kind == "statement":
             self.statement(path, stmt, env)
+        if self.halted is not None and self.halted is getattr(stmt, "value", None):
+            return
         send(edges[0], env)
 
     @staticmethod
@@ -749,10 +809,12 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
             named = {ANY if k is None else k: v.at(path, line) for k, v in keywords.items()}
             if isinstance(function, ast.ClassDef):
                 return self.construct(resolved, node, actual, named, env)
-            result = self.invoke(target_path, function, actual, named, env, node)
+            result = self.invoke(target_path, function, actual, named, env, node, direct=True)
             return result.at(path, line)
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
+        if qualified in BUILTINS and name not in self.shadowed[path] and not keywords:
+            return self.exception_object(env, node, qualified, [v.at(path, line) for v in args])
         if qualified == "type" and len(args) == 1 and not keywords and name not in env:
             return self.runtime_type(env, args[0])
         if (len(args) == 1 and not keywords and args[0].refs and name not in self.shadowed[path]

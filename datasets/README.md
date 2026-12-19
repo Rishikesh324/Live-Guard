@@ -164,3 +164,17 @@ Milestone 32 reuses the [first synthetic evaluation](fresh-before.json) as a reg
 DataFlowBench and the original three Pysa and CodeQL project splits were unchanged. Guards require literal equality, finite membership or the appropriate inverse condition. A simple local validator may raise on rejection. A caught failure keeps the original evidence. Direct scalar copies and stored verdicts require the same two bindings. Joins discard these relationships and a 16-entry cap limits memory.
 
 Unknown predicates, comparisons against uncontrolled values and escaping for a different context remain untrusted. A repeated transformation or field read may produce a different value. The six custom disagreements involve these cases. The scanner does not learn policies from benchmark labels or function names. Python's dynamic rebinding and custom equality on unknown values remain limitations.
+
+
+## Exception propagation regression checks
+
+Milestone 33 recovered the explicit exception payload and cross-call mutation cases in [DataFlowBench](fresh-exceptions.json). Both corresponding negative cases remained clear. The anonymous implementation still produced a miss and the loop case still produced an extra report. All four CodeQL groups stayed at the [guard results](fresh-guards.json). Neither the original Pysa labels nor the earlier CodeQL project observations changed.
+
+| DataFlowBench on 56 reviewed files | TP | FP | FN | TN |
+| --- | ---: | ---: | ---: | ---: |
+| Before exception propagation | 25 | 1 | 3 | 27 |
+| With exception propagation | 27 | 1 | 1 | 27 |
+
+Reproduce with `python -B datasets/fresh.py --cache tmp/fresh.json --check datasets/fresh-exceptions.json`. The local suite and CI use this reference. Tests compare each newer reference to its predecessor, including the original first run. Two additional Python hash seeds reproduced prediction digest `f0a51f8e95aca32b8cc963b2706737628a0066e2cccf1ca097bc6816f241c684`.
+
+The [exception controls](../tests/test_exceptions.py) check typed handlers, clean and marked argument positions, writes through aliases, replacement and re-raise behavior, cross-module cleanup and the editor trace for a rejected input. They use inert snippets and known expectations. This rerun measures regressions on reviewed cases. It provides no estimate of production recall.

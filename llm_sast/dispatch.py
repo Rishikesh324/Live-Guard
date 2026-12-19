@@ -580,13 +580,18 @@ class Dispatch:
                        for r in instance.refs):
                 return instance
         elif init:
-            instance = self.allocate(env, node, "object", {}, owner)
+            fields = {}
+            if cls.bases and self.exception_ancestry(owner):
+                fields = self.exception_fields(env, node, actual)
+            instance = self.allocate(env, node, "object", fields, owner)
         else:
             bases = {get_attribute_chain(b).split(".")[-1] for b in cls.bases}
             if bases & {"dict", "TypedDict"}:
                 base = self.mapping_state(env, node.args[0], actual[0]) if actual else State({})
                 fields = self.overlay(base, State(named))
                 return self.allocate(env, node, "dict", fields, owner)
+            if cls.bases and not named and self.exception_ancestry(owner):
+                return self.allocate(env, node, "object", self.exception_fields(env, node, actual), owner)
             declared = [s.target.id for s in cls.body
                         if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)]
             fields = dict(zip(declared, actual))
