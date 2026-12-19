@@ -187,3 +187,9 @@ All 704 tests passed including 80 generated update chains. Windows desktop verif
 [Union CI](https://github.com/Rishikesh324/Live-Guard/actions/runs/50312840603) passed. An [incomplete analysis](datasets/README.md#additional-pre-label-check) during prediction led to a narrower change for possible call targets. The engine checks bound receivers, positional and keyword-only parameters, variadic arguments and defaults. Decorators and unpacking retain possible targets. The 16 additional predictions completed before graph label retrieval. One source was inspected for diagnosis. Keep it separate from the remaining 15.
 
 All 724 tests passed, including true recursion and incompatible alternatives. Security and package checks, Windows desktop verification, SDK samples, prior 76 labels, all 563 project observations and the two earlier external graph groups passed. The original release holds remain. Medians were 27.31 ms for 100 loops, 2.71 ms for 100 aliased fields, 15.64 ms for 100 polymorphic calls and 10.93 ms for 500 pre-parsed modules. VSIX SHA-256 is `0bb48dca2ec912e09a168bb4d0afc70a8413f6809fb4273850d97b321d2829c2`.
+
+## 2.0 milestone 23 - additional call graphs
+
+[Results and timing](datasets/README.md#additional-results) for the frozen candidate b5ee625 show 16/26 matches on 15 uninspected cases, up from 6/26. The inspected program improved from 1/2 to 2/2. Neither engine added extra edges. Both prediction hashes matched. The ten misses were in the operator group. Treat these cases as regression data going forward.
+
+The 725 tests, privacy and package checks, 9 SDK samples, 76 earlier labels, 563 project observations and three external graph groups passed routine local checks. Historical Pysa release checks still block release. Medians were 18.86 ms for 100 loops, 1.81 ms for 100 aliased fields, 12.04 ms for 100 polymorphic calls and 9.85 ms for 500 pre-parsed modules.

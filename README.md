@@ -36,7 +36,7 @@ The 2.0 candidate also follows selected HTTP clients, database result reads, sea
 
 ### Candidate status
 
-The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#reserved-pysa-modules) reports restored Pysa confirmation recall. Higher false-positive counts on the confirmation and transfer groups block release. The [path review](datasets/BLIND.md#mapping-precision) also records a newly reported sink with an upstream issue at its caller. First-run results and repeat measurements are recorded separately.
+The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#reserved-pysa-modules) reports restored Pysa confirmation recall. Higher false-positive counts on the confirmation and transfer groups block release. The [path review](datasets/BLIND.md#mapping-precision) also records a newly reported sink with an upstream issue at its caller. First-run results and repeat measurements are recorded separately. The [additional third-party evaluations](datasets/README.md#external-call-and-literal-flow-labels) cover local call edges and literal propagation. These synthetic checks do not measure production vulnerability detection. Operator dispatch, implicit key comparisons and dynamic base classes still have known misses.
 
 ### Mutable object tracking
 

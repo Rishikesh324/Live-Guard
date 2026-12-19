@@ -73,3 +73,19 @@ The [post-review rerun](external-reserved-current.json) has 29 matched edges, ze
 The first prediction-only run on the 16 additional cases stopped with incomplete analysis at 94999f7. A list lookup through a numeric parameter included an incompatible callback that re-entered the caller. The source with blob ID `0b786d0066c5ae8cae62f89f917bceb4bfde0fe5` was inspected for diagnosis before retrieving any graph labels. Count this source as development data and report the other 15 separately. No case was dropped. The earlier baseline completed all 16.
 
 An experiment tracking small integer indices throughout the heap changed a previously detected Pysa label. The fixture describes a neighboring index as a false alarm, but the published snapshot marks it positive. The experiment was discarded and that label remains unchanged. The narrower correction validates arguments for multiple possible Python callbacks. It leaves unknown decorators and unpacking conservative. Actual recursive paths still report incomplete analysis.
+
+### Additional results
+
+Both pre-label hashes on [PR 2](https://github.com/Rishikesh324/Live-Guard/pull/2) matched the scored results. Compare [2ae46a2](external-followup-before.json) with [b5ee625](external-followup-current.json). All 16 programs completed. The comparison excludes 13 edges outside the named local scope.
+
+| Inputs | Earlier matches | Revised matches | Earlier extra | Revised extra |
+| --- | ---: | ---: | ---: | ---: |
+| 15 uninspected programs | 6/26 | 16/26 | 0 | 0 |
+| One inspected program | 1/2 | 2/2 | 0 | 0 |
+| Combined | 7/28 | 18/28 | 0 | 0 |
+
+No earlier match was lost. The 10 remaining misses were in the operator group. Run `python -B datasets/external.py followup --check datasets/external-followup-current.json` for an individual regression check. The [test](../tests/test_external.py) verifies the seals and the separation of the inspected program using its two local edges. All these cases now serve as regression data. Each new independent evaluation needs a separate selection.
+
+### Timing comparison
+
+On the same Windows CPython 3.14.10 installation, six paired runs alternated the order of 2ae46a2 and b5ee625. Each fresh process warmed up once and used 21 editor and nine five-file project samples from the validation fixture. The median of run medians increased from 1.156 to 1.288 ms for editor analysis and from 8.390 to 8.846 ms for project scanning. Both engines produced 39 project findings. These local timings exclude editor startup and vary with host load.

@@ -116,3 +116,24 @@ def test_corrected_unions_match_both_reserved_references():
     for name in ("external-reserved-before.json", "external-reserved.json"):
         external.verify(report(name), fixed)
     assert fixed["results"]["pycg"]["fp"] == 0
+
+def test_additional_predictions_match_prelabel_fingerprints():
+    def read(name):
+        return json.loads((external.HERE / name).read_text(encoding="utf8"))
+
+    before, after = [read(f"external-followup-{state}.json") for state in ("before", "current")]
+    manifest = read("external-followup.json")
+    external.verify(before, after)
+    assert before["manifest_sha256"] == external.digest(manifest)
+    assert before["predictions_sha256"] == "f7295cb60dca56ec473c0cfbfa3ab3cfe1f86b10591868b76e27e4ca45e9ff4e"
+    assert after["predictions_sha256"] == "762bd2633c00fc6688a7922a88cfdf14cbac597c0486117e548d60914b5ec3b0"
+    inspected = "0b786d0066c5ae8cae62f89f917bceb4bfde0fe5"
+    assert sum(c["source"] == inspected for c in manifest["pycg"]["cases"]) == 1
+    reviewed_edges = {external.digest((inspected, *edge)) for edge in (
+        ("main", "main.func1"), ("main.func1", "main.func2"))}
+    for report, matches, reviewed in ((before, 6, 1), (after, 16, 2)):
+        row = report["results"]["pycg"]
+        assert row["files"] == 16 and row["outside"] == 13 and row["empty"] == 0
+        assert row["fp"] == 0 and row["tp"] + row["fn"] == 28
+        assert len(reviewed_edges - row["mismatches"].keys()) == reviewed
+        assert row["tp"] - reviewed == matches
