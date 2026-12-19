@@ -206,3 +206,20 @@ The extra caller observation in [mutate_self.py](https://github.com/meta/pyre-ch
 The direct inventory remains 68 TP, 24 FP, 38 FN and 139 TN. All 68 direct hits remain at their original positions. The supplemental caller check protects the 14 distinct direct negatives with exact caller evidence, including all three new disagreements against the precision guard. The historical transfer budget is three direct negatives. Seven are independently supported by caller records, so meeting this budget by removing detections would discard at least four supported sinks. Confirmation still exceeds its historical budget by one. The constructor policy experiment remains separate. Both raw gates still fail, and this supplemental result cannot authorize release.
 
 Run `python -B datasets/locations.py --cache-dir tmp --check datasets/pysa-locations.json`. The check rejects displaced historical positives, lost caller witnesses, additional unsupported attributions, new issue errors and changed raw predictions. These examples have been reviewed.
+
+
+### Direct placement and conflicting release criteria
+
+The [placement report](pysa-placement.json) scores positions on the same 269 labeled probes. [Attribution](locations.py) records the location of each observation before the model snapshots are read. A probe counts as reported when any observation is placed on its exact line and byte column, even one from another sink. An unmatched caller still counts against the full issue inventory. No source, fixture name or reference label influences where a report is placed.
+
+| Group | Raw reachable TP / FP / FN / TN | Attributed positions TP / FP / FN / TN | Protected caller-only sinks | Old FP budget |
+| --- | --- | --- | ---: | ---: |
+| Baseline | 48 / 5 / 28 / 107 | 48 / 1 / 28 / 111 | 4 | 25 |
+| Confirmation | 13 / 12 / 5 / 19 | 13 / 9 / 5 / 22 | 3 | 11 |
+| Transfer | 7 / 7 / 5 / 13 | 7 / 0 / 5 / 20 | 7 | 3 |
+
+All 68 direct hits remain at the same coordinates. All 14 caller-only sinks have exact upstream path evidence. The two columns measure different events on a reviewed set. Their difference is not an improvement in detector accuracy. The full inventory still has 90 issue positions matched, 11 extras and 64 misses. The new measurement passes the historical error budgets and introduces no individual placement error against the precision baseline.
+
+[Constraint checks](placement.py) intersect the observed negative probes with the independently confirmed caller endpoints. Even eliminating every unconfirmed warning leaves seven required transfer sinks, four above budget. Two baseline observations and one transfer observation are also required by the endpoint check and forbidden by the individual raw check. Confirmation exceeds its raw budget by one, with no corresponding lower-bound conflict.
+
+Run `python -B datasets/locations.py --cache-dir tmp --check datasets/pysa-locations.json --placement-check datasets/pysa-placement.json`. Use `--placement-output tmp/observed.json` to save a fresh comparison. Both historical release commands continue to use the original reachable observations. A possible future policy would require position-level budgets alongside full issue and protected endpoint checks. This change requires a release decision. No historical gate has been waived.

@@ -50,6 +50,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 42 | 1200 | 39 | 1.13 | 8.60 | Preserve stopping states in Boolean expressions and resolve stable branches, literal cases and callable guards. |
 | 43 | 1210 | 39 | 1.08 | 8.28 | Compare frozen engines on 78 new labeled projects and enforce per-observation retention. |
 | 44 | 1219 | 39 | 1.05 | 8.03 | Follow contextlib wrappers, stack registration, callback arguments, resource transfer and reverse cleanup. |
+| 45 | 1229 | 39 | 1.14 | 8.57 | Compare exact report placements and compute the minimum endpoint losses imposed by the historical budgets. |
 
 ## 1.6.0 candidate
 

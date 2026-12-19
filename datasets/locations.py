@@ -8,7 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from datasets import blind, external, independent
+from datasets import blind, external, independent, placement
 from datasets.check_sdk import read_cache
 from datasets.pysa_review import paths, REPO, SPLITS
 from datasets.compare import precision_delta
@@ -48,7 +48,7 @@ def point_id(path, point):
     return blind.digest(f"{path}#{point[0]}:{point[1]}")
 
 
-def score(files, models, results):
+def score(files, models, results, *, positions=None):
     expected, predicted, original, links, moves = set(), set(), [], set(), set()
     backed, used, displaced = set(), set(), set()
     for path, source in files.items():
@@ -81,10 +81,13 @@ def score(files, models, results):
                 if (sink, site, origin) in triples:
                     links.add(key)
                     backed.add(point_id(path, sink))
-    return dict(files=len(files), direct=independent.score(original),
-                issues=external.edge_scores(expected, predicted),
-                assigned=sorted(moves), verified=sorted(links), displaced=sorted(displaced),
-                corroborated_sinks=sorted(backed), caller_positives=sorted(used))
+    group = dict(files=len(files), direct=independent.score(original),
+                 issues=external.edge_scores(expected, predicted),
+                 assigned=sorted(moves), verified=sorted(links), displaced=sorted(displaced),
+                 corroborated_sinks=sorted(backed), caller_positives=sorted(used))
+    if positions is not None:
+        positions.update(placement.evaluate(original, predicted, group))
+    return group
 
 
 def freeze(files):
@@ -107,7 +110,7 @@ def check_history(group, prefix, reachable):
         raise ValueError("Additional direct disagreement without exact issue attribution")
 
 
-def evaluate(directory=None):
+def evaluate(directory=None, *, placements=None):
     groups = {}
     reachable = json.loads((HERE / "pysa-reachable-current.json").read_text(encoding="utf8"))
     for split, prefix in SPLITS.items():
@@ -116,8 +119,16 @@ def evaluate(directory=None):
         files = blind.fetch(entries, blobs, ".py")
         results, fingerprint = freeze(files)
         models = blind.fetch(entries, blobs, ".models")
-        group = score(files, models, results)
+        positions = {}
+        group = score(files, models, results, positions=positions)
         check_history(group, prefix, reachable[split])
+        checked = placement.check(prefix, group, positions)
+        limits = checked["constraints"]
+        print(split, "attributed probe positions", {k: checked["located"][k] for k in ("tp", "fp", "fn", "tn")},
+              "minimum endpoint losses at raw budget", limits["minimum_endpoint_losses"],
+              "protected new disagreements", len(limits["protected_new_disagreements"]))
+        if placements is not None:
+            placements[split] = dict(predictions_sha256=fingerprint, **checked)
         groups[split] = dict(manifest_sha256=blind.digest(entries), predictions_sha256=fingerprint, **group)
     return groups
 
@@ -155,10 +166,18 @@ if __name__ == "__main__":
     cli.add_argument("--cache-dir", type=Path)
     cli.add_argument("--output", type=Path)
     cli.add_argument("--check", type=Path)
+    cli.add_argument("--placement-output", type=Path)
+    cli.add_argument("--placement-check", type=Path)
     args = cli.parse_args()
-    report = evaluate(args.cache_dir)
+    placements = {}
+    report = evaluate(args.cache_dir, placements=placements)
     summary(report)
     if args.check:
         verify(json.loads(args.check.read_text(encoding="utf8")), report)
+    if args.placement_check and json.loads(args.placement_check.read_text(encoding="utf8")) != placements:
+        raise SystemExit("Placement report changed. Review location and endpoint differences.")
+    if args.placement_output:
+        args.placement_output.write_text(json.dumps(placements, indent=2, sort_keys=True) + "\n",
+                                         encoding="utf8", newline="\n")
     if args.output:
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf8", newline="\n")

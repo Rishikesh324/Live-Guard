@@ -337,3 +337,10 @@ All 1,210 tests, offline comparisons, package, privacy and dependency metadata c
 The [reviewed comparison](datasets/README.md#context-library-follow-up) gained five eligible edges in the context-manager group. All earlier matches were preserved across both holdout families. Local bindings take precedence over known imports. A parameter with unknown identity still retains its possible input. Stack entries use the same bounded heap and work limits as other mutable values. Alternative callbacks branch from the same saved state. The model omits arbitrary generators and callbacks registered during cleanup.
 
 All 1,219 tests, five subtests, offline comparisons, JavaScript syntax, report privacy, VSIX parity and dependency checks passed. Median time for 100 loops was 21.83 ms. The project environment audit returned no known advisories for its 15 installed runtime and test libraries. The two raw historical comparisons remain separate release requirements.
+
+
+## 2.0 milestone 45 - measurement and release constraints
+
+The [paired placement report](datasets/BLIND.md#direct-placement-and-conflicting-release-criteria) preserves all 68 raw direct hits. Fourteen caller-only observations are independently corroborated. The location check rejects a changed inventory, lost direct positives, unsupported moves and new individual position errors. The old transfer budget demands at least four endpoint losses. No fixture, predicted value, historical snapshot or required gate was changed.
+
+All 1,229 tests and five subtests, the cached comparisons, privacy, package and dependency metadata checks passed. The median for 100 loops was 21.70 ms. Raw release comparisons remain blocking even when the new measurement passes.
