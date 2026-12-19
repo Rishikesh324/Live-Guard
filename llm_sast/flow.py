@@ -952,6 +952,10 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Conditions, Sco
                 return self.construct(resolved, node, actual, named, env)
             result = self.invoke(target_path, function, actual, named, env, node, direct=True)
             return result.at(path, line)
+        if qualified.startswith("contextlib.") or any(r.kind == "exit_stack" for r in receiver.refs):
+            resource = self.resource_call(path, node, env, receiver, method, qualified, args, keywords)
+            if resource is not None:
+                return resource
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
         if (qualified in {"staticmethod", "classmethod"} and name not in self.shadowed[path]

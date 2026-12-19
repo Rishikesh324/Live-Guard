@@ -184,3 +184,124 @@ def test_local_python_witness_for_entry_and_exit_updates(inside, after):
             see(1, value.flag)
         see(2, value.flag)
     """) == expected
+
+
+@pytest.mark.parametrize("prefix,adapter,method", [("", "closing", "close"), ("async ", "aclosing", "aclose")])
+def test_close_alias_uses_original_resource_on_exception(prefix, adapter, method):
+    assert observe(f"""
+        from contextlib import {adapter} as manage
+        class Stream:
+            {prefix}def {method}(self): self.data = input()
+        {prefix}def run():
+            resource = Stream()
+            other = Stream()
+            try:
+                {prefix}with manage(resource) as current:
+                    see(1, current.data)
+                    current = other
+                    raise ValueError()
+            except ValueError:
+                see(2, resource.data)
+                see(3, other.data)
+    """) == {1: False, 2: True, 3: False}
+
+
+def test_nullcontext_and_shadowed_import():
+    assert observe("""
+        import contextlib as ctx
+        with ctx.nullcontext(enter_result=[input(), None]) as values:
+            see(1, values[0])
+            see(2, values[1])
+        class Session:
+            def __enter__(self): return None
+            def __exit__(self, *args): pass
+        class Factory:
+            def nullcontext(self, value): return Session()
+        ctx = Factory()
+        with ctx.nullcontext(input()) as result:
+            see(3, result)
+    """) == {1: True, 2: False, 3: False}
+
+
+@pytest.mark.parametrize("prefix,stack,mark,enter,callback", [
+    ("", "ExitStack", "", "enter_context", "callback"),
+    ("async ", "AsyncExitStack", "a", "enter_async_context", "push_async_callback"),
+])
+def test_stack_runs_registered_calls_in_reverse_order(prefix, stack, mark, enter, callback):
+    await_ = "await " if prefix else ""
+    assert observe(f"""
+        from contextlib import {stack} as Stack
+        class Scope:
+            {prefix}def __{mark}enter__(self): return self
+            {prefix}def __{mark}exit__(self, *args): self.closed = input()
+            {prefix}def save(self, value, *, extra): self.data = value + extra
+        {prefix}def run():
+            obj = Scope()
+            {prefix}with Stack() as stack:
+                alias = stack
+                result = {await_}alias.{enter}(obj)
+                result.tag = input()
+                stack.{callback}(obj.save, '', extra=input())
+                alias.{callback}(obj.save, '', extra='')
+                see(1, obj.tag)
+                see(2, obj.data)
+                see(3, obj.closed)
+            see(4, obj.data)
+            see(5, obj.closed)
+    """) == {1: True, 2: False, 3: False, 4: True, 5: True}
+
+
+def test_transferred_callbacks_capture_references_and_run_only_once():
+    assert observe("""
+        import contextlib
+        def run():
+            state = {}
+            def save(data):
+                state["value"] = data["source"]
+            item = {}
+            with contextlib.ExitStack() as stack:
+                stack.callback(save, item)
+                moved = stack.pop_all()
+            item["source"] = input()
+            see(1, state["value"])
+            moved.close()
+            see(2, state["value"])
+            state["value"] = None
+            moved.close()
+            see(3, state["value"])
+    """) == {1: False, 2: True, 3: False}
+
+
+def test_optional_registrations_preserve_both_possible_writes():
+    assert observe("""
+        from contextlib import ExitStack
+        def save(target, value): target["data"] = value
+        def run(flag):
+            x, y = {}, {}
+            z = {"data": input()}
+            with ExitStack() as stack:
+                if flag:
+                    stack.callback(save, x, input())
+                    stack.callback(save, z, None)
+                else:
+                    stack.callback(save, y, input())
+            see(1, x["data"])
+            see(2, y["data"])
+            see(3, z["data"])
+    """) == {1: True, 2: True, 3: True}
+
+
+def test_stack_uses_registered_suppression_and_exception_value():
+    assert observe("""
+        from contextlib import ExitStack
+        class Handler:
+            def __enter__(self): return self
+            def __exit__(self, kind, error, tb):
+                self.error = error
+                return True
+        obj = Handler()
+        with ExitStack() as stack:
+            stack.enter_context(obj)
+            raise ValueError(input())
+        see(1, obj.error)
+    """) == {1: True}

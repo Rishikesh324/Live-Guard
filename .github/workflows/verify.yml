@@ -45,7 +45,7 @@ jobs:
       - name: Check separate project labels and recorded caller paths
         run: python -B datasets/unseen.py --check datasets/unseen-conditions.json
       - name: Preserve previous hits across the paired control-flow holdout
-        run: python -B datasets/unseen.py --holdout --check datasets/holdout-candidate.json
+        run: python -B datasets/unseen.py --holdout --check datasets/holdout-resources.json
       - name: Compare third-party call edges and flow assertions
         run: python -B datasets/external.py initial --check datasets/external-current.json
       - name: Check reserved graphs after the dictionary union correction

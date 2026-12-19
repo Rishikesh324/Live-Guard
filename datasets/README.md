@@ -294,3 +294,10 @@ Commit 519b0ed recorded both sets of predictions before fetching the reference f
 PyCG named local edges improved from 89 to 112 of 140. Extra edges fell from 13 to 10. These totals exclude 38 out-of-scope edges. Two projects without eligible expected edges remain in the denominator for extra calls. Pysa direct arguments stayed at 9 TP, 6 FP, 1 FN and 24 TN. All three proposed Pysa caller paths matched the upstream source, caller and sink. Do not combine argument, issue and call-edge counts.
 
 Reproduce the candidate at 519b0ed with `python -B datasets/unseen.py --holdout --cache tmp/holdout.json --seal datasets/holdout-candidate-seal.json --check datasets/holdout-candidate.json`. The first-run cache comprises 78 source objects and 78 label files, with duplicate graph objects stored once. The original engine can be imported from a local Git archive of the 0e45e49 `llm_sast` directory with the same harness. The new cases have now been reviewed.
+
+
+### Context library follow-up
+
+On the reviewed split, the [resource model](holdout-resources.json) matches 41 of the 46 eligible context-manager edges with zero extra edges, up from 36. The other four groups and Pysa results are unchanged. Across all five groups that gives 117 matches, 10 extras and 23 misses. No local edge or Pysa observation that matched on the first pass was lost. This is a repeat measurement after reading the labels.
+
+Run `python -B datasets/unseen.py --holdout --cache tmp/holdout.json --check datasets/holdout-resources.json`. The integrity tests compare the new reference against the frozen first report. Dynamic stack registration, reassignment of external factories and exception handling inside callbacks can still be imprecise.

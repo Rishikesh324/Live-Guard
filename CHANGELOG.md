@@ -49,6 +49,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 41 | 1176 | 39 | 1.10 | 8.46 | Track synchronous and asynchronous manager entry, bound results, exceptions and reverse cleanup. |
 | 42 | 1200 | 39 | 1.13 | 8.60 | Preserve stopping states in Boolean expressions and resolve stable branches, literal cases and callable guards. |
 | 43 | 1210 | 39 | 1.08 | 8.28 | Compare frozen engines on 78 new labeled projects and enforce per-observation retention. |
+| 44 | 1219 | 39 | 1.05 | 8.03 | Follow contextlib wrappers, stack registration, callback arguments, resource transfer and reverse cleanup. |
 
 ## 1.6.0 candidate
 

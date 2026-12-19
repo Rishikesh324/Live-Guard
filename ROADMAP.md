@@ -330,3 +330,10 @@ The isolated project environment passed all 1,200 tests, cached comparisons, pac
 [First results](datasets/README.md#first-control-flow-holdout-results) on 63 single-file PyCG projects raised matched named edges from 89 to 112 of 140 with ten remaining extra edges. The 15 Pysa modules had 12 of 14 issue locations matched with three extras in both versions. The gains were concentrated in context protocols and literal matching. These are new projects in known upstream benchmark families.
 
 All 1,210 tests, offline comparisons, package, privacy and dependency metadata checks passed. The package is unchanged since milestone 42. The 100-loop median was 21.34 ms. Raw Pysa release holds remain. Review standard-library context adapters and cleanup scheduling while keeping the first-run comparisons immutable.
+
+
+## 2.0 milestone 44 - standard context library
+
+The [reviewed comparison](datasets/README.md#context-library-follow-up) gained five eligible edges in the context-manager group. All earlier matches were preserved across both holdout families. Local bindings take precedence over known imports. A parameter with unknown identity still retains its possible input. Stack entries use the same bounded heap and work limits as other mutable values. Alternative callbacks branch from the same saved state. The model omits arbitrary generators and callbacks registered during cleanup.
+
+All 1,219 tests, five subtests, offline comparisons, JavaScript syntax, report privacy, VSIX parity and dependency checks passed. Median time for 100 loops was 21.83 ms. The project environment audit returned no known advisories for its 15 installed runtime and test libraries. The two raw historical comparisons remain separate release requirements.

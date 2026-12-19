@@ -70,3 +70,7 @@ def test_new_mismatch_in_any_group_cannot_be_hidden_by_gains(kind):
     report["pycg"]["context_managers"]["mismatches"]["new"] = kind
     with pytest.raises(ValueError, match="individual"):
         unseen.verify(load("-before"), report)
+
+
+def test_resource_comparison_preserves_the_frozen_first_run():
+    unseen.verify(load("-candidate"), load("-resources"))
