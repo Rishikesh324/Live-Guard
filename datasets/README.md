@@ -202,3 +202,19 @@ The [loop rerun](fresh-loops.json) removed the remaining DataFlowBench false ala
 Run `python -B datasets/fresh.py --cache tmp/fresh.json --check datasets/fresh-loops.json` with the pinned offline cache. Two Python hash seeds reproduced prediction digest `c5aee49d5cf1612f4c93f8031f22bd38757b86b096be7bb0929d21303594a10c`. The four supplemental CodeQL groups combined still have 68 TP, 9 FP, 1 FN and 46 TN. The original split results and the Pysa release checks are unchanged.
 
 The [loop controls](../tests/test_counted_loops.py) compare 432 final reads in 216 generated programs with a separate Boolean model of assignment and propagation. Additional cases cover early exits, cleanup, signed steps, large counts, shadowed names, shared closure variables and fresh objects. Unknown iterators may run zero or many times. Counts above eight and loops that exceed the graph expansion budget can merge values from different iterations.
+
+
+## Sealed project evaluation
+
+The [manifest](unseen.json) pins 13 previously unused Python modules from the [Pysa synthetic integration suite](https://github.com/meta/pyre-check/tree/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration) and 52 unused single-file projects from [PyCG](https://github.com/vitsalis/PyCG/tree/a159b6d8ee83542bef260c18472f47ff386268e4/evaluation/micro-benchmark/snippets). Both upstream repositories were used for earlier projects. These are new fixtures within known benchmark families. No deployed software is assessed.
+
+Module names were chosen from the public file index for call handling, arguments, control flow and expression behavior, with no sibling constructor or custom model files. Every module has a separate snapshot. The graph cohort covers closures, lambdas, keyword arguments and control flow. The adapter handles one source file per project. The multi-file main guard example and explicitly recursive cases were excluded before fetching source. Different projects can have identical expected graphs. The loader rejects repeated source IDs or previously used project paths.
+
+At bc80b66 the [preflight](unseen-preflight.json) completed all 13 modules and 51 of 52 graph projects. A wrapper created by a different call to the same factory incorrectly hit the recursion guard. The guard now distinguishes captured environments and still limits call depth to eight. On the source-only cache, all 64 completed predictions stayed the same. The [seal](unseen-seal.json) records both full prediction hashes and the manifest. Two Python hash seeds, 41 and 107, reproduced it before downloading any labels. The one project that informed the fix is always scored separately. No label was used to adjust the engine before sealing.
+
+```console
+python -B datasets/unseen.py --cache tmp/unseen-sources.json --seal-only --output tmp/seal.json
+python -B datasets/unseen.py --cache tmp/unseen.json --seal tmp/seal.json
+```
+
+The first command needs only the 65 source blobs. The second checks the 64 completed predictions against preflight and all predictions against the seal before reading either set of labels. It requires the same source blobs and the separate model and graph objects. Omit the cache options to retrieve pinned public fixtures. Neither pass executes the fixtures.

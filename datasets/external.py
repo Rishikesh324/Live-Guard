@@ -127,6 +127,31 @@ def fetch_graph_inputs(spec, cases, cache, labels):
         return list(pool.map(fetch_one, cases))
 
 
+def predict_edges(spec, cases, cache, *, by_source=None):
+    sources = fetch_graph_inputs(spec, cases, cache, False)
+    predicted, names = set(), {}
+    for case, source in zip(cases, sources, strict=True):
+        graph = CallGraph(ast.parse(source))
+        names[case["source"]] = set(graph.names.values())
+        edges = {digest((case["source"], *edge)) for edge in graph.edges}
+        predicted.update(edges)
+        if by_source is not None:
+            by_source[case["source"]] = edges
+    return predicted, names
+
+
+def score_edges(spec, cases, cache, predicted, names):
+    expected = set()
+    outside = empty = 0
+    labels = fetch_graph_inputs(spec, cases, cache, True)
+    for case, raw in zip(cases, labels, strict=True):
+        local, ignored = local_edges(json.loads(raw), names[case["source"]])
+        empty += int(not local)
+        outside += len(ignored)
+        expected.update(digest((case["source"], *edge)) for edge in local)
+    return dict(files=len(cases), outside=outside, empty=empty, **edge_scores(expected, predicted))
+
+
 def evaluate(split, cache=None, seal_only=False):
     filename = "external-followup.json" if split == "followup" else "external.json"
     manifest = json.loads((HERE / filename).read_text(encoding="utf8"))
@@ -137,26 +162,12 @@ def evaluate(split, cache=None, seal_only=False):
     cases = [c for c in all_cases if c["split"] == split]
     if len(cases) != {"initial": 28, "reserved": 18, "followup": 16}[split]:
         raise ValueError("Changed graph coverage")
-    sources = fetch_graph_inputs(spec, cases, cache, False)
-    predicted, names = set(), {}
-    for case, source in zip(cases, sources, strict=True):
-        graph = CallGraph(ast.parse(source))
-        names[case["source"]] = set(graph.names.values())
-        predicted.update(digest((case["source"], *edge)) for edge in graph.edges)
+    predicted, names = predict_edges(spec, cases, cache)
     report = dict(split=split, manifest_sha256=digest(manifest), predictions_sha256=digest(sorted(predicted)))
     print("Local edge fingerprint", report["predictions_sha256"], flush=True)
     if seal_only:
         return report
-    expected = set()
-    outside = empty = 0
-    labels = fetch_graph_inputs(spec, cases, cache, True)
-    for case, raw in zip(cases, labels, strict=True):
-        local, ignored = local_edges(json.loads(raw), names[case["source"]])
-        empty += int(not local)
-        outside += len(ignored)
-        expected.update(digest((case["source"], *edge)) for edge in local)
-    results = {"pycg": dict(files=len(cases), outside=outside, empty=empty,
-                            **edge_scores(expected, predicted))}
+    results = {"pycg": score_edges(spec, cases, cache, predicted, names)}
     if split == "initial":
         source = manifest["joern"]
         raw = load(dict(repo=source["repo"], sha=source["commit"], path=source["path"],

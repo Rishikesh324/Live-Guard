@@ -281,3 +281,10 @@ All 1,063 tests, cached comparisons, package and privacy checks, dependency meta
 The editor can trace a request through mutable arguments or a receiver. [Caller attribution](datasets/BLIND.md#exact-caller-attribution) matched 22 of 23 proposed paths to exact upstream source, caller and sink positions. All 14 historical caller-supported sinks and 68 direct positives stayed detected. Across all Pysa issue positions there were 90 matches, 11 extra positions and 64 misses. Retaining the seven supported transfer sinks conflicts with the historical limit of three direct negatives. No warning, label or release condition changed. Both historical checks still exit 1.
 
 All 1,086 tests, offline comparisons, package and privacy checks, dependency metadata and Windows VS Code verification passed. Medians were 23.37 ms for 100 loops, 13.79 ms for 100 polymorphic calls and 16.43 ms for 500 pre-parsed modules. VSIX SHA-256 is `f458768b1b93179fb85859a71262879ff0af621a7be63acc3bc6988cc041cc10`. Next evaluate previously unused modules and project directories before any further engine tuning.
+
+
+## 2.0 milestone 37 - wrapper identity and source-only predictions
+
+The [prediction pass](datasets/README.md#sealed-project-evaluation) found an incomplete graph caused by treating different closures as a recursive call. The active set now tracks the function and its closure cell. Genuine cycles still produce an incomplete result. The same eight-frame cap applies. The 64 other predictions were unchanged and all 65 completed before any upstream labels were fetched.
+
+All 1,103 tests, existing cached comparisons, package, privacy, Windows desktop and dependency metadata checks passed. Measured medians were 18.49 ms for 100 returned closures, 11.53 ms for 100 dynamic methods and 22.64 ms for 100 loops. VSIX SHA-256 is `d21a17dbedc6b6bfdb5406cc0de07462af9c1d8cdded9090b2d1d517fda26087`. Both original release holds remain in place. The next milestone scores the sealed results.

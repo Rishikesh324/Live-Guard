@@ -42,6 +42,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 34 | 1002 | 39 | 1.06 | 8.00 | Resolve lambdas, runtime and local class methods, and mixtures of functions and callable objects. |
 | 35 | 1063 | 39 | 1.10 | 8.46 | Track values across counted iterations, separate fresh objects and preserve shared closure variables. |
 | 36 | 1086 | 39 | 1.21 | 10.72 | Add caller evidence to request traces and check issue locations while retaining original sink predictions. |
+| 37 | 1103 | 39 | 1.10 | 8.61 | Distinguish captured environments during nested calls and seal predictions on 65 new synthetic projects. |
 
 ## 1.6.0 candidate
 

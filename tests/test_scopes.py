@@ -331,3 +331,52 @@ def test_independent_branch_model_checks_captures_writes_and_final_overwrites():
         states = [outcome(initial, action) for action in (yes, no)]
         expected = [any(states), any(outcome(s, final) for s in states)]
         assert flags("\n".join(source), "before", "after") == expected, source
+
+
+@pytest.mark.parametrize("factory", [
+    "def layer(fn):\n def wrapped(x): return fn(x)\n return wrapped",
+    "def layer(fn): return lambda x: fn(x)",
+    "def layer(fn):\n def wrapped(x, target=fn): return target(x)\n return wrapped",
+])
+def test_distinct_nested_closures_keep_their_own_callable(factory):
+    assert flags(factory + """
+def keep(x): return x
+def clear(x): return 'fixed'
+first = layer(layer(layer(keep)))
+second = layer(layer(clear))
+""", "first(input())", "second(input())", "first('fixed')") == [True, False, False]
+
+
+def test_nested_wrappers_propagate_a_captured_write():
+    assert flags("""
+        def wrapper(fn, target):
+            def run(value):
+                target.append(value)
+                return fn(value)
+            return run
+        def finish(value): return 'done'
+        left = []
+        right = []
+        result = wrapper(wrapper(finish, left), right)(input())
+    """, "left[0]", "right[0]", "result") == [True, True, False]
+
+
+@pytest.mark.parametrize("body", [
+    "def recursive(x): return recursive(x)\n    return recursive",
+    "def one(x): return two(x)\n    def two(x): return one(x)\n    return one",
+])
+def test_closure_cycles_still_signal_incomplete_analysis(body):
+    from llm_sast.flow import ProjectFlow
+    import ast
+    source = "def factory():\n    " + body + "\nfactory()(input())"
+    result = ProjectFlow({"a.py": ast.parse(source)}, lambda _: False)
+    assert "depth limit" in result.facts["a.py"].error
+
+
+def test_distinct_closures_still_have_a_hard_depth_limit():
+    from llm_sast.flow import ProjectFlow
+    import ast
+    source = "def wrap(fn): return lambda v: fn(v)\ndef end(x): return x\n"
+    source += "wrap(" * 10 + "end" + ")" * 10 + "(input())"
+    result = ProjectFlow({"a.py": ast.parse(source)}, lambda _: False)
+    assert "depth limit" in result.facts["a.py"].error

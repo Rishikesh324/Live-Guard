@@ -208,11 +208,14 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
         return self.allocate(env, param, "object", {}, owner)
 
     def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None, direct=False):
-        if function in self.active or len(self.active) >= 8:
+        # Wrappers returned by separate factory calls can call one another
+        # without recursing into the same captured environment.
+        activation = (function, closure[0]) if closure is not None else function
+        if activation in self.active or len(self.active) >= 8:
             self.facts[path].error = "Data-flow call depth limit reached"
             # Preserve evidence and keep checking statements after the call.
             return replace(join([*args, *keywords.values()]), fixed=False).without_names()
-        self.active.add(function)
+        self.active.add(activation)
         previous_calls = self.calls
         calling_path, self.current_path = self.current_path, path
         self.calls = [*self.calls, (calling_path, site, caller, args, keywords)] if caller is not None else []
@@ -289,7 +292,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             self.frame = outer
             self.captures = outer_captures
             self.context, self.scope_context = previous, previous_scope
-            self.active.remove(function)
+            self.active.remove(activation)
             self.current_path, self.calls = calling_path, previous_calls
 
     def block(self, path, body, env, returns):
