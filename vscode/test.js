@@ -103,6 +103,26 @@ exports.run = async function () {
   inherited.splice(11, 0, "draft.prompt = 'fixed'")
   await replace(inherited.join('\n'))
   await until(() => findings().length === 0)
+  const cleanup = [
+    'from contextlib import ExitStack',
+    'class Base:',
+    '    def save(self, x): self.prompt = x',
+    'class Writer(Base):',
+    '    def register(self, stack):',
+    '        stack.callback(super().save, input())',
+    'writer = Writer()',
+    'with ExitStack() as stack:',
+    '    writer.register(stack)',
+    '    client.responses.create(instructions=writer.prompt)',
+    'client.responses.create(instructions=writer.prompt)'
+  ].join('\n')
+  await replace(cleanup)
+  const alerts = () => findings().filter(d => d.code === 'LLM-SEC-002')
+  await until(() => alerts().some(d => d.range.start.line === 10))
+  assert.deepEqual(alerts().map(d => d.range.start.line), [10])
+  assert.deepEqual(alerts()[0].relatedInformation.map(step => step.location.range.start.line), [5, 2, 10])
+  await replace(cleanup.replace('input()', "'fixed'"))
+  await until(() => findings().length === 0)
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor')
   if (process.env.LIVE_GUARD_TEST_MARKER) {
     require('node:fs').writeFileSync(process.env.LIVE_GUARD_TEST_MARKER,'passed')

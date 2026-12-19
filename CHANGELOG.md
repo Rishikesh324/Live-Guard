@@ -51,6 +51,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 43 | 1210 | 39 | 1.08 | 8.28 | Compare frozen engines on 78 new labeled projects and enforce per-observation retention. |
 | 44 | 1219 | 39 | 1.05 | 8.03 | Follow contextlib wrappers, stack registration, callback arguments, resource transfer and reverse cleanup. |
 | 45 | 1229 | 39 | 1.14 | 8.57 | Compare exact report placements and compute the minimum endpoint losses imposed by the historical budgets. |
+| 46 | 1231 | 39 | 1.09 | 9.02 | Test inherited cleanup in desktop VS Code, audit dashboard dependencies and replay all release checks from local caches. |
 
 ## 1.6.0 candidate
 

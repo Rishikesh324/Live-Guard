@@ -40,6 +40,8 @@ def validate_package():
         build.target = Path(temp) / "candidate.vsix"
         build.build()
         with ZipFile(ROOT / "LiveGuard.vsix") as shipped, ZipFile(build.target) as built:
+            if any(len(z.namelist()) != len(set(z.namelist())) for z in (shipped, built)):
+                raise SystemExit("Duplicate package entry")
             if set(shipped.namelist()) != set(built.namelist()) or any(
                 built.read(name) != shipped.read(name) for name in built.namelist()
             ):
@@ -79,13 +81,21 @@ def validate_cached(directory):
         "--check", "datasets/pysa-contracts.json")
 
 
-def release_checks():
+def release_checks(directory):
+    """Run all tag comparisons and report every failure, even after the first."""
+    checks = {
+        "dependencies": ("-m", "pip", "check"),
+        "reserved": ("datasets/external.py", "reserved", "--check",
+                     "datasets/external-reserved-before.json", "--cache", directory / "external-reserved.json"),
+        "--release": ("datasets/compare.py", "--release"),
+        "--guard": ("datasets/compare.py", "--guard"),
+    }
     failed = []
-    for flag in ("--release", "--guard"):
+    for name, command in checks.items():
         try:
-            run(sys.executable, "-B", "datasets/compare.py", flag)
+            run(sys.executable, "-B", *command)
         except subprocess.CalledProcessError:
-            failed.append(flag)
+            failed.append(name)
     if failed:
         raise SystemExit("Release checks failed for " + ", ".join(failed))
 
@@ -94,9 +104,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-dir", type=Path, help="Also check offline dataset caches")
     parser.add_argument("--release-checks", action="store_true",
-                        help="Also run both historical comparisons on the recorded project results")
+                        help="Reproduce all cached evaluations and tag comparisons (default cache: tmp)")
     args = parser.parse_args()
     cache_dir = args.cache_dir.resolve() if args.cache_dir is not None else None
+    if args.release_checks and cache_dir is None:
+        cache_dir = ROOT / "tmp"
     os.chdir(ROOT)
     run(sys.executable, "-B", "-m", "pytest", "-q", "tests", "--tb=short", "-p", "no:cacheprovider")
     run(sys.executable, "-B", "datasets/evaluate.py")
@@ -121,7 +133,7 @@ def main():
     if cache_dir is not None:
         validate_cached(cache_dir)
     if args.release_checks:
-        release_checks()
+        release_checks(cache_dir)
 
 
 if __name__ == "__main__":

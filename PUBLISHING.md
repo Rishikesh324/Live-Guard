@@ -4,11 +4,11 @@ Use the manual upload route for your first release. You need a Microsoft account
 
 ## Candidate verification
 
-The current 2.0 draft has a release hold for higher direct-probe false-positive counts on the Pysa confirmation and transfer groups. Review the latest paired report before publishing.
+The 2.0 draft is on hold. The [release comparison](datasets/BLIND.md#direct-placement-and-conflicting-release-criteria) shows why suppressing reports would lose protected paths. The transfer group has seven independently supported caller endpoints and a budget of three raw negatives. Review the metric policy before tagging a version. The separate location comparison does not lift this hold.
 
 Run `python -B datasets/compare.py --release` and `python -B datasets/compare.py --guard` after reproducing the [project evaluations](datasets/BLIND.md). The first rejects higher error counts. The second rejects any newly incorrect direct observation relative to 8fa2008. Both must pass, including when routine CI finds corroborating evidence at a caller. Keep the release in review until it is resolved. CI separately verifies that the recorded results are reproducible.
 
-With complete local fixture caches, `python -B tools/validate.py --cache-dir tmp --release-checks` runs the routine local checks, reproduces the datasets and reports failures from both historical project comparisons. Run the desktop integration and dependency audit separately. See [cache requirements](datasets/README.md#offline-verification).
+With complete local fixture caches, `python -B tools/validate.py --cache-dir tmp --release-checks` runs the routine local checks, reproduces the datasets, verifies installed dependencies, checks the reserved graphs and reports failures from both historical project comparisons. Omitting `--cache-dir` with `--release-checks` selects the repository's `tmp` directory. Missing cache entries fail validation. Run the desktop integration and dependency audit separately. See [cache requirements](datasets/README.md#offline-verification).
 
 Keep the Python package and extension versions aligned. Run `python -B tools/validate.py`, `python -B datasets/check_sdk.py` and `python -B datasets/independent.py --check datasets/expected-v2.json`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Use the candidate branch artifact until its commit reaches main. Publishing requires a separate maintainer decision.
 
@@ -39,6 +39,6 @@ The repository's installable file is **LiveGuard.vsix**. Version **2.0.0** uses 
 
 ## 4. Publish an update
 
-Keep the same publisher and extension IDs. Increase `version` in `vscode/package.json` (for example, from `2.0.0` to `1.6.1`), update the user-facing README where appropriate, run the tests and rebuild the VSIX. In Marketplace management, use the existing listing's **Update** action and upload the higher version. Verify the published version in VS Code.
+Keep the same publisher and extension IDs. Increase `version` in `vscode/package.json` (for example, from `2.0.0` to `2.0.1`), update the user-facing README where appropriate, run the tests and rebuild the VSIX. In Marketplace management, use the existing listing's **Update** action and upload the higher version. Verify the published version in VS Code.
 
 [Microsoft's extension publishing documentation](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)

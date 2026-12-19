@@ -43,6 +43,15 @@ def main():
     if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
         raise SystemExit("Context manager regression")
     print(json.dumps(dict(workload="100 managed blocks", median_ms=measure(lambda: detect(managers), 5))))
+    cleanup = ("from contextlib import ExitStack\nclass Buffer:\n def set(self, value): self.data = value\n"
+               "b = Buffer()\nwith ExitStack() as stack:\n stack.callback(b.set, input())\n"
+               + " stack.callback(b.set, 'fixed')\n" * 99
+               + " client.responses.create(instructions=b.data)\nclient.responses.create(instructions=b.data)\n")
+    stacks = [parse_source(cleanup, "cleanup.py")]
+    result = detect(stacks)
+    if result.errors or [f.line_number for f in result.findings_by_rule().get("LLM-SEC-002", [])] != [107]:
+        raise SystemExit("Deferred cleanup order regression")
+    print(json.dumps(dict(workload="100 deferred calls", median_ms=measure(lambda: detect(stacks), 5))))
     sample = ("match {'parts': ['fixed', input()]}:\n"
               " case {'parts': [first, *others]}:\n"
               "  client.responses.create(instructions=first)\n"

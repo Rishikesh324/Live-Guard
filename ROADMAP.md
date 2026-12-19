@@ -6,6 +6,8 @@ Run `python -B tools/validate.py` from the repository root with Python 3.11+, te
 
 The [2.0 milestones](#20-milestone-1---independent-validation) follow the historical 1.6 record. Use the [current evaluation](datasets/README.md#indirect-content-comparison) and [results](datasets/expected-v2.json) when checking this candidate.
 
+The [paired holdout](datasets/README.md#first-control-flow-holdout-results) and [placement checks](datasets/BLIND.md#direct-placement-and-conflicting-release-criteria) are the latest evaluations. Local functional, desktop, packaging and dependency checks pass. Release is on hold because the historical transfer budget and protected endpoints impose contradictory requirements. Hosted verification is pending the eventual GitHub update.
+
 ## Scope and acceptance
 
 1. **Audit** (baseline verified) — reconcile workspace with upstream, reproduce the two false alarms and record the baseline.
@@ -344,3 +346,12 @@ All 1,219 tests, five subtests, offline comparisons, JavaScript syntax, report p
 The [paired placement report](datasets/BLIND.md#direct-placement-and-conflicting-release-criteria) preserves all 68 raw direct hits. Fourteen caller-only observations are independently corroborated. The location check rejects a changed inventory, lost direct positives, unsupported moves and new individual position errors. The old transfer budget demands at least four endpoint losses. No fixture, predicted value, historical snapshot or required gate was changed.
 
 All 1,229 tests and five subtests, the cached comparisons, privacy, package and dependency metadata checks passed. The median for 100 loops was 21.70 ms. Raw release comparisons remain blocking even when the new measurement passes.
+
+
+## 2.0 milestone 46 - production and maintenance review
+
+The [release command](PUBLISHING.md#candidate-verification) replays cached labels before tag checks, rejects duplicate package entries and reports every failing comparison. The desktop test exercised an inherited bound method registered inside an exit stack. The finding appeared only after cleanup, linked back to the registration and method, and cleared after an edit. The packaged file has SHA-256 `f83605d2ed10db1078ca21b299f1c196c6f8021a05ec680a97102f9626a54456`.
+
+The local suite passed 1,231 tests and five subtests. Warm medians were 19.75 ms for 100 managed blocks, 45.10 ms for a stack of 100 deferred calls and 12.18 ms for 500 pre-parsed modules. These timings describe this workstation. The audit returned no known advisories for the 14 freshly resolved packages or 15 installed project libraries. The project environment uses Werkzeug 3.1.9. The global interpreter was left unchanged.
+
+The reserved graph check matched all 35 eligible edges. Both historical commands still exited 1. Confirmation is one raw extra over budget, transfer is four over, and three new individual disagreements have confirmed caller paths. The [evidence](datasets/pysa-placement.json) is reproducible without changing the original predictions. Release remains on hold. Keep the scheduled audit and per-case checks active and use new labeled upstream projects for the next blind comparison. No GitHub update or publication was performed.

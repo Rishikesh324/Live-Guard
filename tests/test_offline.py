@@ -66,17 +66,24 @@ def test_combined_command_always_provides_cache_paths(monkeypatch, tmp_path):
     assert len({cmd[cmd.index("--check") + 1] for cmd in commands if "--check" in cmd}) == 13
 
 
-def test_historical_comparisons_report_both_failures(monkeypatch):
+def test_historical_comparisons_report_all_failures(monkeypatch, tmp_path):
     seen = []
 
     def fail(*args):
-        seen.append(args[-1])
+        seen.append(args[2:])
         raise subprocess.CalledProcessError(1, args)
 
     monkeypatch.setattr(validate, "run", fail)
-    with pytest.raises(SystemExit, match="--release, --guard"):
-        validate.release_checks()
-    assert seen == ["--release", "--guard"]
+    with pytest.raises(SystemExit, match="dependencies, reserved, --release, --guard"):
+        validate.release_checks(tmp_path)
+    assert seen == [
+        ("-m", "pip", "check"),
+        ("datasets/external.py", "reserved", "--check", "datasets/external-reserved-before.json",
+         "--cache", tmp_path / "external-reserved.json"),
+        ("datasets/compare.py", "--release"),
+        ("datasets/compare.py", "--guard"),
+    ]
+
 
 def test_main_passes_requested_cache_after_syntax_checks(monkeypatch, tmp_path):
     seen = []
@@ -88,3 +95,33 @@ def test_main_passes_requested_cache_after_syntax_checks(monkeypatch, tmp_path):
     monkeypatch.setattr(validate, "validate_cached", seen.append)
     validate.main()
     assert seen == [(tmp_path / "my-cache").resolve()]
+
+
+def test_release_replays_caches_before_comparing_reports(monkeypatch):
+    seen = []
+    monkeypatch.setattr(validate.sys, "argv", ["validate.py", "--release-checks"])
+    monkeypatch.setattr(validate, "run", lambda *args: None)
+    monkeypatch.setattr(validate, "validate_package", lambda: None)
+    monkeypatch.setattr(validate, "measure", lambda fn, samples: 0)
+    monkeypatch.setattr(validate, "validate_cached", lambda d: seen.append(("replay", d)))
+    monkeypatch.setattr(validate, "release_checks", lambda d: seen.append(("compare", d)))
+    validate.main()
+    assert seen == [("replay", validate.ROOT / "tmp"), ("compare", validate.ROOT / "tmp")]
+
+
+def test_duplicate_vsix_entry_is_rejected(monkeypatch, tmp_path):
+    from zipfile import ZipFile
+
+    def duplicate():
+        with ZipFile(validate.build.target, "w") as package:
+            package.writestr("extension/code", "one")
+            with pytest.warns(UserWarning, match="Duplicate"):
+                package.writestr("extension/code", "two")
+
+    with ZipFile(tmp_path / "LiveGuard.vsix", "w") as package:
+        package.writestr("extension/code", "two")
+    monkeypatch.setattr(validate, "ROOT", tmp_path)
+    monkeypatch.setattr(validate.build, "target", tmp_path / "candidate.vsix")
+    monkeypatch.setattr(validate.build, "build", duplicate)
+    with pytest.raises(SystemExit, match="Duplicate"):
+        validate.validate_package()

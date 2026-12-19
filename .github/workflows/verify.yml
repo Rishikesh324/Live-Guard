@@ -52,9 +52,6 @@ jobs:
         run: python -B datasets/external.py reserved --check datasets/external-reserved-scopes.json
       - name: Check additional list and operator graphs
         run: python -B datasets/external.py followup --check datasets/external-followup-protocols.json
-      - name: Reject release tags with new reserved graph disagreements
-        if: startsWith(github.ref, 'refs/tags/')
-        run: python -B datasets/external.py reserved --check datasets/external-reserved-before.json
       - name: Reproduce masked project benchmark
         run: python -B datasets/blind.py baseline --check datasets/blind-current.json
       - name: Reproduce confirmation and transfer results and report paired comparisons
@@ -67,13 +64,17 @@ jobs:
           python -B datasets/contracts.py --check datasets/pysa-contracts.json
           python -B datasets/compare.py --first
           python -B datasets/compare.py
+      - name: Reject release tags with new reserved graph disagreements
+        if: always() && startsWith(github.ref, 'refs/tags/')
+        run: python -B datasets/external.py reserved --check datasets/external-reserved-before.json
       - name: Reject release tags with increased error counts
-        if: startsWith(github.ref, 'refs/tags/')
+        if: always() && startsWith(github.ref, 'refs/tags/')
         run: python -B datasets/compare.py --release
       - name: Reject release tags with any newly incorrect observation
         if: always() && startsWith(github.ref, 'refs/tags/')
         run: python -B datasets/compare.py --guard
       - name: Audit resolved dependencies
+        if: ${{ !cancelled() }}
         run: |
           python -m pip install pip-audit
           python -m pip_audit -r requirements.txt
