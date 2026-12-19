@@ -69,3 +69,33 @@ def test_abort_before_label_access(monkeypatch):
     with pytest.raises(ValueError, match="preflight"):
         unseen.evaluate({}, seal={})
     assert requested == [".py", ".py"]
+
+
+def test_first_run_keeps_the_full_seal_and_splits_the_diagnostic_case():
+    report = unseen.read(unseen.HERE / "unseen-first.json")
+    assert unseen.read(unseen.HERE / "unseen-seal.json").items() <= report.items()
+    assert report["pysa"]["files"] == 13
+    assert report["pysa"]["displaced"] == []
+    assert {k: v["files"] for k, v in report["pycg"].items()} == {"unseen": 51, "diagnostic": 1}
+    unseen.verify(deepcopy(report), report)
+
+
+@pytest.mark.parametrize("fault", ["graph", "cohort", "outside", "direct", "issue", "link", "displaced", "empty"])
+def test_new_gains_cannot_hide_a_regression(fault):
+    old = unseen.read(unseen.HERE / "unseen-first.json")
+    new = deepcopy(old)
+    if fault == "graph":
+        new["pycg"]["unseen"]["mismatches"]["new"] = "fn"
+    if fault == "cohort":
+        new["pycg"].pop("diagnostic")
+    if fault in ("outside", "empty"):
+        new["pycg"]["unseen"][fault] += 1
+    if fault in ("direct", "issue"):
+        errors = new["pysa"]["issues" if fault == "issue" else fault]["mismatches"]
+        errors["new"] = errors.pop(next(iter(errors)))
+    if fault == "link":
+        new["pysa"]["verified"].pop()
+    if fault == "displaced":
+        new["pysa"]["displaced"].append("moved")
+    with pytest.raises(ValueError):
+        unseen.verify(old, new)

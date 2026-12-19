@@ -108,7 +108,7 @@ The local [scope controls](../tests/test_scopes.py) generate 108 small functions
 
 ### Offline verification
 
-From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups the Pysa reviews and constructor comparison, and the two fresh synthetic cohorts. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
+From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups the Pysa reviews and constructor comparison, and the fresh and sealed synthetic cohorts. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
 
 Each file below is a UTF-8 JSON object keyed by 40-character lowercase Git blob IDs. Values are the exact text of the upstream files including line endings. Caches are local inputs excluded from version control. Supply both the Python inputs and the graph or model labels when required.
 
@@ -116,6 +116,7 @@ Each file below is a UTF-8 JSON object keyed by 40-character lowercase Git blob 
 | --- | --- |
 | `sdk-cache.json` | SDK examples |
 | `pysa-inputs.json` | Fourteen declarative model inputs for the [constructor comparison](BLIND.md#constructor-policy-sensitivity) |
+| `unseen.json` | Python sources, Pysa snapshots and PyCG call graphs from the [sealed manifest](unseen.json) |
 | `fresh.json` | All 62 Python sources and 56 DataFlowBench case files from [the fresh manifest](fresh.json) |
 | `independent-v2.json` | Independent control and prompt examples |
 | `external-initial.json`, `external-reserved.json`, `external-followup.json` | PyCG inputs and reference graphs, plus Joern assertions for the initial group |
@@ -218,3 +219,19 @@ python -B datasets/unseen.py --cache tmp/unseen.json --seal tmp/seal.json
 ```
 
 The first command needs only the 65 source blobs. The second checks the 64 completed predictions against preflight and all predictions against the seal before reading either set of labels. It requires the same source blobs and the separate model and graph objects. Omit the cache options to retrieve pinned public fixtures. Neither pass executes the fixtures.
+
+
+### First results from the sealed projects
+
+The [first report](unseen-first.json) uses the unmodified package from b0e5c8c. The source-only predictions were committed before the 65 matching label objects were fetched. A third hash seed, 829, reproduced the seal. Offline validation and the workflow compare per-position and per-edge mistakes. An improvement cannot offset a newly lost hit.
+
+| Measurement | Matched positives | Extra | Missed | True negatives |
+| --- | ---: | ---: | ---: | ---: |
+| Pysa direct arguments | 28 | 19 | 5 | 12 |
+| All Pysa issue positions | 43 | 15 | 12 | Unspecified |
+| PyCG named local edges, 51 untouched projects | 85 | 20 | 0 | Unspecified |
+| PyCG named local edges, one diagnostic project | 4 | 0 | 0 | Unspecified |
+
+The Pysa rows use different observation units. All 13 modules are counted, including two without direct probes. Of 20 proposed caller paths, 15 agreed on all three positions. None of the 28 direct positives was displaced. Six extra issue reports came from pattern captures, six from inheritance and three from nested callbacks. A mismatch warrants review because these upstream records describe a different analyzer's behavior.
+
+PyCG counts only calls from the module or a named local function to a named local function. This omits 43 reference edges, including anonymous and external nodes. Nine projects have no in-scope reference edges and remain included for extra reports. Nineteen extra edges came from control flow and one from closures. The counts cannot establish coverage of arbitrary lambdas or production applications. The fixture groups have now been reviewed.

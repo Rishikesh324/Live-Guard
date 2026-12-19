@@ -288,3 +288,10 @@ All 1,086 tests, offline comparisons, package and privacy checks, dependency met
 The [prediction pass](datasets/README.md#sealed-project-evaluation) found an incomplete graph caused by treating different closures as a recursive call. The active set now tracks the function and its closure cell. Genuine cycles still produce an incomplete result. The same eight-frame cap applies. The 64 other predictions were unchanged and all 65 completed before any upstream labels were fetched.
 
 All 1,103 tests, existing cached comparisons, package, privacy, Windows desktop and dependency metadata checks passed. Measured medians were 18.49 ms for 100 returned closures, 11.53 ms for 100 dynamic methods and 22.64 ms for 100 loops. VSIX SHA-256 is `d21a17dbedc6b6bfdb5406cc0de07462af9c1d8cdded9090b2d1d517fda26087`. Both original release holds remain in place. The next milestone scores the sealed results.
+
+
+## 2.0 milestone 38 - first results on unused synthetic projects
+
+The [sealed comparison](datasets/README.md#first-results-from-the-sealed-projects) recorded 43 matched, 15 extra and 12 missed Pysa issue positions in 13 modules. The 51 untouched PyCG projects had 85 matching named local edges and 20 extras. One separate diagnostic project had four matching edges. Both repositories had contributed different cases before. These results measure synthetic transfer and cannot establish production precision or recall.
+
+All 1,112 tests, cached comparisons, package, privacy and dependency checks passed. The VSIX is unchanged since desktop verification at milestone 37. Medians were 22.59 ms for 100 loops and 18.44 ms for 100 closures. Both historical Pysa release holds remain. Next address imprecise collection captures with separate language-level controls and keep the first report frozen.
