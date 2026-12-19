@@ -178,7 +178,7 @@ class Graph:
                     return self.counted(stmt, head, binding, exhausted, trap, trips)
             return self.add("iterator", stmt, head, trap=trap)
         if isinstance(stmt, (ast.With, ast.AsyncWith)):
-            return self.add("with", stmt, self.suite(stmt.body, after, exits), trap=trap)
+            return self.managed(stmt, after, exits)
         if isinstance(stmt, (ast.Try, ast.TryStar)):
             return self.protected(stmt, after, exits)
         if isinstance(stmt, ast.Match):
@@ -196,6 +196,27 @@ class Graph:
             return self.add("subject", stmt, following, trap=trap)
         return self.add("statement", stmt, after,
                         trap=trap if trap >= 0 and may_raise(stmt) else DROP)
+
+    def managed(self, stmt, after, exits):
+        """A successful entry installs cleanup for all subsequent exits."""
+        starts = []
+        normal = after
+        for item in stmt.items:
+            trap = exits.raised
+            failure = self.add("exception_exit", item, trap, normal, trap=trap)
+            starts.append((item, trap, failure))
+            normal = self.add("exit", item, normal, trap=trap)
+            exits = Targets(failure, *(self.add("exit", item, edge, trap=trap)
+                                       if edge != DROP else DROP for edge in (
+                                           exits.returned, exits.broken, exits.continued)))
+        entry = self.suite(stmt.body, normal, exits)
+        for item, trap, failure in reversed(starts):
+            if item.optional_vars:
+                entry = self.add("with_bind", item, entry,
+                                 trap=failure if may_raise(item.optional_vars) else DROP)
+            kind = "aenter" if isinstance(stmt, ast.AsyncWith) else "enter"
+            entry = self.add(kind, item, entry, trap=trap)
+        return entry
 
     def counted(self, stmt, head, binding, exhausted, trap, trips):
         """Keep the ordinary loop for shadowed range calls and unknown iterators."""
@@ -283,8 +304,8 @@ def evaluated_expressions(node):
     stmt = node.syntax
     if node.kind == "iterator":
         yield stmt.iter
-    elif node.kind == "with":
-        yield from (item.context_expr for item in stmt.items)
+    elif node.kind in {"enter", "aenter"}:
+        yield stmt.context_expr
     elif node.kind == "subject":
         yield stmt.subject
     elif node.kind in {"test", "return", "raise", "statement"} and not isinstance(

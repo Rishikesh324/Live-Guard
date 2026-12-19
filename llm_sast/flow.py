@@ -14,6 +14,7 @@ from llm_sast.dispatch import Dispatch
 from llm_sast.exceptions import BUILTINS, Exceptions
 from llm_sast.protocols import Protocols
 from llm_sast.patterns import Patterns
+from llm_sast.managers import Managers
 from llm_sast.scopes import Scopes
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
 from llm_sast.validation import (checked_branch, checked_call, paired_result, passing_verdict,
@@ -85,7 +86,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
+class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Exceptions):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -252,6 +253,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
                 local.update((k, v) for k, v in scope.items() if isinstance(k, Site))
             if closure is not None:
                 self.open_function(local, closure[0])
+            if isinstance(site, ast.withitem) and caller is not None and "$raised" in caller:
+                local["$active"] = caller["$raised"]
             for param in (*params.posonlyargs, *params.args, *params.kwonlyargs):
                 local[param.arg] = UNKNOWN
                 if caller is None and param.arg == "self":
@@ -281,8 +284,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
             if "$yield" in local:
                 stream = self.allocate(local, function, "list", {ANY: local["$yield"]})
                 returns = [stream]
-            if (direct and escaped and not returns and isinstance(function, ast.FunctionDef)
-                    and not function.decorator_list):
+            if (direct and escaped and not returns and not function.decorator_list
+                    and (isinstance(function, ast.FunctionDef) or isinstance(site, ast.withitem))):
                 # Only a definite, directly evaluated call can stop a statement.
                 halted = site
             elif caller is not None:
@@ -503,11 +506,14 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
                 else:
                     item = self.read(env, item, position).at(path, stmt.lineno)
             self.bind(stmt.target, item, env, path)
-        elif kind == "with":
-            for item in stmt.items:
-                value = self.expr(path, item.context_expr, env)
-                if item.optional_vars:
-                    self.bind(item.optional_vars, value, env, path)
+        elif kind in {"enter", "aenter"}:
+            if not self.enter_manager(path, stmt, env, kind == "aenter"):
+                return
+        elif kind == "with_bind":
+            self.bind(stmt.optional_vars, env.pop(stmt.optional_vars), env, path)
+        elif kind in {"exit", "exception_exit"}:
+            self.exit_manager(stmt, env, edges, send)
+            return
         elif kind == "subject":
             value = self.expr(path, stmt.subject, env)
             for case in stmt.cases:

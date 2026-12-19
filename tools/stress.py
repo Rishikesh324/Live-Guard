@@ -34,6 +34,15 @@ def main():
     if result.errors or lines != set(range(5, 402, 4)):
         raise SystemExit("Exception propagation regression")
     print(json.dumps(dict(workload="100 caught exceptions", median_ms=measure(lambda: detect(handlers), 5))))
+    manager = ("class Manager:\n def __enter__(self): return input()\n"
+               " def __exit__(self, *args): self.payload = None\n"
+               "m = Manager()\n")
+    managers = [parse_source(manager + ("with m as data:\n client.responses.create(instructions=data)\n" * 100),
+                             "managers.py")]
+    result = detect(managers)
+    if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
+        raise SystemExit("Context manager regression")
+    print(json.dumps(dict(workload="100 managed blocks", median_ms=measure(lambda: detect(managers), 5))))
     sample = ("match {'parts': ['fixed', input()]}:\n"
               " case {'parts': [first, *others]}:\n"
               "  client.responses.create(instructions=first)\n"

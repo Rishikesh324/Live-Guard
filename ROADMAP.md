@@ -309,3 +309,10 @@ All 1,146 tests, offline comparisons, privacy, package, dependency metadata and 
 [Caller comparison](datasets/README.md#inherited-method-traces) removed six duplicate positions in the reviewed projects. All previously matched issue locations, paths, direct observations and earlier graph comparisons were retained. The default receiver is a fallback for methods without a known caller. Assumptions are limited to the direct initializer evidence. Nested and dynamic state can still be imprecise.
 
 The local suite passed 1,157 tests, caches, package, privacy and dependency metadata checks. The 100-loop median was 22.83 ms. Original release holds remain. The combined candidate will receive desktop verification after context and control-flow work.
+
+
+## 2.0 milestone 41 - context protocols
+
+The flow graph installs a cleanup after each successful context entry and routes fallthrough, return, break, continue and raised values through the saved exit method. Known literal exit decisions control suppression. Unknown decisions keep both explicit failure routes. Dynamic external managers and generator scheduling remain approximate. The [comparison](datasets/README.md#context-manager-comparison) records one new disagreement backed by a Python control and three recovered hits across two suites.
+
+All 1,176 tests, updated offline comparisons, privacy, packaging and dependency metadata checks passed. The 100-manager workload took 18.78 ms median. The advisory audit of freshly resolved requirements was clean. A separate check of the ambient interpreter flagged Werkzeug 3.1.8. The project environment and dependency floor are addressed in the production checkpoint. Historical release gates still hold.

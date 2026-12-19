@@ -256,3 +256,10 @@ Run `python -B datasets/unseen.py --cache tmp/unseen.json --check datasets/unsee
 The [receiver comparison](unseen-methods.json) prioritizes an observed caller over a default instance created to preview a method. It only consolidates duplicate paths when the same source reaches the same sink. An initializer-independent write in a standalone method remains a distinct observation. A broader prototype lost three paths in the original suite and was rejected.
 
 All 45 matched issue positions and all 30 direct hits in the reviewed modules were retained. Extra issue positions decreased from nine to three. The number of direct disagreements did not change. The editor keeps the request location and prefers a concrete trace. The analyzer also resolves saved parent callbacks and properties against the runtime inheritance order.
+
+
+### Context manager comparison
+
+The [context report](unseen-contexts.json) recovers two Pysa issue positions for entry-time writes and one [CodeQL direct hit](blind-current.json). It also finds the post-exit value in the [upstream context manager test](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/context_manager.py#L42-L59). The snapshot has no issue there. The author marks the absent issue as a false negative. Independently authored [Python controls](../tests/test_managers.py) confirm the effect of writes on entry and exit.
+
+The old strict comparison reports that extra position. It remains in both mismatch maps. The version transition test records the one disagreement and checks that no direct or issue match was lost. Future comparisons use all positions in the new report. Totals are 47 matches, four extras and eight misses for issue positions. The original Pysa release results are unchanged. No external fixture was executed.
