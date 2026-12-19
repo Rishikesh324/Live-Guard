@@ -38,6 +38,12 @@ The 2.0 candidate also follows selected HTTP clients, database result reads, sea
 
 The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#reserved-pysa-modules) reports restored Pysa confirmation recall. Higher false-positive counts on the confirmation and transfer groups block release. The [path review](datasets/BLIND.md#mapping-precision) also records a newly reported sink with an upstream issue at its caller. The [caller analysis](datasets/BLIND.md#reconciliation-by-sink-reachability) independently checks the source and sink of issues placed on calling code. First-run results and repeat measurements are recorded separately. The [additional third-party evaluations](datasets/README.md#external-call-and-literal-flow-labels) cover local call edges and literal propagation. These synthetic checks do not measure production vulnerability detection. External protocol implementations, ambiguous dynamic bases and decorated closures can still cause misses.
 
+### Python callbacks and loops
+
+Live Guard follows lambdas, callable objects and methods on local classes. It can resolve a class built with `type(name, bases, namespace)` when the name, bases and method table are known. Captured variables and the receiver of a method are tracked separately. Review custom metaclasses, decorators and runtime changes to method tables manually.
+
+For short literal lists, tuples and built-in integer ranges, the analyzer can follow up to eight iterations in order. This distinguishes a value used inside the loop from the value left after it finishes. For longer known nonempty loops it analyzes the first pass before merging later passes. When the iteration count is unknown, it keeps the possibility that the loop never ran. See the [callback](datasets/README.md#dynamic-dispatch-regression-checks) and [loop](datasets/README.md#counted-loop-regression-checks) results.
+
 ### Validation and exception paths
 
 A local helper can narrow a scalar when its body limits accepted values to fixed choices. A Boolean result only applies to the value that was checked. A validator that raises on rejection narrows the successful path. If a handler catches the failure and keeps using the rejected value, Live Guard can still report that path. A helper's name or an escaping operation alone does not establish that a prompt is safe.

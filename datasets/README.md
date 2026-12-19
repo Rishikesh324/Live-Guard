@@ -175,7 +175,7 @@ Milestone 33 recovered the explicit exception payload and cross-call mutation ca
 | Before exception propagation | 25 | 1 | 3 | 27 |
 | With exception propagation | 27 | 1 | 1 | 27 |
 
-Reproduce with `python -B datasets/fresh.py --cache tmp/fresh.json --check datasets/fresh-exceptions.json`. The local suite and CI use this reference. Tests compare each newer reference to its predecessor, including the original first run. Two additional Python hash seeds reproduced prediction digest `f0a51f8e95aca32b8cc963b2706737628a0066e2cccf1ca097bc6816f241c684`.
+Reproduce with `python -B datasets/fresh.py --cache tmp/fresh.json --check datasets/fresh-exceptions.json`. The local suite and CI now check the [counted loop reference](#counted-loop-regression-checks). Tests compare each newer reference to its predecessor, including the original first run. Two additional Python hash seeds reproduced prediction digest `f0a51f8e95aca32b8cc963b2706737628a0066e2cccf1ca097bc6816f241c684`.
 
 The [exception controls](../tests/test_exceptions.py) check typed handlers, clean and marked argument positions, writes through aliases, replacement and re-raise behavior, cross-module cleanup and the editor trace for a rejected input. They use inert snippets and known expectations. This rerun measures regressions on reviewed cases. It provides no estimate of production recall.
 
@@ -187,3 +187,18 @@ The [dispatch rerun](fresh-dispatch.json) recovered the anonymous implementation
 [Local checks](../tests/test_dynamic_classes.py) also exercise nested classes and the three-argument form of `type`, inherited methods, receivers combined with captured variables, callback tables and shadowed builtins. The analyzer never invokes those classes. Unsupported dynamic bases and namespace keys, metaclasses, custom allocators and decorators can still require manual review.
 
 Reading an integer position through a callback uses a known small integer argument. Indirect indexed writes remain conservative. An experiment applying the same precision to writes removed a Pysa positive on a neighboring list position. The upstream source calls that position a false positive. The frozen label and original write behavior were retained. No case identifiers or label exemptions were added to the engine.
+
+
+## Counted loop regression checks
+
+The [loop rerun](fresh-loops.json) removed the remaining DataFlowBench false alarm. Each detected positive stayed detected. These 56 synthetic observations have already been reviewed. Scores describe regression coverage only.
+
+| Reference | TP | FP | FN | TN |
+| --- | ---: | ---: | ---: | ---: |
+| Exception propagation | 27 | 1 | 1 | 27 |
+| Dynamic dispatch | 28 | 1 | 0 | 27 |
+| Counted loops | 28 | 0 | 0 | 28 |
+
+Run `python -B datasets/fresh.py --cache tmp/fresh.json --check datasets/fresh-loops.json` with the pinned offline cache. Two Python hash seeds reproduced prediction digest `c5aee49d5cf1612f4c93f8031f22bd38757b86b096be7bb0929d21303594a10c`. The four supplemental CodeQL groups combined still have 68 TP, 9 FP, 1 FN and 46 TN. The original split results and the Pysa release checks are unchanged.
+
+The [loop controls](../tests/test_counted_loops.py) compare 432 final reads in 216 generated programs with a separate Boolean model of assignment and propagation. Additional cases cover early exits, cleanup, signed steps, large counts, shadowed names, shared closure variables and fresh objects. Unknown iterators may run zero or many times. Counts above eight and loops that exceed the graph expansion budget can merge values from different iterations.

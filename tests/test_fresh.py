@@ -161,3 +161,7 @@ def test_exception_reference_keeps_all_previous_guards():
 
 def test_dispatch_reference_keeps_all_exception_results():
     fresh.verify(read("fresh-dispatch.json"), read("fresh-exceptions.json"))
+
+
+def test_counted_loop_reference_preserves_dispatch_observations():
+    fresh.verify(read("fresh-loops.json"), read("fresh-dispatch.json"))

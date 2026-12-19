@@ -104,7 +104,7 @@ class Heap:
                 # A closure may first capture a name on just one branch.
                 # Include the ordinary local on the other branch, but never
                 # substitute a caller's same-named variable for an escaped cell.
-                if key.kind == "binding" and key.context == self.context:
+                if key.kind == "binding" and key.context == self.scope_context:
                     name = key.columns[0]
                     if left is None:
                         left = State({0: a.get(name, UNKNOWN)})
@@ -120,7 +120,8 @@ class Heap:
     def allocate(self, env, node, kind, fields, owner=(), length=None, columns=()):
         state = fields if isinstance(fields, State) else State(fields, length)
         self.charge(len(state.fields))
-        site = Site(node, self.context, kind, owner, columns)
+        context = self.scope_context if kind == "binding" else self.context
+        site = Site(node, context, kind, owner, columns)
         if site in env:
             # A loop can allocate multiple live objects at the same site.
             state = replace(merge_state(env[site], state), summary=True)

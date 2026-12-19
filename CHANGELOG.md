@@ -40,6 +40,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 32 | 942 | 39 | 1.02 | 8.70 | Infer literal validation predicates and raising guards, retain evidence on rejection and invalidate stale verdicts. |
 | 33 | 968 | 39 | 1.03 | 8.25 | Carry raised values and object changes into matching handlers, including cleanup, causes and re-raises. |
 | 34 | 1002 | 39 | 1.06 | 8.00 | Resolve lambdas, runtime and local class methods, and mixtures of functions and callable objects. |
+| 35 | 1063 | 39 | 1.10 | 8.46 | Track values across counted iterations, separate fresh objects and preserve shared closure variables. |
 
 ## 1.6.0 candidate
 

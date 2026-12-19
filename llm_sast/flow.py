@@ -1,5 +1,6 @@
 """Bounded forward data flow on structured Python statements. No imports or execution."""
 import ast
+import operator
 from heapq import heappop, heappush
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -27,6 +28,34 @@ class Facts:
     sinks: dict[ast.Call, tuple[str, Trace]] = field(default_factory=dict)
     dynamic: dict[ast.Call, str] = field(default_factory=dict)
     error: str = ""
+
+
+INTEGER_TESTS = {
+    ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,
+    ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
+}
+
+
+def integer_branch(test, env):
+    """Decide a branch only from concrete, bounded integer operands."""
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return None
+    compare = INTEGER_TESTS.get(type(test.ops[0]))
+    if compare is None:
+        return None
+    operands = []
+    for expr in (test.left, test.comparators[0]):
+        if isinstance(expr, ast.Name):
+            proof = env.get(expr.id, UNKNOWN).proof
+            if not proof or proof[0] != "integer":
+                return None
+            number = proof[1]
+        else:
+            number = key_of(expr)
+        if type(number) is not int or number.bit_length() > 64:
+            return None
+        operands.append(number)
+    return compare(*operands)
 
 
 def split_guard(test, env, shadowed=(), guards=None):
@@ -58,8 +87,11 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
 
     def __init__(self, files, matches):
         self.matches = matches
+        self.trees = files
+        self.range_checks = {}
         self.facts = {path: Facts() for path in files}
         self.context = ()
+        self.scope_context = ()
         self.functions = {}
         self.methods = {}
         self.slots = {}
@@ -178,7 +210,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             # Preserve evidence and keep checking statements after the call.
             return replace(join([*args, *keywords.values()]), fixed=False).without_names()
         self.active.add(function)
-        previous = self.context
+        previous, previous_scope = self.context, self.scope_context
         outer = self.frame
         outer_captures, self.captures = self.captures, {}
         escape, halted = self.escape, self.halted
@@ -194,7 +226,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
 
             self.escape = project
         self.frame = (function, args[0] if args else UNKNOWN)
-        self.context = (*previous, site or function)
+        self.context = self.scope_context = (*previous, site or function)
         try:
             params = function.args
             names = [p.arg for p in (*params.posonlyargs, *params.args)]
@@ -250,14 +282,21 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             self.escape, self.halted = escape, halted
             self.frame = outer
             self.captures = outer_captures
-            self.context = previous
+            self.context, self.scope_context = previous, previous_scope
             self.active.remove(function)
 
     def block(self, path, body, env, returns):
         """Use a straight-line fast path or propagate states to a fixed point."""
         key = id(body)
         if key not in self.graphs:
-            self.graphs[key] = Graph(body) if any(isinstance(s, STRUCTURED) for s in body) else None
+            graph = None
+            if any(isinstance(s, STRUCTURED) for s in body):
+                try:
+                    graph = Graph(body, specialize=True)
+                except LimitReached:
+                    # Extra precision must never displace the ordinary graph.
+                    graph = Graph(body)
+            self.graphs[key] = graph
         graph = self.graphs[key]
         if graph is None:
             for stmt in body:
@@ -329,9 +368,15 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
                 self.escape = lambda failed, trap=node.exception: send(trap, failed)
             elif node.kind == "raise" and node.successors[0] >= 0:
                 self.escape = lambda failed, trap=node.successors[0]: send(trap, failed)
+            # Fresh allocations from different proven trips have distinct
+            # identities. Captured locals still belong to the same frame.
+            context = self.context
+            if node.trip is not None:
+                self.context = (*context, node.trip)
             try:
                 self.transfer(path, node, state, send)
             finally:
+                self.context = context
                 self.escape = escape
 
         if RETURN in states:
@@ -355,6 +400,24 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
         self.charge(len(env))
         return env.copy()
 
+    def builtin_range(self, path, env):
+        if "range" in env or "range" in self.shadowed[path]:
+            return False
+        if path not in self.range_checks:
+            # Local imports, alternate definitions and wildcard imports can
+            # replace the builtin even when the flow has no value for them.
+            safe = True
+            for node in ast.walk(self.trees[path]):
+                self.tick()
+                if ((isinstance(node, ast.alias) and (node.asname or node.name.split(".")[0]) in {"range", "*"})
+                        or (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                            and node.name == "range")
+                        or (isinstance(node, ast.Name) and node.id == "range" and isinstance(node.ctx, ast.Store))):
+                    safe = False
+                    break
+            self.range_checks[path] = safe
+        return self.range_checks[path]
+
     def transfer(self, path, node, env, send):
         stmt, edges = node.syntax, node.successors
         kind = node.kind
@@ -362,6 +425,11 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             self.expr(path, stmt, env)
             if self.halted is stmt:
                 return
+            if node.trip is not None:
+                truth = integer_branch(stmt, env)
+                if truth is not None:
+                    send(edges[0] if truth else edges[1], env)
+                    return
             self.charge(2 * len(env))
             yes, no = split_guard(stmt, env, self.shadowed[path], self.validators[path])
             send(edges[0], yes)
@@ -391,7 +459,19 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             env["$raised"] = self.raise_value(path, stmt, env)
         elif kind == "iterator":
             items = self.expr(path, stmt.iter, env)
+            known = node.loop_mode and (not isinstance(stmt.iter, ast.Call) or self.builtin_range(path, env))
+            if known and node.loop_mode == "empty":
+                send(edges[1], env)
+                return
+            if known and node.loop_mode == "exact":
+                env[stmt] = items
+                send(edges[1], env)
+                return
             env[stmt] = self.iteration(env, items, stmt).at(path, stmt.lineno)
+            send(edges[1] if known else edges[0], env)
+            return
+        elif kind == "exhausted":
+            env.pop(stmt, None)
         elif kind == "iterate":
             empty = isinstance(stmt.iter, (ast.Tuple, ast.List, ast.Set)) and not stmt.iter.elts
             if not empty:
@@ -400,7 +480,14 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             send(edges[1], env)
             return
         elif kind == "bind":
-            self.bind(stmt.target, env[stmt], env, path)
+            item = env[stmt]
+            if node.trip is not None:
+                position = node.trip[1]
+                if isinstance(stmt.iter, ast.Call):
+                    item = Value(fixed=True, proof=("integer", position))
+                else:
+                    item = self.read(env, item, position).at(path, stmt.lineno)
+            self.bind(stmt.target, item, env, path)
         elif kind == "with":
             for item in stmt.items:
                 value = self.expr(path, item.context_expr, env)

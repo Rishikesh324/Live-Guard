@@ -265,3 +265,12 @@ The local validation run measured medians of 24.24 ms for 100 scalar guards, 26.
 The [dispatch rerun](datasets/README.md#dynamic-dispatch-regression-checks) recovered one missed positive and retained all other reviewed outcomes. Closures keep defaults and captured cells distinct from the bound receiver. A class allocation is identified by syntax and calling context. Dynamic class generation requires a known name, resolvable bases and an explicit mapping. Unknown factories and external implementations remain limitations.
 
 All 1,002 tests, cached benchmarks, package and privacy checks, dependency metadata and Windows VS Code verification passed. Median times were 11.01 ms for 100 dynamic method calls, 13.93 ms for 100 polymorphic calls and 22.52 ms for 100 loops. The original Pysa release holds remain. VSIX SHA-256 is `024fbaad532b77c6d102409a2772383f48ed1db65079bf58927fa517529cc408`.
+
+
+## 2.0 milestone 35 - loop-carried data flow
+
+For eligible literal sequences and unshadowed integer ranges, the flow graph separates up to eight iterations with at most 512 extra nodes per graph. Each iteration can allocate distinct objects while closures share the enclosing frame. Known nonempty loops that cannot be expanded enter the body before converging. Uncertain inputs retain both zero iterations and repeated execution. The cost rules still use the ordinary cyclic graph.
+
+The [loop comparison](datasets/README.md#counted-loop-regression-checks) removed one false alarm and kept every previously detected positive. All 56 reviewed DataFlowBench observations now agree. The original Pysa and CodeQL observations are unchanged. Both historical Pysa checks still exit 1. The precision guard counts three additional direct negatives and the release comparison counts one additional confirmation false positive and four on transfer. Release remains blocked. Next validate on previously unused projects and resolve these differences while retaining the original recall checks.
+
+All 1,063 tests, cached comparisons, package and privacy checks, dependency metadata checks and Windows VS Code verification passed locally. Medians were 22.07 ms for 100 ordinary loops, 21.50 ms for 100 five-iteration loops, 2.18 ms for 100 aliased fields, 19.34 ms for 100 polymorphic calls, 10.97 ms for 100 dynamic methods and 12.98 ms for 500 pre-parsed modules. Host load varies. No remote CI or online advisory audit ran. VSIX SHA-256 is `b18d18eeb9e1646d85db1bf3ec51175194872a31f32f0ed1a048e94ea0cb6262`.

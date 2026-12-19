@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 
 DROP, NORMAL, RETURN, RAISED = -1, -2, -3, -4
 MAX_GRAPH_NODES = 8192
+MAX_EXACT_TRIPS = 8
+MAX_EXTRA_LOOP_NODES = 512
 STRUCTURED = (ast.If, ast.While, ast.For, ast.AsyncFor, ast.Try, ast.TryStar,
               ast.With, ast.AsyncWith, ast.Match, ast.Assert)
 
@@ -27,6 +29,29 @@ class Node:
     syntax: ast.AST
     successors: tuple[int, ...]
     exception: int = DROP
+    loop_mode: str = ""
+    trip: tuple[ast.For, int] | None = None
+
+
+def literal_trips(expr):
+    """Return a constant-space progression of positions or builtin range values."""
+    if isinstance(expr, (ast.List, ast.Tuple)):
+        if not any(isinstance(n, ast.Starred) for n in expr.elts):
+            return range(len(expr.elts))
+    if (not isinstance(expr, ast.Call) or not isinstance(expr.func, ast.Name)
+            or expr.func.id != "range" or expr.keywords or not 1 <= len(expr.args) <= 3):
+        return None
+    arguments = []
+    for node in expr.args:
+        negative = isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub)
+        literal = node.operand if negative else node
+        if (not isinstance(literal, ast.Constant) or type(literal.value) is not int
+                or literal.value.bit_length() > 64):
+            return None
+        arguments.append(-literal.value if negative else literal.value)
+    if len(arguments) == 3 and not arguments[-1]:
+        return None
+    return range(*arguments)
 
 
 def may_raise(node):
@@ -43,8 +68,10 @@ def may_raise(node):
 class Graph:
     """Build backwards from continuations. Cycles use explicit loop headers."""
 
-    def __init__(self, body):
+    def __init__(self, body, *, specialize=False):
         self.nodes = []
+        self.specialize = specialize
+        self.extra_nodes = MAX_EXTRA_LOOP_NODES
         # Folded branches and jumps also consume work. Nested cleanup paths
         # can revisit syntax many times without emitting a single graph node.
         self.remaining = 4 * MAX_GRAPH_NODES
@@ -114,6 +141,10 @@ class Graph:
                 return head
             binding = self.add("bind", stmt, body)
             self.nodes[head] = Node("iterate", stmt, (binding, exhausted), trap)
+            if self.specialize and isinstance(stmt, ast.For):
+                trips = literal_trips(stmt.iter)
+                if trips is not None:
+                    return self.counted(stmt, head, binding, exhausted, trap, trips)
             return self.add("iterator", stmt, head, trap=trap)
         if isinstance(stmt, (ast.With, ast.AsyncWith)):
             return self.add("with", stmt, self.suite(stmt.body, after, exits), trap=trap)
@@ -131,6 +162,45 @@ class Graph:
             return self.add("subject", stmt, following, trap=trap)
         return self.add("statement", stmt, after,
                         trap=trap if trap >= 0 and may_raise(stmt) else DROP)
+
+    def counted(self, stmt, head, binding, exhausted, trap, trips):
+        """Keep the ordinary loop for shadowed range calls and unknown iterators."""
+        entry = exhausted
+        mode = "empty"
+        if trips:
+            # A guaranteed first iteration can skip the initial exhaustion edge.
+            # Only a back edge can reach exhaustion after that.
+            entry, mode = binding, "first"
+            width = binding - head
+            count = len(trips[:MAX_EXACT_TRIPS + 1])
+            cost = width * count + 1
+            if (count <= MAX_EXACT_TRIPS and cost <= self.extra_nodes
+                    and len(self.nodes) + cost + 1 <= MAX_GRAPH_NODES
+                    and not any(n.kind in {"iterator", "jump"} for n in self.nodes[head + 1:binding])):
+                self.extra_nodes -= cost
+                entry = self.add("exhausted", stmt, exhausted)
+                mode = "exact"
+                # Clone bounded graph instructions, never syntax. Continuing
+                # advances to the next copy. Break/return/raise keep their exits.
+                for position in reversed(trips):
+                    shift = len(self.nodes) - head - 1
+
+                    def redirect(edge):
+                        if edge == head:
+                            return entry
+                        if head < edge <= binding:
+                            return edge + shift
+                        return edge
+
+                    for index in range(head + 1, binding + 1):
+                        node = self.nodes[index]
+                        successors = tuple(redirect(edge) for edge in node.successors)
+                        self.nodes.append(replace(node, successors=successors, exception=redirect(node.exception),
+                                                  trip=(stmt, position)))
+                    entry = binding + shift
+        start = self.add("iterator", stmt, head, entry, trap=trap)
+        self.nodes[start].loop_mode = mode
+        return start
 
     def protected(self, stmt, after, exits):
         # Keep distinct pending destinations through cleanup. A new return, raise

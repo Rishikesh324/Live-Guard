@@ -42,6 +42,15 @@ def main():
     if result.errors or len(hits) != 100:
         raise SystemExit("Loop convergence regression")
     print(json.dumps(dict(workload="100 loops", median_ms=measure(lambda: detect(loops), 5))))
+    exact = ("text = input()\nfor i in range(5):\n"
+             " client.responses.create(instructions=text)\n text = None\n"
+             "client.responses.create(instructions=text)\n")
+    counted = [parse_source(exact * 100, "counted.py")]
+    result = detect(counted)
+    lines = {f.line_number for f in result.findings_by_rule().get("LLM-SEC-002", [])}
+    if result.errors or lines != set(range(3, 501, 5)):
+        raise SystemExit("Counted loop regression")
+    print(json.dumps(dict(workload="100 five-trip loops", median_ms=measure(lambda: detect(counted), 5))))
     aliases = [parse_source("root = {}\na = root\n" +
                             "".join(f"a[{i}] = [input()]\n" for i in range(100)) +
                             "client.responses.create(instructions=root[99])", "aliases.py")]
