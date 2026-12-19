@@ -1,7 +1,7 @@
 {
   "split": "confirmation",
   "manifest_sha256": "7a13dba6565e00b9566e9f16331a9749bb32e14d6619574181de40effd4a0e75",
-  "predictions_sha256": "184383b41cd0c3695c81e1307fb77495ebebcbe589294f86e18d2af3c3ca2470",
+  "predictions_sha256": "e2f5b3fb7002da613fb34726987e61e315233c3c6eadb347a0747267707631a7",
   "results": {
     "github/codeql": {
       "projects": 1,
@@ -9,15 +9,14 @@
       "files_without_probes": 0,
       "other_issue_positions": 0,
       "tp": 57,
-      "fp": 7,
+      "fp": 6,
       "fn": 1,
-      "tn": 4,
+      "tn": 5,
       "labels_sha256": "0c6b8ce0e7c7db9cb2d14ff2b11b66ba07cc821d64d89a182f24d93a36df64c6",
-      "precision": 0.8906,
+      "precision": 0.9048,
       "recall": 0.9828,
-      "f1": 0.9344,
+      "f1": 0.9421,
       "mismatches": {
-        "65f8072a2395d08811c88acc1dce2aafee1e7c09b8cbe185b2eaa65705879e68": "fp",
         "98149239543b7161b47a56adb9ef594fb1ea2dee807e22ebfca7bdc169d23722": "fn",
         "ebf496e29d3f6d82a07eb71f36ef74f4146d908fcb4a2577ce16f2694b4e4272": "fp",
         "c563886ca1cd6eda54883ba41ee1fc5fca4083d6bd5eca735f4501b7af9f07b5": "fp",

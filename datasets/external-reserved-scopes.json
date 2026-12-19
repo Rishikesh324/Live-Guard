@@ -1,0 +1,19 @@
+{
+  "split": "reserved",
+  "manifest_sha256": "e98a67f571d5c3e994a988b6ba3d4ca9003d06ac6b1cb65c819400ccb8150ab1",
+  "predictions_sha256": "61feb679e48f5e30382c14f62f315a8ff000c540af4eb6e04abe957d8755367b",
+  "results": {
+    "pycg": {
+      "files": 18,
+      "outside": 12,
+      "empty": 0,
+      "tp": 35,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "labels_sha256": "61feb679e48f5e30382c14f62f315a8ff000c540af4eb6e04abe957d8755367b",
+      "mismatches": {}
+    }
+  }
+}

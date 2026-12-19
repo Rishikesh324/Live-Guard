@@ -43,7 +43,7 @@ jobs:
       - name: Compare third-party call edges and flow assertions
         run: python -B datasets/external.py initial --check datasets/external-current.json
       - name: Check reserved graphs after the dictionary union correction
-        run: python -B datasets/external.py reserved --check datasets/external-reserved-protocols.json
+        run: python -B datasets/external.py reserved --check datasets/external-reserved-scopes.json
       - name: Check additional list and operator graphs
         run: python -B datasets/external.py followup --check datasets/external-followup-protocols.json
       - name: Reject release tags with new reserved graph disagreements

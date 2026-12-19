@@ -313,7 +313,7 @@ class Dispatch:
         params = function.args
         positional = [*params.posonlyargs, *params.args]
         self.charge(len(positional) + len(params.kwonlyargs) + len(keywords))
-        supplied = count + (bound is not None)
+        supplied = count + (bound is not None and bound.kind != "closure")
         if supplied > len(positional) and not params.vararg:
             return False
         required = len(positional) - len(params.defaults)
@@ -349,7 +349,9 @@ class Dispatch:
         for path, method, ref in candidates:
             local = self.fork(env) if fork else env
             bound = [Value(fixed=True, refs=(ref,))] if ref else []
-            if isinstance(method, ast.ClassDef):
+            if ref and ref.kind == "closure":
+                result = self.invoke(path, method, args, keywords, local, node, closure=(ref, local))
+            elif isinstance(method, ast.ClassDef):
                 result = self.construct((path, method), node, args, keywords, local)
             elif ref and method.name == "__init__":
                 result = self.initialize((path, method), bound[0], args, keywords, local, node)
@@ -373,6 +375,9 @@ class Dispatch:
         bases = []
         for expr in cls.bases:
             self.tick()
+            if expr in self.base_values:
+                bases.append(self.base_values[expr])
+                continue
             base = expr.value if isinstance(expr, ast.Subscript) else expr
             if not isinstance(base, (ast.Name, ast.Attribute)):
                 continue
@@ -437,6 +442,9 @@ class Dispatch:
             return None
         if not expr.args and self.frame:
             member, receiver = self.frame
+            while member in self.enclosing:
+                self.tick()
+                member = self.enclosing[member]
             if member in self.defining:
                 return self.defining[member], receiver
         if len(expr.args) == 2:

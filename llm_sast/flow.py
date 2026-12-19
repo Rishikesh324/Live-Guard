@@ -10,6 +10,7 @@ from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join, literal_string, sum_value
 from llm_sast.dispatch import Dispatch
 from llm_sast.protocols import Protocols
+from llm_sast.scopes import Scopes
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
 from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
@@ -54,7 +55,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap, Dispatch, Protocols):
+class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -69,6 +70,11 @@ class ProjectFlow(Heap, Dispatch, Protocols):
         self.orders = {}
         self.defining = {}
         self.frame = None
+        self.enclosing = {}
+        self.locals_by_function = {}
+        self.free_names = {}
+        self.captures = {}
+        self.base_values = {}
         self.shadowed = {}
         self.modules = {}
         self.aliases = {}
@@ -128,7 +134,7 @@ class ProjectFlow(Heap, Dispatch, Protocols):
                 return target, self.functions[target][symbol]
         return None
 
-    def invoke(self, path, function, args, keywords, caller=None, site=None):
+    def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None):
         if function in self.active or len(self.active) >= 8:
             self.facts[path].error = "Data-flow call depth limit reached"
             # Preserve evidence and keep checking statements after the call.
@@ -136,6 +142,7 @@ class ProjectFlow(Heap, Dispatch, Protocols):
         self.active.add(function)
         previous = self.context
         outer = self.frame
+        outer_captures, self.captures = self.captures, {}
         self.frame = (function, args[0] if args else UNKNOWN)
         self.context = (*previous, site or function)
         try:
@@ -144,9 +151,12 @@ class ProjectFlow(Heap, Dispatch, Protocols):
             self.remaining -= len(self.globals[path])
             self.tick()
             local = self.globals[path].copy()
-            if caller is not None and caller is not self.globals[path]:
-                self.charge(len(caller))
-                local.update((k, v) for k, v in caller.items() if isinstance(k, Site))
+            scope = closure[1] if closure is not None else caller
+            if scope is not None and scope is not self.globals[path]:
+                self.charge(len(scope))
+                local.update((k, v) for k, v in scope.items() if isinstance(k, Site))
+            if closure is not None:
+                self.open_function(local, closure[0])
             for param in (*params.posonlyargs, *params.args, *params.kwonlyargs):
                 local[param.arg] = UNKNOWN
                 if caller is None and param.arg == "self":
@@ -173,6 +183,8 @@ class ProjectFlow(Heap, Dispatch, Protocols):
             if params.kwarg:
                 extra = {k: v for k, v in keywords.items() if k not in kw_names}
                 local[params.kwarg.arg] = self.allocate(local, params.kwarg, "dict", extra)
+            if names:
+                self.frame = (function, local[names[0]])
             returns = []
             if self.block(path, function.body, local, returns):
                 returns.append(FIXED)
@@ -182,9 +194,12 @@ class ProjectFlow(Heap, Dispatch, Protocols):
             if caller is not None:
                 self.charge(len(local))
                 caller.update((k, v) for k, v in local.items() if isinstance(k, Site))
+                if outer_captures:
+                    self.refresh_bindings(caller, outer_captures)
             return join(returns)
         finally:
             self.frame = outer
+            self.captures = outer_captures
             self.context = previous
             self.active.remove(function)
 
@@ -328,8 +343,13 @@ class ProjectFlow(Heap, Dispatch, Protocols):
             for _, default in self.default_arguments(stmt.args):
                 env[default] = self.expr(path, default, env)
             if stmt not in self.defining:
-                self.invoke(path, stmt, [], {})
+                if self.frame is not None:
+                    cell = self.close_function(path, stmt, env)
+                    self.invoke(path, stmt, [], {}, closure=(cell, env))
+                else:
+                    self.invoke(path, stmt, [], {})
         elif isinstance(stmt, ast.ClassDef):
+            self.record_bases(path, stmt, env)
             local = self.fork(env)
             self.block(path, stmt.body, local, [])
             self.charge(len(local))
@@ -388,7 +408,10 @@ class ProjectFlow(Heap, Dispatch, Protocols):
         elif isinstance(stmt, ast.Delete):
             for item in stmt.targets:
                 if isinstance(item, ast.Name):
-                    env.pop(item.id, None)
+                    if item.id in self.captures:
+                        self.bind_local(env, item.id, UNKNOWN)
+                    else:
+                        env.pop(item.id, None)
                 elif isinstance(item, (ast.Subscript, ast.Attribute)):
                     owner = self.expr(path, item.value, env)
                     key = item.attr if isinstance(item, ast.Attribute) else key_of(item.slice)
@@ -450,7 +473,7 @@ class ProjectFlow(Heap, Dispatch, Protocols):
 
     def bind(self, target, value, env, path="", location=None):
         if isinstance(target, ast.Name):
-            env[target.id] = value
+            self.bind_local(env, target.id, value)
         elif isinstance(target, (ast.Subscript, ast.Attribute)):
             owner = location[0] if location else self.expr(path, target.value, env)
             key = target.attr if isinstance(target, ast.Attribute) else key_of(target.slice)
@@ -535,7 +558,7 @@ class ProjectFlow(Heap, Dispatch, Protocols):
         if isinstance(node, ast.NamedExpr):
             value = self.expr(path, node.value, env).at(path, node.lineno)
             if isinstance(node.target, ast.Name):
-                env[node.target.id] = value
+                self.bind_local(env, node.target.id, value)
             return value
         if isinstance(node, ast.IfExp):
             if isinstance(node.test, ast.Constant):

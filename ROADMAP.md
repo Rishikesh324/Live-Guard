@@ -199,3 +199,11 @@ The 725 tests, privacy and package checks, 9 SDK samples, 76 earlier labels, 563
 The analyzer now follows selected type-level operations without using instance-level shadows. It separates the conversion result from stored data, preserves optional comparison effects and follows iterators through unpacking, list expansion and comprehensions. Generator values are merged. Exact suspension order, native hooks and precise hash collisions remain outside the model.
 
 [Reviewed graph results](datasets/README.md#implicit-method-regression-checks) improved to 31/35 and 28/28 with zero extra edges. The four remaining misses involve nested functions and bases chosen by function calls. All 766 tests, privacy and packaging, Windows desktop verification and the previous datasets passed routine checks. Both Pysa release holds remain. Medians were 17.22 ms for 100 loops, 1.76 ms for 100 aliased fields, 11.32 ms for 100 polymorphic calls and 9.53 ms for 500 pre-parsed modules. VSIX SHA-256 is `6d7616f86443e581a8bd3f46f88994c5dc2cc37cd2bc24b39ce4876f90460181`.
+
+## 2.0 milestone 25 - lexical scope and class bases
+
+Local helpers now carry references to their enclosing bindings. Sibling closures can observe nonlocal writes and later changes to captured objects. Defaults keep their original values. A helper using zero-argument parent delegation uses its own first argument and the surrounding method's defining class. A base expression resolving to one class participates in local C3 lookup. Ambiguous bases, custom metaclasses, dynamic decorators and detailed generator state remain limitations.
+
+The [scope rerun](datasets/README.md#scope-and-base-resolution-rerun) matched all 35 reserved edges. Across all three reviewed PyCG groups the engine matched 127 expected local edges with no extra edges. The callbacks also corrected one CodeQL false positive on a locally shadowed constructor. The other 562 observations stayed unchanged across three extra hash seeds. The original Pysa holds still block release. The 786 tests, package and privacy checks, Windows desktop verification, SDK cases and prior labels passed routine validation.
+
+Medians were 17.31 ms for 100 loops, 1.66 ms for 100 aliased fields, 11.47 ms for 100 polymorphic calls and 9.54 ms for 500 pre-parsed modules. VSIX SHA-256 is `f142da2b0ef62bd3184fceb5e27f4b82869b3329299ded6f947e049a717d0ee3`.

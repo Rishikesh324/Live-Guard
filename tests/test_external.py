@@ -152,3 +152,12 @@ def test_protocol_references_preserve_each_earlier_edge(split, matches):
     external.verify(report("current"), revised)
     assert revised["results"]["pycg"]["tp"] == matches
     assert revised["results"]["pycg"]["fp"] == 0
+
+def test_nested_helper_and_class_resolution_reference():
+    def read(stage):
+        path = external.HERE / f"external-reserved-{stage}.json"
+        return json.loads(path.read_text(encoding="utf8"))
+
+    result = read("scopes")
+    external.verify(read("protocols"), result)
+    assert result["results"]["pycg"]["mismatches"] == {}
