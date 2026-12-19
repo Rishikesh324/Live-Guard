@@ -249,3 +249,10 @@ The [reviewed rerun](unseen-patterns.json) projects the subject of a sequence or
 All previously correct positive observations stayed detected. The complete-position comparison improved from 74.14% to 83.33% precision and from 78.18% to 81.82% recall. These figures describe the same reviewed synthetic examples. The first and second runs do not form two independent estimates. A missing upstream issue can still represent a valid flow.
 
 Run `python -B datasets/unseen.py --cache tmp/unseen.json --check datasets/unseen-patterns.json` for the current reference. [Local tests](../tests/test_patterns.py) check 128 generated sequence and dictionary cases against ordinary value selection, plus nested aliases, guard failure, alternatives, captured locals and opaque shapes. Unknown classes, partial matching and mutable subjects still require review. The first case can eliminate a fallback only when literal syntax proves structural success or the pattern itself is unconditional. A failed guard still reaches the next case.
+
+
+### Inherited method traces
+
+The [receiver comparison](unseen-methods.json) prioritizes an observed caller over a default instance created to preview a method. It only consolidates duplicate paths when the same source reaches the same sink. An initializer-independent write in a standalone method remains a distinct observation. A broader prototype lost three paths in the original suite and was rejected.
+
+All 45 matched issue positions and all 30 direct hits in the reviewed modules were retained. Extra issue positions decreased from nine to three. The number of direct disagreements did not change. The editor keeps the request location and prefers a concrete trace. The analyzer also resolves saved parent callbacks and properties against the runtime inheritance order.

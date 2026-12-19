@@ -187,3 +187,61 @@ def test_conflicting_base_orders_fail_closed():
     """
     result = detect([parse_source(dedent(source))])
     assert result.errors
+
+
+@pytest.mark.parametrize("base", ["super()", "super(Child, self)"])
+@pytest.mark.parametrize("source, expected", [("input()", True), ("'safe'", False)])
+def test_deferred_parent_method_binds_original_receiver(base, source, expected):
+    code = f"""
+        class Root:
+            def read(self): return self.text
+        class Child(Root):
+            def read(self): return 'other'
+            def callback(self): return {base}.read
+        instance = Child()
+        callback = instance.callback()
+        instance.text = {source}
+        instance = Child()
+    """
+    assert bool(scan(code, "callback()")) == expected
+
+
+@pytest.mark.parametrize("expr, expected", [
+    ("Leaf().display()", True), ("Solo().display()", False), ("Leaf().direct()", False),
+    ("Leaf().inherited_field()", True), ("Solo().inherited_field()", False)
+])
+def test_saved_super_attributes_obey_diamond_and_descriptor_lookup(expr, expected):
+    code = """
+        class Root:
+            text = "fixed"
+            @property
+            def title(self): return 'base'
+        class Left(Root):
+            text = "left"
+            @property
+            def title(self): return "left"
+            def display(self): return super().title
+            def direct(self): return self.title
+            def inherited_field(self): return super().text
+        class Right(Root):
+            text = input()
+            @property
+            def title(self): return input()
+        class Leaf(Left, Right): pass
+        class Solo(Left): pass
+    """
+    assert bool(scan(code, expr)) == expected
+
+
+def test_real_receiver_trace_preferred_but_preview_only_risk_survives():
+    source = """class Parent:
+    def __init__(self): self.payload = input()
+    def send(self): client.responses.create(instructions=self.payload)
+class Child(Parent):
+    def run(self): super().send()
+"""
+    for suffix, expected in [("", [2, 3]), ("Child().run()", [2, 6, 3])]:
+        report = detect([parse_source(source + suffix, "code.py")])
+        assert not report.errors
+        hit, = report.findings_by_rule()["LLM-SEC-002"]
+        assert hit.flow == expected

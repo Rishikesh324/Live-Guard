@@ -29,6 +29,7 @@ class Facts:
     requests: dict[ast.Call, Value] = field(default_factory=dict)
     sinks: dict[ast.Call, tuple[str, Trace]] = field(default_factory=dict)
     dynamic: dict[ast.Call, str] = field(default_factory=dict)
+    assumed: set[ast.Call] = field(default_factory=set)
     error: str = ""
 
 
@@ -99,6 +100,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
         self.methods = {}
         self.slots = {}
         self.preview_initializers = set()
+        self.preview_origins = frozenset()
         self.accessors = {}
         self.orders = {}
         self.defining = {}
@@ -218,6 +220,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
             return replace(join([*args, *keywords.values()]), fixed=False).without_names()
         self.active.add(activation)
         previous_calls = self.calls
+        previous_assumption = self.preview_origins
         calling_path, self.current_path = self.current_path, path
         self.calls = [*self.calls, (calling_path, site, caller, args, keywords)] if caller is not None else []
         previous, previous_scope = self.context, self.scope_context
@@ -295,6 +298,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
             self.context, self.scope_context = previous, previous_scope
             self.active.remove(activation)
             self.current_path, self.calls = calling_path, previous_calls
+            self.preview_origins = previous_assumption
 
     def block(self, path, body, env, returns):
         """Use a straight-line fast path or propagate states to a fixed point."""
@@ -709,8 +713,23 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
             if trace is not value.external:
                 trusted = trace if value.trusted == value.external else value.trusted
                 value = replace(value, external=trace, trusted=trusted)
-        requests = self.facts[path].requests
-        requests[node] = join((requests[node], value)) if node in requests else value
+        assumed = value.external and value.external[0] in self.preview_origins
+        facts = self.facts[path]
+        previous = facts.requests.get(node)
+        if previous is None:
+            combined = value
+        elif node in facts.assumed and not assumed and value.external:
+            # Prefer evidence from a concrete invocation over a hypothetical
+            # default instance. Retain the union of risks from both paths.
+            combined = join((value, previous))
+        else:
+            combined = join((previous, value))
+        if value.external and combined.external == value.external:
+            if not assumed:
+                facts.assumed.discard(node)
+            elif previous is None or combined.external != previous.external:
+                facts.assumed.add(node)
+        facts.requests[node] = combined
 
     def tick(self):
         self.remaining -= 1
@@ -842,6 +861,9 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
         if isinstance(node, ast.Attribute):
             if canonical(get_attribute_chain(node), self.aliases[path], env) in SOURCES:
                 return Value(external=((path, node.lineno),))
+            parent = self.super_target(path, node.value, env)
+            if parent:
+                return self.inherited_value(env, *parent, node)
             owner = self.expr(path, node.value, env)
             if owner.refs:
                 return self.attribute(env, owner, node.attr, node)

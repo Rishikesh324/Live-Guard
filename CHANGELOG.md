@@ -45,6 +45,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 37 | 1103 | 39 | 1.10 | 8.61 | Distinguish captured environments during nested calls and seal predictions on 65 new synthetic projects. |
 | 38 | 1112 | 39 | 1.06 | 8.43 | Score sealed projects against separate Pysa and PyCG references and guard every previous hit. |
 | 39 | 1146 | 39 | 1.11 | 8.80 | Separate structural pattern captures, preserve shallow copies and handle proven first-case matches. |
+| 40 | 1157 | 39 | 1.08 | 8.57 | Resolve parent callbacks and properties and prefer concrete caller traces over simulated default receivers. |
 
 ## 1.6.0 candidate
 

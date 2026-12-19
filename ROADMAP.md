@@ -302,3 +302,10 @@ All 1,112 tests, cached comparisons, package, privacy and dependency checks pass
 [Reviewed Pysa projects](datasets/README.md#pattern-capture-regression-checks) gained two issue matches and removed six extra reports without displacing any previous hit. The 13-module result is now 45 matches, nine extra positions and ten misses. The first run remains frozen. The PyCG results and all earlier Pysa split results stayed unchanged. A stress test initially exhausted the reference bound at 33 repeated captures. For a first case with a proven literal shape, skipping the impossible pattern failure now keeps all 100 iterations within the existing budget. Failed guards and uncertain matches keep their alternatives.
 
 All 1,146 tests, offline comparisons, privacy, package, dependency metadata and Windows VS Code checks passed locally. Medians were 16.54 ms for 100 nested patterns, 22.11 ms for 100 loops and 11.24 ms for 100 dynamic methods. VSIX SHA-256 is `48777dfa6b1df9ff9bfc0e9a2b5a5b16d290d17e68be6f5b8d0ce7e0609bc963`. No remote workflow or online dependency advisory audit ran. Both original Pysa release checks still exit 1. Keep the release on hold. Remaining work includes distinguishing method previews from concrete inherited calls, improving context-manager flows and testing control-flow precision against another untouched cohort.
+
+
+## 2.0 milestone 40 - inherited method evidence
+
+[Caller comparison](datasets/README.md#inherited-method-traces) removed six duplicate positions in the reviewed projects. All previously matched issue locations, paths, direct observations and earlier graph comparisons were retained. The default receiver is a fallback for methods without a known caller. Assumptions are limited to the direct initializer evidence. Nested and dynamic state can still be imprecise.
+
+The local suite passed 1,157 tests, caches, package, privacy and dependency metadata checks. The 100-loop median was 22.83 ms. Original release holds remain. The combined candidate will receive desktop verification after context and control-flow work.

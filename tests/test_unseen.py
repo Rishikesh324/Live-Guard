@@ -108,3 +108,8 @@ def test_reviewed_pattern_reference_preserves_every_first_run_hit():
     current = unseen.read(unseen.HERE / "unseen-patterns.json")
     unseen.verify(original, current)
     assert original["pycg"] == current["pycg"]
+
+
+def test_method_projection_preserves_the_pattern_results():
+    unseen.verify(unseen.read(unseen.HERE / "unseen-patterns.json"),
+                  unseen.read(unseen.HERE / "unseen-methods.json"))

@@ -492,6 +492,26 @@ class Dispatch(DynamicClasses):
                 return start, self.expr(path, expr.args[1], env)
         return None
 
+    def inherited_value(self, env, start, receiver, node):
+        """Resolve a saved super attribute from the runtime MRO after start."""
+        method = self.bindings(receiver, node.attr, env, start)
+        getter = self.bindings(receiver, node.attr, env, start, getter=True)
+        values = []
+        if method.targets:
+            values.append(method)
+        if getter.targets:
+            values.append(self.dispatch(getter, [], {}, env, node))
+        for ref in receiver.refs:
+            if not ref.owner:
+                values.append(self.contents(env, Value(refs=(ref,))))
+                continue
+            fields = []
+            self.lookup(ref.owner, node.attr, start, env, fields)
+            values.extend(self.bind_field(env, value, ref) for value in fields)
+        if not values:
+            return self.contents(env, receiver) if node.value.args else UNKNOWN
+        return join(values) if len(values) > 1 else values[0]
+
     def preview_receiver(self, function, param, env):
         """Model an ordinary default instance in a private method preview."""
         owner = self.defining.get(function)
@@ -505,6 +525,11 @@ class Dispatch(DynamicClasses):
         receiver = self.allocate(env, param, "object", {}, owner)
         if init:
             self.invoke(*init, [receiver], {}, env, param)
+            # Only evidence supplied by the manufactured initializer is
+            # speculative. Later writes made by the method are its own.
+            fields = env[receiver.refs[0]].fields
+            self.preview_origins = self.preview_origins.union(
+                value.external[0] for value in fields.values() if value.external)
         return receiver
 
     @staticmethod

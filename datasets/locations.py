@@ -17,6 +17,7 @@ from datasets.compare import precision_delta
 def locate(path, source, prepare=None):
     """Collect every attributed observation before merging request witnesses."""
     events = defaultdict(set)
+    previews = defaultdict(set)
 
     class RecordingFlow(blind.ProbeFlow):
         def record_request(self, filename, node, value, caller):
@@ -26,9 +27,15 @@ def locate(path, source, prepare=None):
             arg = node.args[0]
             point = arg.lineno, arg.col_offset
             location = (caller.line, caller.column) if caller and caller.path == filename else point
-            events[point].add((location, value.external[0][1]))
+            inventory = previews if value.external[0] in self.preview_origins else events
+            inventory[point].add((location, value.external[0][1]))
 
     direct = blind.predict({path: source}, prepare=prepare, engine=RecordingFlow)[path]
+    # A possible external entry remains observable. When the very same
+    # source reaches the same sink through concrete callers, use their sites.
+    for point, witnesses in previews.items():
+        actual = {line for _, line in events[point]}
+        events[point].update((site, line) for site, line in witnesses if line not in actual)
     if events.keys() != {p for p, hit in direct.items() if hit}:
         raise ValueError("Lost a request witness")
     return direct, dict(events)
