@@ -39,6 +39,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 31 | 902 | 39 | 1.04 | 7.49 | Isolate explicit constructor contract effects and check mutable object controls against CPython. |
 | 32 | 942 | 39 | 1.02 | 8.70 | Infer literal validation predicates and raising guards, retain evidence on rejection and invalidate stale verdicts. |
 | 33 | 968 | 39 | 1.03 | 8.25 | Carry raised values and object changes into matching handlers, including cleanup, causes and re-raises. |
+| 34 | 1002 | 39 | 1.06 | 8.00 | Resolve lambdas, runtime and local class methods, and mixtures of functions and callable objects. |
 
 ## 1.6.0 candidate
 

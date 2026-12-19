@@ -258,3 +258,10 @@ Explicit failures carry their raised object and shared heap changes to the calle
 The [exception comparison](datasets/README.md#exception-propagation-regression-checks) recovered two DataFlowBench positives with zero new disagreements. The CodeQL guard gains held. The original project observations are unchanged. All 968 tests, cached comparisons, privacy checks, package checks, dependency metadata and Windows VS Code verification passed. The historical Pysa checks `--guard` and `--release` still exited 1. Release remains blocked. No remote jobs or online dependency advisory audit ran.
 
 The local validation run measured medians of 24.24 ms for 100 scalar guards, 26.35 ms for 100 caught exceptions, 20.35 ms for 100 loops and 11.09 ms for 500 pre-parsed modules. VSIX SHA-256 is `f3efb6e0449c8f72327b45b35b0e4bbff08caa83399462260b104a7cd62c6399`. Next investigate the remaining loop and anonymous implementation cases with independent controls and validate generalization on previously unused projects.
+
+
+## 2.0 milestone 34 - anonymous callbacks and dynamic classes
+
+The [dispatch rerun](datasets/README.md#dynamic-dispatch-regression-checks) recovered one missed positive and retained all other reviewed outcomes. Closures keep defaults and captured cells distinct from the bound receiver. A class allocation is identified by syntax and calling context. Dynamic class generation requires a known name, resolvable bases and an explicit mapping. Unknown factories and external implementations remain limitations.
+
+All 1,002 tests, cached benchmarks, package and privacy checks, dependency metadata and Windows VS Code verification passed. Median times were 11.01 ms for 100 dynamic method calls, 13.93 ms for 100 polymorphic calls and 22.52 ms for 100 loops. The original Pysa release holds remain. VSIX SHA-256 is `024fbaad532b77c6d102409a2772383f48ed1db65079bf58927fa517529cc408`.

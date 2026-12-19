@@ -3,6 +3,7 @@ import ast
 from dataclasses import replace
 
 from llm_sast.control import LimitReached
+from llm_sast.dynamic import BoundClosure, DynamicClasses
 from llm_sast.heap import ANY, MAX_FIELDS, State, key_of
 from llm_sast.utils import get_attribute_chain
 from llm_sast.values import FIXED, UNKNOWN, Value, join, literal_string
@@ -55,7 +56,7 @@ def direct_slots(cls):
     return tuple(layout) if layout is not None else None
 
 
-class Dispatch:
+class Dispatch(DynamicClasses):
     def index_methods(self, path, cls):
         self.methods[cls] = {}
         self.slots[cls] = direct_slots(cls)
@@ -128,7 +129,7 @@ class Dispatch:
 
     def shared_field(self, env, ref, name, default):
         for path, cls in self.hierarchy(ref.owner):
-            shared = env.get(cls, self.globals[path].get(cls, UNKNOWN))
+            shared = self.class_binding(path, cls, env)
             if not shared.refs:
                 continue
             site = shared.refs[0]
@@ -142,7 +143,10 @@ class Dispatch:
         def reachable(item):
             yield from item.refs
             for _, _, bound in item.targets:
-                if bound is not None:
+                if isinstance(bound, BoundClosure):
+                    yield bound.cell
+                    yield bound.receiver
+                elif bound is not None:
                     yield bound
 
         stack = list(reachable(value))
@@ -180,7 +184,14 @@ class Dispatch:
             if not owner:
                 uncertain = True
                 continue
-            target = self.lookup(owner, name, start, env, overrides)
+            fields = [] if overrides is None else overrides
+            target = self.lookup(owner, name, start, env, fields)
+            if overrides is None and not getter and fields:
+                for field in fields:
+                    targets.extend(self.bind_field(env, field, ref).targets)
+                    uncertain |= field.uncertain or not field.targets
+                if not target:
+                    continue
             if not target:
                 uncertain = True
                 continue
@@ -215,19 +226,27 @@ class Dispatch:
             elif method == "__class__":
                 callee = self.attribute(env, receiver, method, node.func)
             else:
-                target = self.method_value(env, receiver, method)
+                callee = self.method_value(env, receiver, method)
         elif isinstance(node.func, ast.Name) and name in env:
             callee = env[name]
-        elif isinstance(node.func, (ast.Call, ast.Subscript)):
+        elif isinstance(node.func, (ast.Call, ast.Subscript, ast.Lambda, ast.IfExp)):
             callee = self.expr(path, node.func, env)
         if callee is not None:
-            if callee.targets:
-                target = callee
-            elif callee.refs and all(r.kind == "class" for r in callee.refs):
-                choices = tuple((*r.owner, None) for r in callee.refs)
-                target = Value(targets=choices, uncertain=callee.uncertain)
-            elif callee.refs:
-                target = self.bindings(callee, "__call__", env)
+            # A branch may select a function, a class or a callable object.
+            # Resolve all represented alternatives before argument effects.
+            choices = list(callee.targets)
+            uncertain = callee.uncertain
+            for ref in callee.refs:
+                if ref.kind == "class" and ref.owner:
+                    choices.append((*ref.owner, None))
+                elif ref.owner:
+                    bound = self.bindings(Value(refs=(ref,)), "__call__", env)
+                    choices.extend(bound.targets)
+                    uncertain |= bound.uncertain
+                else:
+                    uncertain = True
+            if choices:
+                target = Value(targets=tuple(dict.fromkeys(choices)), uncertain=uncertain)
         return method, parent, receiver, resolved, target
 
     def method_value(self, env, receiver, name, default=UNKNOWN):
@@ -245,13 +264,7 @@ class Dispatch:
                       else Value(refs=(ref,), fixed=True))
             method = self.bindings(single, name, env, overrides=overrides)
             for field in overrides:
-                if ref.kind == "object" and field.targets:
-                    # A plain function binds only when retrieved from the class.
-                    # Stored bound methods keep their original receiver.
-                    choices = tuple((path, func, bound if bound is not None else ref)
-                                    for path, func, bound in field.targets)
-                    field = replace(field, targets=choices)
-                values.append(field)
+                values.append(self.bind_field(env, field, ref))
             if method.targets:
                 values.append(method)
             elif not overrides or overrides[-1].uncertain:
@@ -349,6 +362,8 @@ class Dispatch:
     def dispatch(self, target, args, keywords, env, node):
         """Each possible implementation receives the same pre-call state."""
         candidates = target.targets
+        if len(candidates) > 32:
+            raise LimitReached
         if (len(candidates) > 1 and isinstance(node, ast.Call) and ANY not in keywords
                 and not any(isinstance(arg, ast.Starred) for arg in node.args)
                 and not any(kw.arg is None for kw in node.keywords)):
@@ -362,8 +377,12 @@ class Dispatch:
             outcomes.append(join((UNKNOWN, *args, *keywords.values())))
         for path, method, ref in candidates:
             local = self.fork(env) if fork else env
-            bound = [Value(fixed=True, refs=(ref,))] if ref else []
-            if ref and ref.kind == "closure":
+            receiver = ref.receiver if isinstance(ref, BoundClosure) else ref
+            bound = [Value(fixed=True, refs=(receiver,))] if receiver else []
+            if isinstance(ref, BoundClosure):
+                result = self.invoke(path, method, [*bound, *args], keywords, local, node,
+                                     closure=(ref.cell, local))
+            elif ref and ref.kind == "closure":
                 result = self.invoke(path, method, args, keywords, local, node, closure=(ref, local))
             elif isinstance(method, ast.ClassDef):
                 result = self.construct((path, method), node, args, keywords, local)
@@ -424,7 +443,7 @@ class Dispatch:
         for path, cls in order:
             self.tick()
             if env is not None:
-                shared = env.get(cls, self.globals[path].get(cls, UNKNOWN))
+                shared = self.class_binding(path, cls, env)
                 if shared.refs:
                     cell = shared.refs[0]
                     state = env.get(cell, self.globals[path].get(cell))
@@ -442,8 +461,8 @@ class Dispatch:
 
     def class_value(self, owner, env):
         path, cls = owner
-        value = env.get(cls, self.globals[path].get(cls))
-        if value is None:
+        value = self.class_binding(path, cls, env)
+        if not value.refs:
             return self.allocate(env, cls, "class", {}, owner)
         for ref in value.refs:
             if ref not in env:
@@ -456,6 +475,12 @@ class Dispatch:
             return None
         if not expr.args and self.frame:
             member, receiver = self.frame
+            if member in self.local_methods and len(receiver.refs) == 1:
+                ref = receiver.refs[0]
+                if ref.owner:
+                    for owner in self.hierarchy(ref.owner):
+                        if self.local_definitions.get(owner[1]) is self.local_methods[member]:
+                            return owner, receiver
             while member in self.enclosing:
                 self.tick()
                 member = self.enclosing[member]
@@ -556,8 +581,14 @@ class Dispatch:
 
     def construct(self, owner, node, actual, named, env):
         _, cls = owner
-        init = self.lookup(owner, "__init__")
+        overrides = []
+        init = self.lookup(owner, "__init__", env=env, overrides=overrides)
         factory = self.lookup(owner, "__new__")
+        if not factory and any(field.targets for field in overrides):
+            instance = self.allocate(env, node, "object", {}, owner)
+            target = self.bindings(instance, "__init__", env)
+            self.dispatch(target, actual, named, env, node)
+            return instance
         if factory and opaque_body(factory[1]):
             # Unlike __init__, an allocator has no pre-existing receiver.
             # Require evidence of an instance result before modeling storage.

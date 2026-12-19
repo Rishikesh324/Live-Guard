@@ -32,9 +32,29 @@ class Scopes:
         self.locals_by_function[function] = names - excluded
         return self.locals_by_function[function]
 
-    def close_function(self, path, stmt, env):
-        parent = self.frame[0]
-        self.enclosing[stmt] = parent
+    def lambda_value(self, path, node, env):
+        """Retain the original expression nodes for diagnostics and bound the cache by syntax."""
+        method = self.lambdas.get(node)
+        if method is None:
+            result = ast.copy_location(ast.Return(value=node.body), node.body)
+            method = ast.FunctionDef(name="<lambda>", args=node.args, body=[result],
+                                     decorator_list=[], returns=None, type_comment=None)
+            if "type_params" in ast.FunctionDef._fields:
+                method.type_params = []
+            self.lambdas[node] = ast.copy_location(method, node)
+        for _, default in self.default_arguments(node.args):
+            env[default] = self.expr(path, default, env)
+        cell = None
+        if self.frame or node.args.defaults or any(node.args.kw_defaults):
+            cell = self.close_function(path, method, env, bind=False)
+        return Value(fixed=True, targets=((path, method, cell),))
+
+    def close_function(self, path, stmt, env, *, bind=True):
+        parent = self.frame[0] if self.frame else None
+        if parent:
+            self.enclosing[stmt] = parent
+        else:
+            self.free_names[stmt] = ()
         if stmt not in self.free_names:
             available = self.local_names(parent).union(self.free_names.get(parent, ()))
             used = set()
@@ -61,8 +81,9 @@ class Scopes:
         # Defaults are evaluated once, independently of later lexical writes.
         fields.update((expr, env[expr]) for _, expr in self.default_arguments(stmt.args))
         cell = self.allocate(env, stmt, "closure", fields).refs[0]
-        callback = Value(fixed=True, targets=((path, stmt, cell),))
-        self.bind_local(env, stmt.name, callback)
+        if bind:
+            callback = Value(fixed=True, targets=((path, stmt, cell),))
+            self.bind_local(env, stmt.name, callback)
         return cell
 
     def bind_local(self, env, name, value):

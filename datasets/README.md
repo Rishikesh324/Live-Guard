@@ -178,3 +178,12 @@ Milestone 33 recovered the explicit exception payload and cross-call mutation ca
 Reproduce with `python -B datasets/fresh.py --cache tmp/fresh.json --check datasets/fresh-exceptions.json`. The local suite and CI use this reference. Tests compare each newer reference to its predecessor, including the original first run. Two additional Python hash seeds reproduced prediction digest `f0a51f8e95aca32b8cc963b2706737628a0066e2cccf1ca097bc6816f241c684`.
 
 The [exception controls](../tests/test_exceptions.py) check typed handlers, clean and marked argument positions, writes through aliases, replacement and re-raise behavior, cross-module cleanup and the editor trace for a rejected input. They use inert snippets and known expectations. This rerun measures regressions on reviewed cases. It provides no estimate of production recall.
+
+
+## Dynamic dispatch regression checks
+
+The [dispatch rerun](fresh-dispatch.json) recovered the anonymous implementation case. The upstream pair selects one of two lambdas. Only the selected callback forwards its argument in the positive case. This brings DataFlowBench to 28 TP, 1 FP, 0 FN and 27 TN on reviewed examples. CodeQL and all original project splits were unchanged.
+
+[Local checks](../tests/test_dynamic_classes.py) also exercise nested classes and the three-argument form of `type`, inherited methods, receivers combined with captured variables, callback tables and shadowed builtins. The analyzer never invokes those classes. Unsupported dynamic bases and namespace keys, metaclasses, custom allocators and decorators can still require manual review.
+
+Reading an integer position through a callback uses a known small integer argument. Indirect indexed writes remain conservative. An experiment applying the same precision to writes removed a Pysa positive on a neighboring list position. The upstream source calls that position a false positive. The frozen label and original write behavior were retained. No case identifiers or label exemptions were added to the engine.

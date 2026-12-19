@@ -58,6 +58,13 @@ def main():
     if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
         raise SystemExit("Dispatch convergence regression")
     print(json.dumps(dict(workload="100 polymorphic calls", median_ms=measure(lambda: detect(calls), 5))))
+    dynamic = ("Handler = type('Handler', (), {'run': lambda obj, value: value})\n"
+               "target = Handler()\n" + "client.responses.create(instructions=target.run(input()))\n" * 100)
+    anonymous = [parse_source(dynamic, "dynamic.py")]
+    result = detect(anonymous)
+    if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
+        raise SystemExit("Dynamic method regression")
+    print(json.dumps(dict(workload="100 dynamic methods", median_ms=measure(lambda: detect(anonymous), 5))))
     factory = ("def bind(value):\n"
                " def read(): return value\n"
                " return read\n")

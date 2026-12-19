@@ -71,6 +71,11 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
         self.escape = None
         self.halted = None
         self.enclosing = {}
+        self.lambdas = {}
+        self.runtime_classes = {}
+        self.class_sites = {}
+        self.local_definitions = {}
+        self.local_methods = {}
         self.locals_by_function = {}
         self.declared_globals = {}
         self.free_names = {}
@@ -445,6 +450,9 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
                     targets = member.targets if isinstance(member, ast.Assign) else [member.target]
                     declared.update(n.id for n in targets if isinstance(n, ast.Name))
             fields = {k: local[k] for k in declared if k in local}
+            if self.frame is not None:
+                self.local_class(path, stmt, env, local, fields)
+                return
             env[stmt] = self.allocate(env, stmt, "class", fields, (path, stmt))
             # Class attributes and default values must exist before methods
             # are analyzed as possible standalone entry points.
@@ -542,15 +550,19 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
         if result is not None:
             return result
         self.mapping_access(env, owner, offset, node)
+        key = key_of(node.slice)
+        # A known argument can select a read. Keep indirect mutation weak
+        # until we can also establish the destination across aliases.
+        if isinstance(node.slice, ast.Name) and offset.proof and offset.proof[0] == "integer":
+            key = offset.proof[1]
         if owner.exact_names:
-            index = literal_slice(node.slice) if isinstance(node.slice, ast.Slice) else key_of(node.slice)
+            index = literal_slice(node.slice) if isinstance(node.slice, ast.Slice) else key
             if isinstance(index, slice) or (isinstance(index, int) and
                                             all(-len(s) <= index < len(s) for s in owner.selectors)):
                 return join(literal_string(s[index]) for s in owner.selectors)
             return owner.without_names()
         if isinstance(node.slice, ast.Slice) and owner.refs:
             return self.slice_read(env, owner, node)
-        key = key_of(node.slice)
         if key is ANY and offset.selectors:
             return self.selected(env, key, offset, lambda local, k: self.read(local, owner, k))
         return self.read(env, owner, key)
@@ -602,6 +614,10 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
 
     def expr(self, path, node, env):
         self.tick()
+        if isinstance(node, (ast.Constant, ast.UnaryOp)):
+            number = key_of(node)
+            if type(number) is int and number.bit_length() <= 64:
+                return Value(fixed=True, proof=("integer", number))
         if node is None or isinstance(node, ast.Constant):
             if node is not None and isinstance(node.value, str):
                 # Keep reuse local to this module analysis and bound the memo.
@@ -621,6 +637,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
                     return self.class_value(symbol, env)
                 return Value(fixed=True, targets=((*symbol, None),))
             return UNKNOWN
+        if isinstance(node, ast.Lambda):
+            return self.lambda_value(path, node, env)
         if isinstance(node, ast.Compare):
             return self.comparison(path, node, env)
         if isinstance(node, (ast.Yield, ast.YieldFrom)):
@@ -813,10 +831,18 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             return result.at(path, line)
         argv = node.args[0] if args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
+        if (qualified in {"staticmethod", "classmethod"} and name not in self.shadowed[path]
+                and len(args) == 1 and args[0].targets and not keywords):
+            return replace(args[0], proof=("descriptor", qualified))
         if qualified in BUILTINS and name not in self.shadowed[path] and not keywords:
             return self.exception_object(env, node, qualified, [v.at(path, line) for v in args])
-        if qualified == "type" and len(args) == 1 and not keywords and name not in env:
-            return self.runtime_type(env, args[0])
+        if qualified == "type" and not keywords and name not in env and name not in self.shadowed[path]:
+            if len(args) == 1:
+                return self.runtime_type(env, args[0])
+            if len(args) == 3:
+                generated = self.type_factory(path, env, node, args)
+                if generated is not None:
+                    return generated
         if (len(args) == 1 and not keywords and args[0].refs and name not in self.shadowed[path]
                 and not isinstance(node.args[0], ast.Starred)):
             converted = self.conversion(env, qualified, node, args[0])

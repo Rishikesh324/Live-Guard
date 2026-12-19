@@ -157,3 +157,7 @@ def test_guard_reference_retains_each_original_observation():
 
 def test_exception_reference_keeps_all_previous_guards():
     fresh.verify(read("fresh-exceptions.json"), read("fresh-guards.json"))
+
+
+def test_dispatch_reference_keeps_all_exception_results():
+    fresh.verify(read("fresh-dispatch.json"), read("fresh-exceptions.json"))

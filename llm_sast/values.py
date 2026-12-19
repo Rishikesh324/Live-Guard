@@ -28,6 +28,8 @@ class Value:
     namespace: bool = False
 
     def without_names(self):
+        if self.proof and self.proof[0] == "integer":
+            return replace(self, proof=())
         if not self.selectors:
             return self
         return replace(self, selectors=(), exact_names=False)
