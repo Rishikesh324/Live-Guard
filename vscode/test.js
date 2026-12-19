@@ -1,12 +1,14 @@
 const vscode = require('vscode')
 const assert = require('node:assert/strict')
 
-async function until(check) {
-  for (let i=0; i<100; i++) {
-    if (check()) return
+async function until(check, description = 'Live Guard diagnostics') {
+  const deadline = Date.now() + 10000
+  do {
+    const value = await check()
+    if (value) return value
     await new Promise(resolve => setTimeout(resolve,100))
-  }
-  throw Error('Timed out waiting for Live Guard diagnostics')
+  } while (Date.now() < deadline)
+  throw Error('Timed out waiting for ' + description)
 }
 
 const source = [
@@ -35,8 +37,17 @@ exports.run = async function () {
   assert(findings().some(d => d.message.includes('External input')))
   const flow = findings().find(d => d.code === 'FLOW')
   assert.deepEqual(flow.relatedInformation.map(step => step.location.range.start.line),[4,5,6,7])
-  const actions = await vscode.commands.executeCommand('vscode.executeCodeActionProvider',doc.uri,key().range)
-  const fix = actions.find(a => a.title.startsWith('Live Guard'))
+  // Diagnostics and the editor's action provider can become visible on different turns.
+  const revision = doc.version
+  const fix = await until(async () => {
+    assert.equal(doc.version, revision, 'Document changed before the quick fix was requested')
+    const diagnostic = key()
+    if (!diagnostic) return
+    const actions = await vscode.commands.executeCommand(
+      'vscode.executeCodeActionProvider', doc.uri, diagnostic.range, 'quickfix')
+    return actions?.find(a => a.edit && a.title.startsWith('Live Guard') && a.title.includes('OPENAI_API_KEY'))
+  }, 'Live Guard credential quick fix for the current revision')
+  assert.equal(doc.version, revision, 'Refusing to apply an edit for a stale document')
   assert(await vscode.workspace.applyEdit(fix.edit))
   await until(() => !key() && findings().length > 0)
   assert(doc.getText().includes('os.environ["OPENAI_API_KEY"]'))
