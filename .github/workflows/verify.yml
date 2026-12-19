@@ -43,7 +43,7 @@ jobs:
       - name: Reject new errors on paired synthetic flows and annotated guards
         run: python -B datasets/fresh.py --check datasets/fresh-loops.json
       - name: Check separate project labels and recorded caller paths
-        run: python -B datasets/unseen.py --check datasets/unseen-contexts.json
+        run: python -B datasets/unseen.py --check datasets/unseen-conditions.json
       - name: Compare third-party call edges and flow assertions
         run: python -B datasets/external.py initial --check datasets/external-current.json
       - name: Check reserved graphs after the dictionary union correction

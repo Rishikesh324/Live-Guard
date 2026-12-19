@@ -28,7 +28,7 @@ class Value:
     namespace: bool = False
 
     def without_names(self):
-        if self.proof and self.proof[0] == "integer":
+        if self.proof and self.proof[0] in {"integer", "boolean", "none"}:
             return replace(self, proof=())
         if not self.selectors:
             return self

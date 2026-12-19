@@ -135,3 +135,8 @@ def test_context_snapshot_keeps_each_hit_and_exposes_one_disputed_negative():
     # fixture-specific exclusion applies to subsequent engine changes.
     with pytest.raises(ValueError):
         unseen.verify(methods, contexts)
+
+
+def test_condition_report_retains_every_previous_project_hit():
+    unseen.verify(unseen.read(unseen.HERE / "unseen-contexts.json"),
+                  unseen.read(unseen.HERE / "unseen-conditions.json"))

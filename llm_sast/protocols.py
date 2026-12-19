@@ -1,6 +1,7 @@
 """Implicit Python calls. Only analyze methods defined in the supplied trees."""
 import ast
 
+from llm_sast.conditions import boolean, comparison_result
 from llm_sast.values import UNKNOWN, Value, join, literal_string
 
 
@@ -135,10 +136,16 @@ class Protocols:
     def comparison(self, path, node, env):
         left = self.expr(path, node.left, env)
         evidence = [self.contents(env, left)]
+        definite = True
         for index, (op, expr) in enumerate(zip(node.ops, node.comparators)):
-            # A comparison chain can stop before evaluating the next operand.
-            local = self.fork(env) if index else env
+            # Later operands run only after every previous comparison succeeds.
+            local = env if definite else self.fork(env)
             right = self.expr(path, expr, local)
+            if definite:
+                decision = comparison_result(left, op, right)
+                if decision is False or (decision is True and index + 1 == len(node.ops)):
+                    return boolean(decision)
+                definite = decision is True
             if isinstance(op, (ast.In, ast.NotIn)):
                 self.membership(local, right, left, node)
             elif isinstance(op, (ast.Eq, ast.NotEq)):
@@ -149,7 +156,7 @@ class Protocols:
                 if result is not None:
                     evidence.append(result)
             evidence.append(self.contents(local, right))
-            if index:
+            if local is not env:
                 merged = self.merge_env(env, local)
                 env.clear()
                 env.update(merged)

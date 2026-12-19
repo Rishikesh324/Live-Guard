@@ -1,11 +1,11 @@
 """Bounded forward data flow on structured Python statements. No imports or execution."""
 import ast
-import operator
 from heapq import heappop, heappush
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from llm_sast.attribution import boundary
+from llm_sast.conditions import Conditions, boolean, literal_case, truth_of
 from llm_sast.control import DROP, NORMAL, RAISED, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
@@ -34,34 +34,6 @@ class Facts:
     error: str = ""
 
 
-INTEGER_TESTS = {
-    ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,
-    ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
-}
-
-
-def integer_branch(test, env):
-    """Decide a branch only from concrete, bounded integer operands."""
-    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
-        return None
-    compare = INTEGER_TESTS.get(type(test.ops[0]))
-    if compare is None:
-        return None
-    operands = []
-    for expr in (test.left, test.comparators[0]):
-        if isinstance(expr, ast.Name):
-            proof = env.get(expr.id, UNKNOWN).proof
-            if not proof or proof[0] != "integer":
-                return None
-            number = proof[1]
-        else:
-            number = key_of(expr)
-        if type(number) is not int or number.bit_length() > 64:
-            return None
-        operands.append(number)
-    return compare(*operands)
-
-
 def split_guard(test, env, shadowed=(), guards=None):
     """Narrow the accepted branch of a literal allowlist, including early returns."""
     yes, no = env.copy(), env.copy()
@@ -86,7 +58,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Exceptions):
+class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Conditions, Scopes, Exceptions):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -293,6 +265,10 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
                 caller.update((k, v) for k, v in local.items() if isinstance(k, Site))
                 if outer_captures:
                     self.refresh_bindings(caller, outer_captures)
+            if (returns and isinstance(function, ast.FunctionDef) and not function.decorator_list and returns[0].proof
+                    and returns[0].proof[0] in {"boolean", "none"}
+                    and all(v == returns[0] for v in returns)):
+                return returns[0]
             return join(returns)
         finally:
             self.escape, self.halted = escape, halted
@@ -440,14 +416,15 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
         stmt, edges = node.syntax, node.successors
         kind = node.kind
         if kind == "test":
-            self.expr(path, stmt, env)
+            condition = self.expr(path, stmt, env)
             if self.halted is stmt:
                 return
-            if node.trip is not None:
-                truth = integer_branch(stmt, env)
-                if truth is not None:
-                    send(edges[0] if truth else edges[1], env)
-                    return
+            # For general while loops keep both successors until convergence.
+            # First-pass bindings cannot stand in for loop-carried state.
+            truth = None if node.loop_mode == "header" else truth_of(condition)
+            if truth is not None:
+                send(edges[0] if truth else edges[1], env)
+                return
             self.charge(2 * len(env))
             yes, no = split_guard(stmt, env, self.shadowed[path], self.validators[path])
             send(edges[0], yes)
@@ -519,7 +496,11 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
             for case in stmt.cases:
                 env[case.pattern] = value
         elif kind == "pattern":
-            if len(edges) > 1:
+            decision = literal_case(stmt, env[stmt])
+            if decision is False and len(edges) > 1:
+                send(edges[1], env)
+                return
+            if decision is None and len(edges) > 1:
                 send(edges[1], self.fork(env))
             self.bind_pattern(env, stmt, env[stmt])
         elif kind == "statement":
@@ -744,6 +725,13 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
 
     def expr(self, path, node, env):
         self.tick()
+        if isinstance(node, ast.BoolOp):
+            return self.short_circuit(path, node, env)
+        if isinstance(node, ast.Constant):
+            if type(node.value) is bool:
+                return boolean(node.value)
+            if node.value is None:
+                return Value(fixed=True, proof=("none", None))
         if isinstance(node, (ast.Constant, ast.UnaryOp)):
             number = key_of(node)
             if type(number) is int and number.bit_length() <= 64:
@@ -801,7 +789,9 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
         if isinstance(node, ast.IfExp):
             if isinstance(node.test, ast.Constant):
                 return self.expr(path, node.body if node.test.value else node.orelse, env)
-            self.expr(path, node.test, env)
+            decision = truth_of(self.expr(path, node.test, env))
+            if decision is not None:
+                return self.expr(path, node.body if decision else node.orelse, env)
             self.charge(2 * len(env))
             yes, no = split_guard(node.test, env, self.shadowed[path], self.validators[path])
             result = join([self.expr(path, node.body, yes), self.expr(path, node.orelse, no)])
@@ -905,7 +895,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
         if isinstance(node, ast.Await):
             return self.expr(path, node.value, env)
         combined = join(self.contents(env, self.expr(path, child, env)) for child in ast.iter_child_nodes(node))
-        return combined if isinstance(node, ast.BoolOp) else combined.without_names()
+        return combined.without_names()
 
     @staticmethod
     def container(fields, values, combined):
@@ -967,6 +957,11 @@ class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Managers, Scopes, Excepti
         if (qualified in {"staticmethod", "classmethod"} and name not in self.shadowed[path]
                 and len(args) == 1 and args[0].targets and not keywords):
             return replace(args[0], proof=("descriptor", qualified))
+        if (name == qualified == "callable" and not keywords and len(args) == 1
+                and name not in env and name not in self.shadowed[path]):
+            answer = self.known_callable(env, args[0])
+            if answer is not None:
+                return boolean(answer)
         if qualified in BUILTINS and name not in self.shadowed[path] and not keywords:
             return self.exception_object(env, node, qualified, [v.at(path, line) for v in args])
         if qualified == "type" and not keywords and name not in env and name not in self.shadowed[path]:

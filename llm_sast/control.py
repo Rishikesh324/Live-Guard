@@ -127,21 +127,24 @@ class Graph:
             after = self.statement(statement, after, exits)
         return after
 
-    def condition(self, test, yes, no, trap):
+    def condition(self, test, yes, no, trap, *, repeated=False):
         self.remaining -= 1
         if self.remaining < 0:
             raise LimitReached
         if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-            return self.condition(test.operand, no, yes, trap)
+            return self.condition(test.operand, no, yes, trap, repeated=repeated)
         if isinstance(test, ast.BoolOp):
-            entry = self.condition(test.values[-1], yes, no, trap)
+            entry = self.condition(test.values[-1], yes, no, trap, repeated=repeated)
             for value in reversed(test.values[:-1]):
                 arms = (entry, no) if isinstance(test.op, ast.And) else (yes, entry)
-                entry = self.condition(value, *arms, trap)
+                entry = self.condition(value, *arms, trap, repeated=repeated)
             return entry
         if isinstance(test, ast.Constant):
             return yes if test.value else no
-        return self.add("test", test, yes, no, trap=trap if trap >= 0 and may_raise(test) else DROP)
+        index = self.add("test", test, yes, no, trap=trap if trap >= 0 and may_raise(test) else DROP)
+        if repeated:
+            self.nodes[index].loop_mode = "header"
+        return index
 
     def statement(self, stmt, after, exits):
         trap = exits.raised
@@ -168,7 +171,7 @@ class Graph:
             loop = replace(exits, broken=after, continued=head)
             body = self.suite(stmt.body, head, loop)
             if isinstance(stmt, ast.While):
-                self.nodes[head].successors = (self.condition(stmt.test, body, exhausted, trap),)
+                self.nodes[head].successors = (self.condition(stmt.test, body, exhausted, trap, repeated=True),)
                 return head
             binding = self.add("bind", stmt, body)
             self.nodes[head] = Node("iterate", stmt, (binding, exhausted), trap)

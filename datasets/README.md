@@ -263,3 +263,8 @@ All 45 matched issue positions and all 30 direct hits in the reviewed modules we
 The [context report](unseen-contexts.json) recovers two Pysa issue positions for entry-time writes and one [CodeQL direct hit](blind-current.json). It also finds the post-exit value in the [upstream context manager test](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/context_manager.py#L42-L59). The snapshot has no issue there. The author marks the absent issue as a false negative. Independently authored [Python controls](../tests/test_managers.py) confirm the effect of writes on entry and exit.
 
 The old strict comparison reports that extra position. It remains in both mismatch maps. The version transition test records the one disagreement and checks that no direct or issue match was lost. Future comparisons use all positions in the new report. Totals are 47 matches, four extras and eight misses for issue positions. The original Pysa release results are unchanged. No external fixture was executed.
+
+
+### Branch and expression regression
+
+The [control-flow reference](unseen-conditions.json) retains all 85 previously matched local PyCG edges on the 51 reviewed projects and reduces extra edges from 20 to nine. The separate diagnostic project retains all four edges. The Pysa results are unchanged. Boolean expressions now retain distinct possible stopping states and resolve proven scalar conditions. Simple literal matches, unambiguous function identity and closed local callable checks can select a branch. Nonliteral while headers keep both successors. Pruning those headers using their first incoming values lost an existing independently labeled hit and was rejected.

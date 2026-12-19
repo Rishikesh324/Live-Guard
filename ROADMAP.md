@@ -316,3 +316,10 @@ The local suite passed 1,157 tests, caches, package, privacy and dependency meta
 The flow graph installs a cleanup after each successful context entry and routes fallthrough, return, break, continue and raised values through the saved exit method. Known literal exit decisions control suppression. Unknown decisions keep both explicit failure routes. Dynamic external managers and generator scheduling remain approximate. The [comparison](datasets/README.md#context-manager-comparison) records one new disagreement backed by a Python control and three recovered hits across two suites.
 
 All 1,176 tests, updated offline comparisons, privacy, packaging and dependency metadata checks passed. The 100-manager workload took 18.78 ms median. The advisory audit of freshly resolved requirements was clean. A separate check of the ambient interpreter flagged Werkzeug 3.1.8. The project environment and dependency floor are addressed in the production checkpoint. Historical release gates still hold.
+
+
+## 2.0 milestone 42 - branch and short-circuit semantics
+
+[Reviewed call edges](datasets/README.md#branch-and-expression-regression) lost eleven extra reports while retaining every prior match. Open classes, alternative callable bindings and nonliteral while headers remain conservative. A prototype that pruned the first iteration of a general loop lost an earlier hit and was discarded.
+
+The isolated project environment passed all 1,200 tests, cached comparisons, package, privacy and dependency metadata checks. Medians were 22.46 ms for 100 loops and 22.96 ms for 100 five-trip loops. The two historical release comparisons are still blocked. The next comparison freezes the starting and updated engine on new projects before scoring.
