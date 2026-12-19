@@ -69,7 +69,7 @@ def validate_cached(directory):
         check("blind.py", f"blind-{split}.json", split, "--check", f"datasets/{prefix}-current.json")
     run(sys.executable, "-B", "datasets/pysa_review.py", "--validate", "--cache-dir", directory)
     run(sys.executable, "-B", "datasets/reconcile.py", "--cache-dir", directory,
-        "--check", "datasets/pysa-reachable.json")
+        "--check", "datasets/pysa-reachable-current.json")
 
 
 def release_checks():

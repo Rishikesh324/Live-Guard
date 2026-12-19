@@ -182,6 +182,12 @@ class Heap:
             weak = receiver.uncertain or len(receiver.refs) != 1 or state.summary
             length = state.length
             index = state.index(ref, key)
+            # A subscript assignment cannot extend a list. The RHS and key
+            # have already run. Keep their effects, even on an invalid store.
+            if (ref.kind == "list" and not (clear or append or state.summary)
+                    and length is not None and isinstance(index, int)
+                    and not 0 <= index < length):
+                continue
             if clear:
                 if not weak:
                     fields.clear()

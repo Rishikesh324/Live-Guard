@@ -70,3 +70,9 @@ def test_ambiguous_origins_do_not_establish_a_unique_flow():
     snapshot = "@generated\n" + json.dumps(dict(kind="issue", data=issue))
     labels, callers, multi = reconcile.evidence_for("test.py", text, snapshot)
     assert labels == {(3, 11): False} and multi == {(3, 11)} and not callers
+
+def test_current_paths_retain_the_original_evidence_and_each_positive():
+    def read(name):
+        return json.loads((reconcile.HERE / name).read_text(encoding="utf8"))
+
+    reconcile.verify(read("pysa-reachable.json"), read("pysa-reachable-current.json"))

@@ -223,3 +223,11 @@ Medians were 18.09 ms for 100 loops, 1.77 ms for 100 aliased fields, 12.01 ms fo
 ## 2.0 milestone 28 - caller reconciliation
 
 The [supplemental comparison](datasets/BLIND.md#reconciliation-by-sink-reachability) uses every Pysa observation, including earlier misses. It verified 12 caller-only detections and found ten missed caller-only endpoints. Two ambiguous candidate positions received no credit. The original location tests still fail. No raw expectation, release check or analyzer code changed. All 826 tests, the local security and package checks, the cached comparisons and the new reconciliation passed. The unchanged extension reported 39 fixture findings. Medians for 100 loops and 100 aliased fields were 17.27 ms and 1.67 ms respectively.
+
+## 2.0 milestone 29 - indexed mutation and abstract methods
+
+Standalone previews resolve declared indexing methods through local inheritance and imports. Real calls use the actual arguments. Imported abstract method markers preserve binding. Ordinary unknown calls receiving list arguments invalidate length assumptions. Unknown lengths, arbitrary decorators, indirect mutation through opaque callees and external contracts remain limitations.
+
+The [paired comparison](datasets/BLIND.md#indexed-writes-and-inherited-methods) removed one impossible write and recovered two previously missed caller paths. No direct positives or matched paths were lost. Direct negatives increased by one overall. The historical release checks remain blocked on three newly reported direct negatives against the precision baseline and increases of one and four in confirmation and transfer against the initial comparison. No threshold or label changed.
+
+All 855 tests, package, report privacy, cached datasets, and Windows desktop extension checks passed. Medians were 17.65 ms for 100 loops, 1.65 ms for 100 aliased fields, 11.34 ms for 100 polymorphic calls and 9.44 ms for 500 pre-parsed modules. VSIX SHA-256 is `a60819a18f44722adf3300d8096ccde1985201f455b8ad8ef5bd488e8e27be25`.

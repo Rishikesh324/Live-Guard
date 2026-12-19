@@ -34,6 +34,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 26 | 799 | 39 | 1.02 | 7.64 | Preserve alternate paths when a closure captures on one branch and isolate global declarations in child scopes. |
 | 27 | 813 | 39 | 1.05 | 7.61 | Reproduce cached evaluations in one local command and prevent malformed caches from initiating network requests. |
 | 28 | 826 | 39 | 0.99 | 7.38 | Reconcile Pysa caller reports against exact graph endpoints while preserving the historical release checks. |
+| 29 | 855 | 39 | 1.06 | 8.13 | Reject out-of-range list writes at known lengths and follow indexed parameters and inherited abstract methods. |
 
 ## 1.6.0 candidate
 

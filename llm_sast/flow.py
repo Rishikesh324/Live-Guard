@@ -135,6 +135,36 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                 return target, self.functions[target][symbol]
         return None
 
+    def preview_parameter(self, path, param, env):
+        """Use an indexed parameter contract only when there is no caller."""
+        annotation = param.annotation
+        bindings = self.globals[path]
+        if mapping_parameter(annotation, self.aliases[path], self.functions[path], bindings):
+            return self.allocate(env, param, "dict", State({ANY: UNKNOWN}, key_data=UNKNOWN))
+        if isinstance(annotation, ast.Subscript):
+            annotation = annotation.value
+        if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+            name = annotation.value if annotation.value.isidentifier() else ""
+        elif isinstance(annotation, (ast.Name, ast.Attribute)):
+            name = get_attribute_chain(annotation)
+        else:
+            return UNKNOWN
+        if not name or name.partition(".")[0] in env:
+            return UNKNOWN
+        owner = self.resolve(path, name)
+        if not owner or not isinstance(owner[1], ast.ClassDef):
+            return UNKNOWN
+        if not any(self.lookup(owner, method) for method in ("__getitem__", "__setitem__", "__delitem__")):
+            return UNKNOWN
+        # The caller already owns this instance. Do not run a constructor
+        # with invented arguments or assume that its contents are empty.
+        for module, cls in self.hierarchy(owner):
+            for base in cls.bases:
+                self.tick()
+                if mapping_parameter(base, self.aliases[module], self.functions[module], self.globals[module]):
+                    return self.allocate(env, param, "dict", State({ANY: UNKNOWN}, key_data=UNKNOWN), owner)
+        return self.allocate(env, param, "object", {}, owner)
+
     def invoke(self, path, function, args, keywords, caller=None, site=None, *, closure=None):
         if function in self.active or len(self.active) >= 8:
             self.facts[path].error = "Data-flow call depth limit reached"
@@ -162,13 +192,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                 local[param.arg] = UNKNOWN
                 if caller is None and param.arg == "self":
                     local[param.arg] = self.preview_receiver(function, param, local)
-                elif (caller is None and param.annotation is not None
-                      and mapping_parameter(param.annotation, self.aliases[path], self.functions[path],
-                                            self.globals[path])):
-                    # Only standalone analysis relies on the declaration.
-                    # Known callers supply their own actual objects and methods.
-                    state = State({ANY: UNKNOWN}, key_data=UNKNOWN)
-                    local[param.arg] = self.allocate(local, param, "dict", state)
+                elif caller is None and param.annotation is not None:
+                    local[param.arg] = self.preview_parameter(path, param, local)
             for param, default in self.default_arguments(params):
                 local[param.arg] = local.get(default, UNKNOWN)
             local.update(zip(names, args))
@@ -799,10 +824,21 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                          "strip": str.strip}.get(method)
             if transform:
                 return join(literal_string(transform(key)) for key in receiver.selectors)
+        # An unmodeled callee may resize a mutable argument. Retain its
+        # fields, but do not use the old length to reject later stores.
+        request = kind == "request" or self.matches(node)
+        reads_only = qualified in {"len", "id", "type", "isinstance", "repr", "str", "bool",
+                                   "all", "any", "sum", "max", "min", "sorted", "reversed",
+                                   "iter", "next", "enumerate", "zip", "tuple", "set"}
+        if not (request or reads_only or sink_for(name)):
+            for argument in (*args, *keywords.values()):
+                for ref in argument.refs:
+                    if ref.kind == "list" and env[ref].length is not None:
+                        env[ref] = replace(env[ref], length=None)
         args = [self.contents(env, v) for v in args]
         keywords = {k: self.contents(env, v) for k, v in keywords.items()}
         receiver = self.contents(env, receiver)
-        if kind == "request" or self.matches(node):
+        if request:
             inputs = args.copy()
             for key, value in keywords.items():
                 if key in TRUSTED:

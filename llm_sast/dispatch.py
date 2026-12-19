@@ -157,6 +157,20 @@ class Dispatch:
                     stack.extend(reachable(item))
         return value
 
+    def binding_decorators(self, path, member):
+        decorators = [get_attribute_chain(d) for d in member.decorator_list]
+        # abc.abstractmethod marks the underlying function without changing
+        # its calling convention. Other decorators may replace it entirely.
+        if decorators:
+            marker = decorators[-1]
+            root, dot, tail = marker.partition(".")
+            imported = self.aliases[path].get(root)
+            if (imported and imported + dot + tail == "abc.abstractmethod"
+                    and root not in self.functions[path] and root not in self.globals[path]
+                    and isinstance(member.decorator_list[-1], (ast.Name, ast.Attribute))):
+                decorators.pop()
+        return set(decorators)
+
     def bindings(self, receiver, name, env, start=None, *, getter=False, overrides=None):
         """Bind the defining method to each feasible runtime receiver."""
         targets = []
@@ -171,7 +185,7 @@ class Dispatch:
                 uncertain = True
                 continue
             path, member = target
-            decorators = {get_attribute_chain(d) for d in member.decorator_list}
+            decorators = self.binding_decorators(path, member)
             if (decorators == {"property"}) != getter or (getter and ref.kind == "class"):
                 uncertain = True
                 continue

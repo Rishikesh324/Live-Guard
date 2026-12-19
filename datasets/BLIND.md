@@ -155,3 +155,14 @@ The original position scores above remain release criteria. Pysa sometimes place
 At 3e8a67a, 12 of the 23 direct negatives matched both endpoints. Ten additional caller-only labels were missed. The extra reports on confirmation and transfer compared with the historical counts disappear under the same reachability definition for both versions. The new dictionary-key observation also matches a caller path. No warning was suppressed. The 11 remaining disagreements are not all necessarily analyzer mistakes. They include aliases, shared fields, a shallow copy, an invalid index and an initializer with an external model.
 
 Run `python -B datasets/reconcile.py --cache-dir tmp --check datasets/pysa-reachable.json` for the supplemental check. Its reference is frozen at the start of milestone 28. It rejects newly incorrect positions, lost confirmed paths and any increase in either error count over the historical projection. The original `--guard` and `--release` still run independently.
+
+### Indexed writes and inherited methods
+
+Milestone 29 preserves every previously detected direct positive and all 12 earlier matched paths. Under exact positions the initial split exchanged one impossible list write for a newly reported key passed to an indexed setter. Transfer added a report inside an inherited abstract static method. Both additional reports have unique caller evidence in the pinned snapshots. The raw release checks still count both as new errors. The confirmation group did not change.
+
+| Metric on 269 positions | At 3e8a67a TP / FP / FN / TN | Milestone 29 TP / FP / FN / TN |
+| --- | --- | --- |
+| Exact issue position | 68 / 23 / 38 / 140 | 68 / 24 / 38 / 139 |
+| Sink reachability | 80 / 11 / 48 / 130 | 82 / 10 / 46 / 131 |
+
+Routine validation now compares against the [updated path evidence](pysa-reachable-current.json). A separate regression test checks it against the original milestone 28 evidence. The remaining ten unsupported reports include five alias writes, three shared fields, one shallow copy and one opaque initializer. The first nine can transfer data in Python. An implementation or external contract is needed to make a stronger decision on the last. Absence of an issue at a particular position does not establish safety.

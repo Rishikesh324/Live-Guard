@@ -56,7 +56,7 @@ jobs:
           python -B datasets/blind.py confirmation --audit --check datasets/confirmation-current.json
           python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
           python -B datasets/pysa_review.py --validate
-          python -B datasets/reconcile.py --check datasets/pysa-reachable.json
+          python -B datasets/reconcile.py --check datasets/pysa-reachable-current.json
           python -B datasets/compare.py --first
           python -B datasets/compare.py
       - name: Reject release tags with increased error counts
