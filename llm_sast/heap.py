@@ -469,11 +469,15 @@ class Heap:
         iterator = self.protocol(env, value, target, ("__iter__",))
         if iterator is not None:
             value = iterator
-        size = len(target.elts)
+        return self.sequence_parts(env, target.elts, value, ast.Starred)
+
+    def sequence_parts(self, env, elements, value, star_type):
+        """Read all positions before binding any names or mutating the subject."""
+        size = len(elements)
         self.charge(size)
         if not value.refs or not all(r.kind in {"list", "record"} for r in value.refs):
             return [value] * size
-        star = next((i for i, n in enumerate(target.elts) if isinstance(n, ast.Starred)), None)
+        star = next((i for i, n in enumerate(elements) if isinstance(n, star_type)), None)
         if star is None:
             return [self.read(env, value, i) for i in range(size)]
         tail = size - star - 1
@@ -486,7 +490,7 @@ class Heap:
         else:
             count = max(0, length - star - tail)
             middle = {i: self.read(env, value, star + i) for i in range(count)}
-        parts.append(self.allocate(env, target.elts[star], "list", middle, length=count))
+        parts.append(self.allocate(env, elements[star], "list", middle, length=count))
         parts.extend(self.read(env, value, i) for i in range(-tail, 0))
         return parts
 

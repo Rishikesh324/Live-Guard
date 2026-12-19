@@ -75,7 +75,10 @@ def evaluate(cache=None, *, seal_only=False, seal=None):
     original = {key: blind.digest(sorted(items)) for key, items in by_source.items() if key not in diagnostic}
     if len(diagnostic) != 1 or diagnostic | preflight["graphs"].keys() != by_source.keys() or len(original) != 51:
         raise ValueError("Changed preflight membership")
-    if seal is not None and (preflight["pysa"] != digest or preflight["graphs"] != original):
+    # Only the first run must reproduce the preflight. A later engine can
+    # seal new predictions and compare every result against the frozen run.
+    if (seal is not None and seal == read(HERE / "unseen-seal.json")
+            and (preflight["pysa"] != digest or preflight["graphs"] != original)):
         raise ValueError("Changed completed preflight predictions")
     stamp = dict(manifest_sha256=blind.digest(manifest), pysa_sha256=digest,
                  pycg_sha256=blind.digest(sorted(edges)))

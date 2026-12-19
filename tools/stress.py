@@ -34,6 +34,16 @@ def main():
     if result.errors or lines != set(range(5, 402, 4)):
         raise SystemExit("Exception propagation regression")
     print(json.dumps(dict(workload="100 caught exceptions", median_ms=measure(lambda: detect(handlers), 5))))
+    sample = ("match {'parts': ['fixed', input()]}:\n"
+              " case {'parts': [first, *others]}:\n"
+              "  client.responses.create(instructions=first)\n"
+              "  client.responses.create(instructions=others)\n")
+    captures = [parse_source(sample * 100, "patterns.py")]
+    result = detect(captures)
+    lines = {f.line_number for f in result.findings_by_rule().get("LLM-SEC-002", [])}
+    if result.errors or lines != set(range(4, 401, 4)):
+        raise SystemExit("Pattern capture regression")
+    print(json.dumps(dict(workload="100 nested patterns", median_ms=measure(lambda: detect(captures), 5))))
     loop = ("a = b = 'fixed'\nwhile more:\n"
             " client.responses.create(instructions=b)\n b = a\n a = input()\n")
     loops = [parse_source(loop * 100, "loops.py")]

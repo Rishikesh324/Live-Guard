@@ -218,7 +218,7 @@ python -B datasets/unseen.py --cache tmp/unseen-sources.json --seal-only --outpu
 python -B datasets/unseen.py --cache tmp/unseen.json --seal tmp/seal.json
 ```
 
-The first command needs only the 65 source blobs. The second checks the 64 completed predictions against preflight and all predictions against the seal before reading either set of labels. It requires the same source blobs and the separate model and graph objects. Omit the cache options to retrieve pinned public fixtures. Neither pass executes the fixtures.
+The first command needs only the 65 source blobs. The second checks all predictions against the supplied seal before reading either set of labels. When given the original seal it also checks the 64 completed predictions against preflight. Use commit b0e5c8c to reproduce the first scores. It requires the same source blobs and the separate model and graph objects. Omit the cache options to retrieve pinned public fixtures. Neither pass executes the fixtures.
 
 
 ### First results from the sealed projects
@@ -235,3 +235,17 @@ The [first report](unseen-first.json) uses the unmodified package from b0e5c8c. 
 The Pysa rows use different observation units. All 13 modules are counted, including two without direct probes. Of 20 proposed caller paths, 15 agreed on all three positions. None of the 28 direct positives was displaced. Six extra issue reports came from pattern captures, six from inheritance and three from nested callbacks. A mismatch warrants review because these upstream records describe a different analyzer's behavior.
 
 PyCG counts only calls from the module or a named local function to a named local function. This omits 43 reference edges, including anonymous and external nodes. Nine projects have no in-scope reference edges and remain included for extra reports. Nineteen extra edges came from control flow and one from closures. The counts cannot establish coverage of arbitrary lambdas or production applications. The fixture groups have now been reviewed.
+
+
+### Pattern capture regression checks
+
+The [reviewed rerun](unseen-patterns.json) projects the subject of a sequence or mapping pattern into its captured fields. Named remainders receive a separate shallow container. Three different Python hash seeds reproduced the new report. The two PyCG groups and all original Pysa predictions were unchanged.
+
+| Pysa measurement | First TP / FP / FN | Reviewed TP / FP / FN |
+| --- | ---: | ---: |
+| Direct sink arguments | 28 / 19 / 5 | 30 / 13 / 3 |
+| All issue positions | 43 / 15 / 12 | 45 / 9 / 10 |
+
+All previously correct positive observations stayed detected. The complete-position comparison improved from 74.14% to 83.33% precision and from 78.18% to 81.82% recall. These figures describe the same reviewed synthetic examples. The first and second runs do not form two independent estimates. A missing upstream issue can still represent a valid flow.
+
+Run `python -B datasets/unseen.py --cache tmp/unseen.json --check datasets/unseen-patterns.json` for the current reference. [Local tests](../tests/test_patterns.py) check 128 generated sequence and dictionary cases against ordinary value selection, plus nested aliases, guard failure, alternatives, captured locals and opaque shapes. Unknown classes, partial matching and mutable subjects still require review. The first case can eliminate a fallback only when literal syntax proves structural success or the pattern itself is unconditional. A failed guard still reaches the next case.

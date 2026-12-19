@@ -46,6 +46,8 @@ Live Guard follows lambdas, callable objects and methods on local classes. It ca
 
 For short literal lists, tuples and built-in integer ranges, the analyzer can follow up to eight iterations in order. This distinguishes a value used inside the loop from the value left after it finishes. For longer known nonempty loops it analyzes the first pass before merging later passes. When the iteration count is unknown, it keeps the possibility that the loop never ran. See the [callback](datasets/README.md#dynamic-dispatch-regression-checks) and [loop](datasets/README.md#counted-loop-regression-checks) results.
 
+For Python `match` statements, known list and tuple positions and dictionary keys are tracked separately. Starred captures and mapping remainders are shallow copies, so nested objects can still be shared. When a collection is unknown or a class supplies custom behavior, several captures may share the same evidence. The [independent project scores](datasets/README.md#first-results-from-the-sealed-projects) and [pattern rerun](datasets/README.md#pattern-capture-regression-checks) are recorded separately.
+
 ### Validation and exception paths
 
 A local helper can narrow a scalar when its body limits accepted values to fixed choices. A Boolean result only applies to the value that was checked. A validator that raises on rejection narrows the successful path. If a handler catches the failure and keeps using the rejected value, Live Guard can still report that path. A helper's name or an escaping operation alone does not establish that a prompt is safe.

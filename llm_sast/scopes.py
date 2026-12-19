@@ -26,6 +26,12 @@ class Scopes:
                     globals_here.update(stmt.names)
             elif isinstance(stmt, ast.Name) and isinstance(stmt.ctx, ast.Store):
                 names.add(stmt.id)
+            elif isinstance(stmt, ast.pattern):
+                if isinstance(stmt, (ast.MatchAs, ast.MatchStar)) and stmt.name:
+                    names.add(stmt.name)
+                if isinstance(stmt, ast.MatchMapping) and stmt.rest:
+                    names.add(stmt.rest)
+                stack.extend(ast.iter_child_nodes(stmt))
             elif not isinstance(stmt, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
                 stack.extend(ast.iter_child_nodes(stmt))
         self.declared_globals[function] = globals_here

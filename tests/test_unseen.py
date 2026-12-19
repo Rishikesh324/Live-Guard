@@ -67,8 +67,10 @@ def test_abort_before_label_access(monkeypatch):
     monkeypatch.setattr(unseen.external, "predict_edges", graphs)
     assert "pycg_sha256" in unseen.evaluate({}, seal_only=True)
     with pytest.raises(ValueError, match="preflight"):
+        unseen.evaluate({}, seal=unseen.read(unseen.HERE / "unseen-seal.json"))
+    with pytest.raises(ValueError, match="changed before scoring"):
         unseen.evaluate({}, seal={})
-    assert requested == [".py", ".py"]
+    assert requested == [".py", ".py", ".py"]
 
 
 def test_first_run_keeps_the_full_seal_and_splits_the_diagnostic_case():
@@ -99,3 +101,10 @@ def test_new_gains_cannot_hide_a_regression(fault):
         new["pysa"]["displaced"].append("moved")
     with pytest.raises(ValueError):
         unseen.verify(old, new)
+
+
+def test_reviewed_pattern_reference_preserves_every_first_run_hit():
+    original = unseen.read(unseen.HERE / "unseen-first.json")
+    current = unseen.read(unseen.HERE / "unseen-patterns.json")
+    unseen.verify(original, current)
+    assert original["pycg"] == current["pycg"]

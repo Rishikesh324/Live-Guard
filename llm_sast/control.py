@@ -54,6 +54,37 @@ def literal_trips(expr):
     return range(*arguments)
 
 
+def literal_match(pattern, subject):
+    """Prove structural success only from container syntax, before any alias can mutate it."""
+    if isinstance(pattern, ast.MatchAs):
+        return pattern.pattern is None or literal_match(pattern.pattern, subject)
+    if isinstance(pattern, ast.MatchSequence) and isinstance(subject, (ast.List, ast.Tuple)):
+        parts = pattern.patterns
+        values = subject.elts
+        star = next((i for i, item in enumerate(parts) if isinstance(item, ast.MatchStar)), None)
+        if star is None and len(parts) != len(values):
+            return False
+        if len(values) < len(parts) - 1 or any(isinstance(item, ast.Starred) for item in values):
+            return False
+        for i, part in enumerate(parts):
+            if i != star:
+                index = i if star is None or i < star else i - len(parts)
+                if not literal_match(part, values[index]):
+                    return False
+        return True
+    if isinstance(pattern, ast.MatchMapping) and isinstance(subject, ast.Dict):
+        if len(subject.keys) > 32 or len(pattern.keys) > 32:
+            return False
+        # A dynamic key or unpacking can replace an earlier entry.
+        if not all(isinstance(k, ast.Constant) and type(k.value) in (str, bytes, int)
+                   for k in (*subject.keys, *pattern.keys)):
+            return False
+        entries = {k.value: v for k, v in zip(subject.keys, subject.values, strict=True)}
+        return all(k.value in entries and literal_match(part, entries[k.value])
+                   for k, part in zip(pattern.keys, pattern.patterns, strict=True))
+    return False
+
+
 def may_raise(node):
     """Model potential exceptions at operations, before assigning their result."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -157,6 +188,9 @@ class Graph:
                 if case.guard:
                     body = self.condition(case.guard, body, following, trap)
                 unconditional = isinstance(case.pattern, ast.MatchAs) and case.pattern.pattern is None
+                if self.specialize and case is stmt.cases[0]:
+                    # A preceding guard could have mutated the subject.
+                    unconditional |= literal_match(case.pattern, stmt.subject)
                 arms = (body,) if unconditional else (body, following)
                 following = self.add("pattern", case.pattern, *arms)
             return self.add("subject", stmt, following, trap=trap)

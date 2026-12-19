@@ -13,6 +13,7 @@ from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join, literal_string, 
 from llm_sast.dispatch import Dispatch
 from llm_sast.exceptions import BUILTINS, Exceptions
 from llm_sast.protocols import Protocols
+from llm_sast.patterns import Patterns
 from llm_sast.scopes import Scopes
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
 from llm_sast.validation import (checked_branch, checked_call, paired_result, passing_verdict,
@@ -83,7 +84,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
+class ProjectFlow(Heap, Dispatch, Protocols, Patterns, Scopes, Exceptions):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -510,9 +511,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
         elif kind == "pattern":
             if len(edges) > 1:
                 send(edges[1], self.fork(env))
-            for pattern in ast.walk(stmt):
-                if isinstance(pattern, (ast.MatchAs, ast.MatchStar)) and pattern.name:
-                    env[pattern.name] = env[stmt]
+            self.bind_pattern(env, stmt, env[stmt])
         elif kind == "statement":
             self.statement(path, stmt, env)
         if self.halted is not None and self.halted is getattr(stmt, "value", None):
