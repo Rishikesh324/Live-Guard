@@ -59,6 +59,7 @@ jobs:
           python -B datasets/blind.py transfer --audit --check datasets/transfer-current.json
           python -B datasets/pysa_review.py --validate
           python -B datasets/reconcile.py --check datasets/pysa-reachable-current.json
+          python -B datasets/locations.py --check datasets/pysa-locations.json
           python -B datasets/contracts.py --check datasets/pysa-contracts.json
           python -B datasets/compare.py --first
           python -B datasets/compare.py

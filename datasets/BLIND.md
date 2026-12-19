@@ -187,3 +187,22 @@ All five changes were in the confirmation group. The comparison rejects any newl
 The [local controls](../tests/test_python_witnesses.py) exercise the three remaining disagreement families. CPython assigns a unique token through chained or distinct receivers, class state and a shallow dictionary copy. Nine observed arguments contained the token and nine did not. The static check matched the union of actual outcomes at each site. These controls support retaining the warnings. They are hand-written analogues and cannot establish upstream truth or replace any verdict.
 
 Of the 24 exact-position negatives currently reported, 14 have matching Pysa caller traces, nine belong to the object-identity families and one depends on the constructor declaration. This accounts for the observed differences without changing the release criteria. The approach does not resolve every missing positive.
+
+
+### Exact caller attribution
+
+[Milestone 36](pysa-locations.json) makes a second prediction before reading Pysa snapshots. For every observed request, the engine looks for a unique argument, key or receiver whose pre-call state contains a prefix of the observed trace. At most 128 values are visited. Ambiguity or an exhausted budget leaves the original trace intact. The editor keeps the finding on the request. The comparison records the proposed argument position for each invocation before witnesses at a shared sink are merged. This step never uses labels to choose a caller.
+
+The supplemental scorer compares the set of reported positions to **all** distinct rule 5002 issue positions in the pinned modules. It includes positions outside the direct sink inventory. It makes no assumptions about the number of true negatives. In a separate check, one upstream issue must connect the predicted source, argument at the caller and final sink, each at the exact line and byte column. Multiple sources on one line cannot receive this credit.
+
+| Split | Matched issue positions | Extra | Missed | Confirmed caller paths / attributed paths | Distinct supported sinks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 58 | 2 | 33 | 10 / 11 | 4 |
+| Confirmation | 18 | 9 | 7 | 5 / 5 | 3 |
+| Transfer | 14 | 0 | 24 | 7 / 7 | 7 |
+
+The extra caller observation in [mutate_self.py](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/mutate_self.py#L77-L85) is identified by the fixture author as a missed issue. It still counts as an extra. Ten other extra positions remain as described in the object identity and constructor reviews.
+
+The direct inventory remains 68 TP, 24 FP, 38 FN and 139 TN. All 68 direct hits remain at their original positions. The supplemental caller check protects the 14 distinct direct negatives with exact caller evidence, including all three new disagreements against the precision guard. The historical transfer budget is three direct negatives. Seven are independently supported by caller records, so meeting this budget by removing detections would discard at least four supported sinks. Confirmation still exceeds its historical budget by one. The constructor policy experiment remains separate. Both raw gates still fail, and this supplemental result cannot authorize release.
+
+Run `python -B datasets/locations.py --cache-dir tmp --check datasets/pysa-locations.json`. The check rejects displaced historical positives, lost caller witnesses, additional unsupported attributions, new issue errors and changed raw predictions. These examples have been reviewed.

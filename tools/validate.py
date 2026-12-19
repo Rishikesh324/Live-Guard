@@ -71,6 +71,8 @@ def validate_cached(directory):
     run(sys.executable, "-B", "datasets/pysa_review.py", "--validate", "--cache-dir", directory)
     run(sys.executable, "-B", "datasets/reconcile.py", "--cache-dir", directory,
         "--check", "datasets/pysa-reachable-current.json")
+    run(sys.executable, "-B", "datasets/locations.py", "--cache-dir", directory,
+        "--check", "datasets/pysa-locations.json")
     run(sys.executable, "-B", "datasets/contracts.py", "--cache-dir", directory,
         "--check", "datasets/pysa-contracts.json")
 

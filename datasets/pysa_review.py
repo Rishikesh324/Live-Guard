@@ -45,7 +45,7 @@ def endpoints(roots, models, direction):
                 stack.extend(models.get(edge, ()))
 
 
-def paths(source, snapshot, filename, *, origins=None, unique=False):
+def paths(source, snapshot, filename, *, origins=None, unique=False, witnesses=None):
     """Match both ends of one issue against syntax in the same pinned module."""
     tree = ast.parse(source)
     sources = {(n.lineno, n.col_offset) for n in ast.walk(tree) if call_name(n) == "_test_source"}
@@ -82,6 +82,8 @@ def paths(source, snapshot, filename, *, origins=None, unique=False):
         for sink in ends["backward"] & probes:
             if starts and (origins is None or origins.get(sink) in starts):
                 result[sink].add(at)
+                if witnesses is not None and unique:
+                    witnesses.add((sink, at, next(iter(starts))))
     return {p: sorted(result[p]) for p in probes - direct}
 
 

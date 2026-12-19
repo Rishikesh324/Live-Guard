@@ -38,6 +38,8 @@ The 2.0 candidate also follows selected HTTP clients, database result reads, sea
 
 The 2.0.0 draft passes functional checks. The [paired evaluation](datasets/BLIND.md#reserved-pysa-modules) reports restored Pysa confirmation recall. Higher false-positive counts on the confirmation and transfer groups block release. The [path review](datasets/BLIND.md#mapping-precision) also records a newly reported sink with an upstream issue at its caller. The [caller analysis](datasets/BLIND.md#reconciliation-by-sink-reachability) independently checks the source and sink of issues placed on calling code. First-run results and repeat measurements are recorded separately. The [additional third-party evaluations](datasets/README.md#external-call-and-literal-flow-labels) cover local call edges and literal propagation. These synthetic checks do not measure production vulnerability detection. External protocol implementations, ambiguous dynamic bases and decorated closures can still cause misses.
 
+When a helper receives an object containing external input, the trace can now include the call that passed the object. Live Guard looks for a unique matching argument or receiver, keeps the original finding at the request and falls back to the existing trace when the evidence is ambiguous. See the [caller attribution results](datasets/BLIND.md#exact-caller-attribution).
+
 ### Python callbacks and loops
 
 Live Guard follows lambdas, callable objects and methods on local classes. It can resolve a class built with `type(name, bases, namespace)` when the name, bases and method table are known. Captured variables and the receiver of a method are tracked separately. Review custom metaclasses, decorators and runtime changes to method tables manually.

@@ -41,6 +41,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 33 | 968 | 39 | 1.03 | 8.25 | Carry raised values and object changes into matching handlers, including cleanup, causes and re-raises. |
 | 34 | 1002 | 39 | 1.06 | 8.00 | Resolve lambdas, runtime and local class methods, and mixtures of functions and callable objects. |
 | 35 | 1063 | 39 | 1.10 | 8.46 | Track values across counted iterations, separate fresh objects and preserve shared closure variables. |
+| 36 | 1086 | 39 | 1.21 | 10.72 | Add caller evidence to request traces and check issue locations while retaining original sink predictions. |
 
 ## 1.6.0 candidate
 

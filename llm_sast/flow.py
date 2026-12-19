@@ -5,6 +5,7 @@ from heapq import heappop, heappush
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from llm_sast.attribution import boundary
 from llm_sast.control import DROP, NORMAL, RAISED, RETURN, STRUCTURED, Graph, LimitReached
 from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
@@ -88,6 +89,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
     def __init__(self, files, matches):
         self.matches = matches
         self.trees = files
+        self.calls = []
         self.range_checks = {}
         self.facts = {path: Facts() for path in files}
         self.context = ()
@@ -136,6 +138,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             self.aliases[path] = self.imports(path, tree)
             self.shadowed[path] = self.aliases[path].keys() | self.functions[path].keys()
         for path, tree in self.module_order(files):
+            self.current_path = path
             self.graphs = {}
             self.literals = {}
             self.remaining = 200_000
@@ -210,6 +213,9 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             # Preserve evidence and keep checking statements after the call.
             return replace(join([*args, *keywords.values()]), fixed=False).without_names()
         self.active.add(function)
+        previous_calls = self.calls
+        calling_path, self.current_path = self.current_path, path
+        self.calls = [*self.calls, (calling_path, site, caller, args, keywords)] if caller is not None else []
         previous, previous_scope = self.context, self.scope_context
         outer = self.frame
         outer_captures, self.captures = self.captures, {}
@@ -284,6 +290,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
             self.captures = outer_captures
             self.context, self.scope_context = previous, previous_scope
             self.active.remove(function)
+            self.current_path, self.calls = calling_path, previous_calls
 
     def block(self, path, body, env, returns):
         """Use a straight-line fast path or propagate states to a fixed point."""
@@ -694,6 +701,15 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
                 self.tick()
                 self.bind(child, item, env, path)
 
+    def record_request(self, path, node, value, caller):
+        if caller:
+            trace = caller.extend(value.external)
+            if trace is not value.external:
+                trusted = trace if value.trusted == value.external else value.trusted
+                value = replace(value, external=trace, trusted=trusted)
+        requests = self.facts[path].requests
+        requests[node] = join((requests[node], value)) if node in requests else value
+
     def tick(self):
         self.remaining -= 1
         if self.remaining < 0:
@@ -1025,7 +1041,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes, Exceptions):
                 elif key in CONTENT:
                     inputs.append(value)
             value = join(inputs).at(path, line)
-            facts.requests[node] = join([facts.requests[node], value]) if node in facts.requests else value
+            self.record_request(path, node, value, boundary(self.calls, value.external))
             if not value.fixed:
                 expressions = [*node.args, *(kw.value for kw in node.keywords if kw.arg in CONTENT | TRUSTED)]
                 for expr in expressions:
