@@ -10,7 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from datasets.blind import digest
-from datasets.check_sdk import load
+from datasets.check_sdk import load, read_cache
 from datasets.independent import score
 from llm_sast.flow import ProjectFlow, Value
 from llm_sast.utils import get_attribute_chain
@@ -191,7 +191,7 @@ if __name__ == "__main__":
     cli.add_argument("--seal-only", action="store_true")
     cli.add_argument("--check", type=Path)
     args = cli.parse_args()
-    cache = json.loads(args.cache.read_text(encoding="utf8")) if args.cache else None
+    cache = read_cache(args.cache)
     report = evaluate(args.split, cache, args.seal_only)
     for name, row in report.get("results", {}).items():
         print(name, {k: v for k, v in row.items() if k not in ("mismatches", "labels_sha256")})

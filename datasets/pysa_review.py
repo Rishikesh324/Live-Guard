@@ -9,6 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from datasets.blind import call_name, digest, fetch, predict, select, snapshot_records
+from datasets.check_sdk import read_cache
 from datasets.compare import precision_delta
 
 REPO = "meta/pyre-check"
@@ -109,7 +110,7 @@ def review(cache_dir=None, *, validate=False):
         pinned = [e for e in entries if e["repo"] == REPO]
         cache = None
         if cache_dir:
-            cache = json.loads((cache_dir / f"blind-{split}.json").read_text(encoding="utf8"))
+            cache = read_cache(cache_dir / f"blind-{split}.json")
         sources = fetch(pinned, cache, ".py")
         snapshots = fetch(pinned, cache, ".models")
         missed = {k for k, v in current["results"][REPO]["mismatches"].items() if v == "fp"}

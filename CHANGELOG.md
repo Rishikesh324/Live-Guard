@@ -32,6 +32,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 24 | 766 | 39 | 1.01 | 7.43 | Follow implicit calls for text conversion, iteration, comparisons, membership and dictionary keys. |
 | 25 | 786 | 39 | 1.00 | 7.92 | Resolve nested callbacks and single-class base expressions. Preserve shared lexical cells and definition-time defaults. |
 | 26 | 799 | 39 | 1.02 | 7.64 | Preserve alternate paths when a closure captures on one branch and isolate global declarations in child scopes. |
+| 27 | 813 | 39 | 1.05 | 7.61 | Reproduce cached evaluations in one local command and prevent malformed caches from initiating network requests. |
 
 ## 1.6.0 candidate
 

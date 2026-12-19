@@ -1,4 +1,5 @@
 """Run local phase gates. Never execute scanned applications or upload reports."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -53,7 +54,40 @@ def validate_package():
                 raise SystemExit("Credential present in report")
 
 
+def validate_cached(directory):
+    """Reproduce each CI dataset comparison from the supplied blob maps."""
+    def check(script, filename, *args):
+        run(sys.executable, "-B", "datasets/" + script, *args, "--cache", directory / filename)
+
+    check("check_sdk.py", "sdk-cache.json")
+    check("independent.py", "independent-v2.json", "--check", "datasets/expected-v2.json")
+    for split, reference in (("initial", "current"), ("reserved", "reserved-scopes"),
+                             ("followup", "followup-protocols")):
+        check("external.py", f"external-{split}.json", split,
+              "--check", f"datasets/external-{reference}.json")
+    for split, prefix in (("baseline", "blind"), ("confirmation", "confirmation"), ("transfer", "transfer")):
+        check("blind.py", f"blind-{split}.json", split, "--check", f"datasets/{prefix}-current.json")
+    run(sys.executable, "-B", "datasets/pysa_review.py", "--validate", "--cache-dir", directory)
+
+
+def release_checks():
+    failed = []
+    for flag in ("--release", "--guard"):
+        try:
+            run(sys.executable, "-B", "datasets/compare.py", flag)
+        except subprocess.CalledProcessError:
+            failed.append(flag)
+    if failed:
+        raise SystemExit("Release checks failed for " + ", ".join(failed))
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache-dir", type=Path, help="Also check offline dataset caches")
+    parser.add_argument("--release-checks", action="store_true",
+                        help="Also run both historical comparisons on the recorded project results")
+    args = parser.parse_args()
+    cache_dir = args.cache_dir.resolve() if args.cache_dir is not None else None
     os.chdir(ROOT)
     run(sys.executable, "-B", "-m", "pytest", "-q", "tests", "--tb=short", "-p", "no:cacheprovider")
     run(sys.executable, "-B", "datasets/evaluate.py")
@@ -75,6 +109,10 @@ def main():
     print(json.dumps(dict(python=sys.version.split()[0], platform=sys.platform,
                           findings=project(), editor_ms=measure(lambda: analyze(source), 21),
                           project_ms=measure(project, 9))))
+    if cache_dir is not None:
+        validate_cached(cache_dir)
+    if args.release_checks:
+        release_checks()
 
 
 if __name__ == "__main__":

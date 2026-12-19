@@ -9,7 +9,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from datasets.check_sdk import load
+from datasets.check_sdk import load, read_cache
 from datasets.independent import score
 from llm_sast.flow import ProjectFlow, Value
 from llm_sast.parser import parse_source
@@ -255,7 +255,7 @@ if __name__ == "__main__":
     cli.add_argument("--output", type=Path)
     cli.add_argument("--check", type=Path)
     args = cli.parse_args()
-    cache = json.loads(args.cache.read_text(encoding="utf8")) if args.cache else None
+    cache = read_cache(args.cache)
     result = evaluate(args.split, cache, seal_only=args.seal_only, audit=args.audit)
     for name, metrics in result.get("results", {}).items():
         print(name, {k: v for k, v in metrics.items() if k not in {"mismatches", "labels_sha256"}})

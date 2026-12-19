@@ -8,6 +8,8 @@ The current 2.0 draft has a release hold for higher direct-probe false-positive 
 
 Run `python -B datasets/compare.py --release` and `python -B datasets/compare.py --guard` after reproducing the [project evaluations](datasets/BLIND.md). The first rejects higher error counts. The second rejects any newly incorrect direct observation relative to 8fa2008. Both must pass, including when routine CI finds corroborating evidence at a caller. Keep the release in review until it is resolved. CI separately verifies that the recorded results are reproducible.
 
+With complete local fixture caches, `python -B tools/validate.py --cache-dir tmp --release-checks` runs the routine local checks, reproduces the datasets and reports failures from both historical project comparisons. Run the desktop integration and dependency audit separately. See [cache requirements](datasets/README.md#offline-verification).
+
 Keep the Python package and extension versions aligned. Run `python -B tools/validate.py`, `python -B datasets/check_sdk.py` and `python -B datasets/independent.py --check datasets/expected-v2.json`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Use the candidate branch artifact until its commit reaches main. Publishing requires a separate maintainer decision.
 
 ## 1. Check the package and account

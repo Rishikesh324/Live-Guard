@@ -10,7 +10,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from datasets.check_sdk import load
+from datasets.check_sdk import load, read_cache
 from llm_sast.detector import detect
 from llm_sast.flow import FIXED, ProjectFlow, Value
 from llm_sast.parser import parse_source
@@ -136,7 +136,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", type=Path, help="Fail on new disagreements or changed coverage")
     parser.add_argument("--output", type=Path, help="Save metrics and case IDs without source text")
     args = parser.parse_args()
-    report = evaluate(json.loads(args.cache.read_text(encoding="utf8")) if args.cache else None)
+    report = evaluate(read_cache(args.cache))
     for name, entry in report.items():
         print(name, {k: v for k, v in entry.items() if k != "mismatches"})
     if args.output:

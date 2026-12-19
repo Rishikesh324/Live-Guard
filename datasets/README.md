@@ -105,3 +105,18 @@ The [project confirmation report](confirmation-current.json) also removed one Co
 ### Branch isolation checks
 
 The local [scope controls](../tests/test_scopes.py) generate 108 small functions from two initial states, three possible actions on each branch, two placements for a nested callback and three possible final updates. The independent Boolean model checks both paths before and after the final update, giving 216 selected reads. No generated source is executed. These authored regression cases complement upstream results. The stress runner separately checks that 100 returned closures keep 50 input-bearing and 50 fixed calls distinct.
+
+### Offline verification
+
+From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups and the Pysa path review. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
+
+Each file below is a UTF-8 JSON object keyed by 40-character lowercase Git blob IDs. Values are the exact text of the upstream files including line endings. Caches are local inputs excluded from version control. Supply both the Python inputs and the graph or model labels when required.
+
+| Files | Contents |
+| --- | --- |
+| `sdk-cache.json` | SDK examples |
+| `independent-v2.json` | Independent control and prompt examples |
+| `external-initial.json`, `external-reserved.json`, `external-followup.json` | PyCG inputs and reference graphs, plus Joern assertions for the initial group |
+| `blind-baseline.json`, `blind-confirmation.json`, `blind-transfer.json` | Masked project inputs and paired Pysa snapshots |
+
+The loader rejects absent, oversized or malformed cache files, duplicate IDs, invalid entries and missing requested objects. Each cache is limited to 32 MiB and each requested blob to 256 KiB. Content IDs are checked before parsing source. A supplied cache never falls back to a network download. Running the individual dataset scripts without a cache retains their existing download behavior.
