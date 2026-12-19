@@ -43,7 +43,7 @@
   function render(data, source) {
     if (data.error) {
       results.textContent = data.error === 413 ? 'File exceeds 256 KB.' :
-        'Review unavailable. Open Start Live Guard.bat, then retry.'
+        'Review unavailable. Start the local service with python live_guard.py, then retry.'
       results.append(button('Retry', schedule))
       return
     }

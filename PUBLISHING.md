@@ -1,6 +1,6 @@
-# Publish Live Guard to the VS Code Marketplace
+# Releasing Live Guard
 
-Use the manual upload route for your first release. You need a Microsoft account, access to the publisher that will own the listing, and the tested VSIX file. You can upload the package in your browser without creating a personal access token.
+The GitHub release includes the verified VSIX and a SHA-256 checksum. Marketplace submission is a separate, manual step.
 
 ## Candidate verification
 
@@ -10,7 +10,18 @@ Run `python -B datasets/compare.py --release --guard --cache-dir tmp` to reprodu
 
 With complete local fixture caches, `python -B tools/validate.py --cache-dir tmp --release-checks` runs the routine local checks, reproduces the datasets, verifies installed dependencies, checks the reserved graphs and runs the combined project comparison. Omitting `--cache-dir` with `--release-checks` selects the repository's `tmp` directory. Missing cache entries fail validation. Run the desktop integration and dependency audit separately. See [cache requirements](datasets/README.md#offline-verification).
 
-Keep the Python package and extension versions aligned. Run `python -B tools/validate.py`, `python -B datasets/check_sdk.py` and `python -B datasets/independent.py --check datasets/expected-v2.json`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Use the candidate branch artifact until its commit reaches main. Publishing requires a separate maintainer decision.
+Keep the Python package and extension versions aligned. Run `python -B tools/validate.py`, `python -B datasets/check_sdk.py` and `python -B datasets/independent.py --check datasets/expected-v2.json`. Confirm all jobs in Verify Live Guard passed for the candidate commit, including the desktop integration test and dependency audit. Confirm the merged commit on `main` is green before creating a tag.
+
+## GitHub release
+
+1. Keep the extension and engine version in sync. Add `docs/releases/<version>.md` with installation steps, user-visible changes and limitations.
+2. Run `python -B vscode/build.py`, `python -B vscode/verify.py` and `python -B tools/release_assets.py v2.0.0`, substituting the target version. Check `dist/SHA256SUMS` against the tested VSIX.
+3. After the reviewed commit passes CI on `main`, tag its exact SHA with `v<version>`. Push just that tag. Never move a published tag.
+4. The tag workflow verifies all jobs, the reserved graph comparison, main-branch ancestry, package metadata and checksum. The publish job uploads `LiveGuard.vsix` and `SHA256SUMS` with the release notes. Verify the public download against the local checksum before announcing it.
+
+## VS Code Marketplace
+
+Only the publisher should perform the following steps. Use the manual upload route with an account authorized to manage the listing.
 
 ## 1. Check the package and account
 

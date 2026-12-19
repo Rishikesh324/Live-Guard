@@ -94,3 +94,29 @@ jobs:
           curl -fsSL --retry 3 'https://update.code.visualstudio.com/latest/linux-deb-x64/stable' -o "$RUNNER_TEMP/code.deb"
           sudo apt-get install -y "$RUNNER_TEMP/code.deb"
           LIVE_GUARD_CODE=/usr/share/code/code xvfb-run -a python vscode/verify.py
+  release:
+    name: Publish verified VSIX
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [scanner, independent, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify tag, main branch ancestry and checksum
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          python3 -B tools/release_assets.py "$GITHUB_REF_NAME" --output-dir "$RUNNER_TEMP"
+          sha256sum -c "$RUNNER_TEMP/SHA256SUMS"
+      - name: Publish release notes, installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" LiveGuard.vsix "$RUNNER_TEMP/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Live Guard $version for Python" \
+            --notes-file "docs/releases/$version.md"

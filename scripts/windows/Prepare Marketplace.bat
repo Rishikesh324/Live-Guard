@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.." || exit /b 1
 set "LIVE_GUARD_MARKETPLACE=1"
 python vscode\build.py
 if errorlevel 1 (
