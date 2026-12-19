@@ -1,0 +1,353 @@
+{
+  "pysa": {
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/binary_operators.py": "6b176e2378b8535412b18bbb8c34fff0a064a941",
+      "source/interprocedural_analyses/taint/test/integration/binary_operators.py.models": "5e929a7fde4e0db0082078b3d12e56a0fa0c87ad",
+      "source/interprocedural_analyses/taint/test/integration/callables.py": "5d82a9efb61919da95a2687ad1cc3237368f55e1",
+      "source/interprocedural_analyses/taint/test/integration/callables.py.models": "618ecfc2183952002422df61a2882df39966ddec",
+      "source/interprocedural_analyses/taint/test/integration/context_manager.py": "fd9a7a607d1b40242d9d3d65b8ea4ea847caccf1",
+      "source/interprocedural_analyses/taint/test/integration/context_manager.py.models": "d8bffa2725077a498af60498332896b3bb5dfa62",
+      "source/interprocedural_analyses/taint/test/integration/except_star.py": "cbf0a553399e8da51936a997696d78b8e6fe557e",
+      "source/interprocedural_analyses/taint/test/integration/except_star.py.models": "c780dac27b86c4042119765e31ad7059cd236106",
+      "source/interprocedural_analyses/taint/test/integration/functions_as_locals.py": "cdb931a752891fc8131c211772739f692f7399d7",
+      "source/interprocedural_analyses/taint/test/integration/functions_as_locals.py.models": "1849bb98b8ca04536089a9f6db7b961fca665a19",
+      "source/interprocedural_analyses/taint/test/integration/kwargs_and_args.py": "e6876aec6071c72e7c60757aa41a7e6d9a308837",
+      "source/interprocedural_analyses/taint/test/integration/kwargs_and_args.py.models": "7da280da5b6ab056b8f8401dd8860feb3ad8d543",
+      "source/interprocedural_analyses/taint/test/integration/match.py": "4695dc03a299ef48b39ac16028dd267ec5509d3b",
+      "source/interprocedural_analyses/taint/test/integration/match.py.models": "0cdd1c02eef361040ce872c6266a289605499b4b",
+      "source/interprocedural_analyses/taint/test/integration/multiline.py": "1271271e9bd3bd9b139dba24d30202a7b770b2b1",
+      "source/interprocedural_analyses/taint/test/integration/multiline.py.models": "e9d705d53debec9636b3d8ca9fcbacf9af81d603",
+      "source/interprocedural_analyses/taint/test/integration/nested_callables.py": "c68fa3933fd4fb1c24b14d52e8c8eb9118d640a3",
+      "source/interprocedural_analyses/taint/test/integration/nested_callables.py.models": "7ab1eb26727b95aeec12e690f0484da66bc4506b",
+      "source/interprocedural_analyses/taint/test/integration/starred.py": "1ba1f4541b4df5f79c88b084191685360af8be2b",
+      "source/interprocedural_analyses/taint/test/integration/starred.py.models": "09b9a0f65b56628036b3327b6120e417204e6243",
+      "source/interprocedural_analyses/taint/test/integration/static_methods.py": "2a5af7a3f155d3d287503ba229314929ba1d2f76",
+      "source/interprocedural_analyses/taint/test/integration/static_methods.py.models": "a53d7eaae5100d4e9e2b610468962214e013a553",
+      "source/interprocedural_analyses/taint/test/integration/supers.py": "147745a08a0b3f76066162f754a1cff4f40bf6ce",
+      "source/interprocedural_analyses/taint/test/integration/supers.py.models": "44d19e09e80c2ef527d9a5bb2c64796a97249715",
+      "source/interprocedural_analyses/taint/test/integration/walrus_operator.py": "9a27eefd4c256d0b2e57e015bb2b403f09bf2031",
+      "source/interprocedural_analyses/taint/test/integration/walrus_operator.py.models": "34f3c4b696807b7e4677436b95aa289c84fe0a4c"
+    }
+  },
+  "pycg": {
+    "repo": "vitsalis/PyCG",
+    "commit": "a159b6d8ee83542bef260c18472f47ff386268e4",
+    "prefix": "evaluation/micro-benchmark/snippets",
+    "cases": [
+      {
+        "group": "closures",
+        "name": "captured_parameter",
+        "source": "acc7e7dbc67683b377fff86b14ef29064a0c5dae",
+        "graph": "c639b8c113263e50ed2aee880dc73b85c9ae876d"
+      },
+      {
+        "group": "closures",
+        "name": "cell_rebound_after_definition",
+        "source": "3bdafb07ee0890a943b5fe04a70527582a8adde3",
+        "graph": "1f259b38b759342f3a74861e571d68be4c110540"
+      },
+      {
+        "group": "closures",
+        "name": "early_binding_default",
+        "source": "ff556d0965200ec505ef41f1aa1ee025f5de7839",
+        "graph": "d421a52bcc8c95f4bf0ff988a8e3002604a8d88d"
+      },
+      {
+        "group": "closures",
+        "name": "factory_choice",
+        "source": "fafd8716f6f8d4240a4553372648489885192f19",
+        "graph": "5a2a1946c51c69debecffb990eafcc0913d3f70e"
+      },
+      {
+        "group": "closures",
+        "name": "late_binding_loop",
+        "source": "0f2725d1ca7f020bc8adde9a0d061286661d463d",
+        "graph": "37c055aedf13a07f4818d1ac72e22883a1047ba1"
+      },
+      {
+        "group": "closures",
+        "name": "nested_wrappers",
+        "source": "cd2c4859026ceceb5d640ab12fcc0f89038605a3",
+        "graph": "7f027d3079c6dbac00bd0034a213ec97a5f78f7d"
+      },
+      {
+        "group": "closures",
+        "name": "nonlocal_state",
+        "source": "fb667ea03b9ff30de469761166846836ea593cbf",
+        "graph": "e5fa3f94770238a1674537bc27d535c6278b0a59"
+      },
+      {
+        "group": "closures",
+        "name": "separate_instances",
+        "source": "f503e9497dce50c433d6ff53b179a2193a8ac3bd",
+        "graph": "ad0c1399f7c3e4fa45cdbb5edf677a3c3e17addf"
+      },
+      {
+        "group": "closures",
+        "name": "two_level_capture",
+        "source": "6a989d3f9c12c57e1c06046c4a2242110b993f15",
+        "graph": "4e94d70d57b8c2992e0aa95f61aa8a0dd64b133a"
+      },
+      {
+        "group": "control_flow",
+        "name": "assert_message_not_evaluated",
+        "source": "b4d08b0676e3e923c7ceae68b176f024b7af3adc",
+        "graph": "4af135d0d53a4e1e2dc779a861b182d26ee4a4bc"
+      },
+      {
+        "group": "control_flow",
+        "name": "callable_guard",
+        "source": "79afc56c1cd0e511f796680e336ed0cf6960add1",
+        "graph": "309d87f6ca97072721ccc689854779923c5a34eb"
+      },
+      {
+        "group": "control_flow",
+        "name": "conditional_definition",
+        "source": "791323c11d0998fedb4f1b88f763a4acc4e31c62",
+        "graph": "8e06f1ef1fbb6ed9d014b17cf5db39d75fbe048d"
+      },
+      {
+        "group": "control_flow",
+        "name": "constant_condition",
+        "source": "32400406b45e5b01a105c707a01b57773b8e73fb",
+        "graph": "0568624e8d37de546cf5b2543c4bcf66481bf3af"
+      },
+      {
+        "group": "control_flow",
+        "name": "continue_skips",
+        "source": "e9a89b26dea29098b648f1029ba0c871b8384cdc",
+        "graph": "751a7e4c4b276cda0bf5728941ce1b7f9fcb3e2a"
+      },
+      {
+        "group": "control_flow",
+        "name": "early_return",
+        "source": "54938f5f9aa4d3bded704cb369ee190a97d5941c",
+        "graph": "04281791078a7f8dcd3cae97de41f89779890144"
+      },
+      {
+        "group": "control_flow",
+        "name": "finally_after_return",
+        "source": "fe11de302966b31c7e5b31646e5a1e238d61dff7",
+        "graph": "89bbccc75c4df126cc0593d45587d8aca84a9c97"
+      },
+      {
+        "group": "control_flow",
+        "name": "for_else_completes",
+        "source": "c3909ec9c7d99bab2b8fe4385f53d78a3455a22f",
+        "graph": "ea68f1cfa0e1cbbedb1e3b8dc99d5698d6afb239"
+      },
+      {
+        "group": "control_flow",
+        "name": "generator_body_not_run",
+        "source": "690ef85c480600aad046332c1ec323cc7456372d",
+        "graph": "e31d972883821ca9fc256e28c600234b255e39e2"
+      },
+      {
+        "group": "control_flow",
+        "name": "global_falls_back_to_builtin",
+        "source": "ea31027b86b949efb40180efa4ef8459c7e5aa0e",
+        "graph": "c19ddde65649872d84de9ff652cc9717990ecc97"
+      },
+      {
+        "group": "control_flow",
+        "name": "if_else_branch",
+        "source": "f84ab34de5c3f038483ae7efde1ea52758e05406",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "control_flow",
+        "name": "iscoroutine_guard",
+        "source": "87d701501f7b50a66fd4c2470f1a8b14a6f909f9",
+        "graph": "8c7bbcabb2dc02f2b0148e02b384af75711696b5"
+      },
+      {
+        "group": "control_flow",
+        "name": "isinstance_else_branch",
+        "source": "0852dc5d6f9dd254f6ce7bab1be245274516388e",
+        "graph": "c9d267783c79e65e542f4e951bfaa2c8792d9f9d"
+      },
+      {
+        "group": "control_flow",
+        "name": "isinstance_filters_values",
+        "source": "3d676b40b5183b48b48e9dc59e68219101dc5f5b",
+        "graph": "a9604af5d725fde351f871e344b35b17e7df9e8d"
+      },
+      {
+        "group": "control_flow",
+        "name": "isinstance_guard",
+        "source": "cec52627e07f55aa824f241205dc2dc1d0d3b2ca",
+        "graph": "605fb6c654b9096c65df4d6bbb4e3c890603908f"
+      },
+      {
+        "group": "control_flow",
+        "name": "lazy_generator_expression",
+        "source": "3791d073904835695f9cd898912e9fe820758ed8",
+        "graph": "1c88addc5e4596d80f83dbb79afdae765c24feff"
+      },
+      {
+        "group": "control_flow",
+        "name": "loop_rebinds_callee",
+        "source": "0f45793859bb2d4174eb8576809462f0a279562b",
+        "graph": "d9f43f31f9f49edb9ab3b36f4da525d5c664a8a6"
+      },
+      {
+        "group": "control_flow",
+        "name": "loop_variable_after_loop",
+        "source": "44fe566f66c9b806469bcc91e41d9eaaa4b6c483",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "control_flow",
+        "name": "match_case_not_taken",
+        "source": "3ff539c3aa6058b2bcdbb949cba8f9785aceeb03",
+        "graph": "0e7c7c76b9d0168775d77eef7c7b16379130d9d1"
+      },
+      {
+        "group": "control_flow",
+        "name": "reassigned_after_call",
+        "source": "5dac546cfe1bf754611c0a177b49be9f4d58ed1a",
+        "graph": "e0d82c2163e7f7888b0c3ebe602c9aa847018ca6"
+      },
+      {
+        "group": "control_flow",
+        "name": "reassigned_before_call",
+        "source": "558d3bff5b9abc774ef39091d069928483c7821a",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "control_flow",
+        "name": "short_circuit",
+        "source": "d30dfb01d8c3ed2d021fd44e160d19386164fe07",
+        "graph": "4cb09826d87d261471d177b925f847a1a02288dd"
+      },
+      {
+        "group": "control_flow",
+        "name": "try_except_path",
+        "source": "41e9ece49ba2a991e7296b9f3d1b887763829c45",
+        "graph": "f36a61d32048b938346aadeb8928ca3a0d8dfa4b"
+      },
+      {
+        "group": "control_flow",
+        "name": "try_no_exception",
+        "source": "cb3ef629f17e7bd9a4fa8883c746b9448aca6507",
+        "graph": "4916bbe42f773d23c9d35002cdcbbc0313583acf"
+      },
+      {
+        "group": "control_flow",
+        "name": "unbindable_call_ends_path",
+        "source": "15cecfff89baa8ec912c2f8473e73256b5220441",
+        "graph": "a6ae9730bb23f6551eb742995d4a27f0502fc185"
+      },
+      {
+        "group": "control_flow",
+        "name": "while_break_else",
+        "source": "6c293d9fd5b2ecf18134a745b2dcf4b6db5ea8e2",
+        "graph": "bb233d195ecf9cf54c2ead5463e5a08fe1cea935"
+      },
+      {
+        "group": "kwargs",
+        "name": "assigned_call",
+        "source": "5b5cd7b388eb96c0dfd5562ae697b18e8e7eb8a7",
+        "graph": "00396c7dfe6f05414311aab737363f9fad88dd5e"
+      },
+      {
+        "group": "kwargs",
+        "name": "call",
+        "source": "4d7bbd09124045eb2e9f624b72524f735fecd4b4",
+        "graph": "fb527b7f68f5e091378b67807d35c2dff3765cfc"
+      },
+      {
+        "group": "kwargs",
+        "name": "chained_call",
+        "source": "69d4f25b9a8589bd8644445b3bcdf9d117930181",
+        "graph": "d4921d2e7fdbe667cca9500d773727c127f0beb4"
+      },
+      {
+        "group": "kwargs",
+        "name": "dict_unpacking_call",
+        "source": "3688c5e188684b37ab040634d05720f8172d1059",
+        "graph": "219c6f4d0ea0180771714f373d3dd0b040826a95"
+      },
+      {
+        "group": "kwargs",
+        "name": "double_star_param",
+        "source": "b57b44697cc9e776a0680cb94be3ba3fc6a7385f",
+        "graph": "2715f377cddfa9355e743e7afdb0da44f4ab15a0"
+      },
+      {
+        "group": "kwargs",
+        "name": "forwarded_kwargs",
+        "source": "87992016c5eda0a60da81613aeff3dccd08bfd35",
+        "graph": "c03461b8421b9e766f48e8c766fb1b49011e3a09"
+      },
+      {
+        "group": "lambdas",
+        "name": "call",
+        "source": "555e1fdfe5249713874a136c071c6e7a9055f1de",
+        "graph": "e1833f7db7d93521e0a59902b27fc76b478274e0"
+      },
+      {
+        "group": "lambdas",
+        "name": "calls_parameter",
+        "source": "9c90d17d4301b94a05c7d0aee521f52a32ac2712",
+        "graph": "1aae59dde69b55cab3f8e26b2e74b7063f4383f7"
+      },
+      {
+        "group": "lambdas",
+        "name": "chained_calls",
+        "source": "7b5344b6917e1babc1bc5685e185a0c33d3442c3",
+        "graph": "e2d81a6aa133d46fb6f707c6088a42b5bb664aab"
+      },
+      {
+        "group": "lambdas",
+        "name": "default_is_lambda",
+        "source": "08152a848a3bf9af625543289f4b3c1952eebbdc",
+        "graph": "f18874bfcbbd645bc8711c0b484c790d24cc0df6"
+      },
+      {
+        "group": "lambdas",
+        "name": "default_parameter",
+        "source": "b352c6f818d3ec31ff1b69d013ec95ce74829ac6",
+        "graph": "e29fede1938e330862386a0a00a3e0e05907a868"
+      },
+      {
+        "group": "lambdas",
+        "name": "immediately_invoked",
+        "source": "17c8e572d032a7d3e9b7f397aa11687b3564b385",
+        "graph": "c879b136055005af812a2a3916dfc661ef99311e"
+      },
+      {
+        "group": "lambdas",
+        "name": "in_dict",
+        "source": "0a89ddffbf5fd2c371202869c678cf300fbe0afc",
+        "graph": "36af6532a357cc9fff152b452ac9c40cda14abbe"
+      },
+      {
+        "group": "lambdas",
+        "name": "parameter_call",
+        "source": "bcb81278ef6206cfe32bc3fdb5c3995e99367680",
+        "graph": "19086987b99d1450f9c937105a5f423c4bdc92dc"
+      },
+      {
+        "group": "lambdas",
+        "name": "return_call",
+        "source": "5d0fff6878359a946f980b83570a225f9c2deac9",
+        "graph": "139c0f81dcee133090ea7e4a8e5f9c766d9811c0"
+      },
+      {
+        "group": "lambdas",
+        "name": "returns_lambda",
+        "source": "b4f2ff5b4736065cf1d6cef20c1674391b40c97b",
+        "graph": "9bc4283f5e6263c434c6aacc0c4363b818d99b28"
+      },
+      {
+        "group": "lambdas",
+        "name": "same_line_numbering",
+        "source": "13d548ec22422a9822e3f2214b334f5dd73fad5c",
+        "graph": "36af6532a357cc9fff152b452ac9c40cda14abbe"
+      }
+    ]
+  }
+}

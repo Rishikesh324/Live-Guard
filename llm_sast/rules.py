@@ -25,6 +25,7 @@ from llm_sast.config import (
     SENSITIVE_VARIABLE_NAMES,
     UNSAFE_SYSTEM_PROMPT_KEYWORDS,
 )
+from llm_sast.control import repeated_call
 from llm_sast.flow import ProjectFlow
 from llm_sast.owasp import OWASPCategory
 from llm_sast.severity import SeverityLevel
@@ -102,7 +103,8 @@ class Rule(ABC):
 
 def _file_imports_llm(tree: ast.Module) -> bool:
     """Check whether an AST imports any known LLM provider module."""
-    for node in indexed_nodes(tree):
+    imports = getattr(tree, "_guard_imports", None)
+    for node in imports if imports is not None else indexed_nodes(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if any((alias.name == m or alias.name.startswith(m + ".")) for m in ALL_LLM_MODULES):
@@ -424,10 +426,19 @@ class MissingInputValidationRule(FlowRule):
     owasp_category = OWASPCategory.LLM01
 
     def check_flow(self, facts, filename):
-        return [self.traced(
-            filename, value.external, "External content reaches a request. Validation could not be confirmed.",
-            "Check length, data boundaries and permissions before sending this content.")
-            for value in facts.requests.values() if value.external and not value.trusted]
+        findings = []
+        for value in facts.requests.values():
+            if not value.external or value.trusted or value.screened:
+                continue
+            if value.indirect:
+                description = "Retrieved content reaches a model request."
+                advice = ("Check document access before retrieval. Keep returned text separate "
+                          "from instructions and authorize tool actions independently.")
+            else:
+                description = "External content reaches a request. Validation could not be confirmed."
+                advice = "Check length, data boundaries and permissions before sending this content."
+            findings.append(self.traced(filename, value.external, description, advice))
+        return findings
 
 
 class MissingOutputValidationRule(FlowRule):
@@ -751,7 +762,6 @@ class CostAbuseRule(Rule):
     Checks for:
     - Missing max_tokens parameter in API calls
     - LLM API calls inside unbounded loops (while True)
-    - Missing rate limiting around API calls
     """
 
     rule_id = "LLM-SEC-009"
@@ -812,32 +822,16 @@ class CostAbuseRule(Rule):
         filename: str,
         findings: List[Finding],
     ) -> None:
-        """Detect LLM API calls inside while-True or unbounded loops."""
+        """Report requests that can reach the same unconditional header again."""
         for node in indexed_nodes(tree):
-            is_unbounded = False
-            loop_line = 0
-
-            if isinstance(node, ast.While):
-                # while True: or while 1:
-                if isinstance(node.test, ast.Constant):
-                    if node.test.value in (True, 1):
-                        is_unbounded = True
-                        loop_line = node.lineno
-
-            if is_unbounded:
-                # Check if the loop body contains an LLM API call
-                for child in ast.walk(node):
-                    if isinstance(child, ast.Call) and _is_llm_api_call(child):
-                        findings.append(self._make_finding(
-                            filename, loop_line,
-                            "LLM API call inside an unbounded loop "
-                            "(while True). This could result in runaway "
-                            "costs if the loop does not terminate.",
-                            "Add explicit iteration limits, cost tracking, "
-                            "and circuit breakers around LLM API loops.",
-                            severity=SeverityLevel.HIGH,
-                        ))
-                        break
+            if (isinstance(node, ast.While) and isinstance(node.test, ast.Constant)
+                    and node.test.value in (True, 1) and repeated_call(node, is_request)):
+                findings.append(self._make_finding(
+                    filename, node.lineno,
+                    "A model request can repeat in an unbounded loop (while True).",
+                    "Limit iterations and total spending. Stop retries when the budget is exhausted.",
+                    severity=SeverityLevel.HIGH,
+                ))
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,32 @@
+{
+  "split": "transfer",
+  "manifest_sha256": "f7562c74ddbbddd55d5eeefc0e8243312af9cdf1ea35191248a02b44e2f51c42",
+  "predictions_sha256": "8f04b9310fa74c35bc8a54595ab958236cc24d343a12bd8b6f60bda30150260b",
+  "results": {
+    "meta/pyre-check": {
+      "projects": 6,
+      "files": 6,
+      "files_without_probes": 1,
+      "other_issue_positions": 26,
+      "tp": 6,
+      "fp": 3,
+      "fn": 6,
+      "tn": 17,
+      "labels_sha256": "7a7440a55bcc73dfe8d032a3b772b6c0c866def84c5b45dbb4a9711796f4fd3d",
+      "precision": 0.6667,
+      "recall": 0.5,
+      "f1": 0.5714,
+      "mismatches": {
+        "1b583801432213f2e5e7b598115bb2678a14230e4234f96b98e8df22c16af066": "fn",
+        "a6184a77d8488313ef9c856005db11a43e5ebb9ffbaf97789cde9f3d6882c2ed": "fn",
+        "33b5c2a04baf15ba0b0ed5236ff7d25c8fc2e3075ddf6bfa06e0b3dba9db9a32": "fp",
+        "e880a81c10369b3f8d1907d8ce4f027d4166c2b5e95381f13c091dd7f16fbec4": "fn",
+        "5c4e6dcaefea147f1c41cf069e870bcd1da01959dda6d6948102518edf9a5cdf": "fn",
+        "c1f0398a992c1ce5c203bc55c965e69875c274170577df73e48717294bfe0cf6": "fn",
+        "ceeaaeacd25f7e264d7047ffb85fa2d3fe11e09fe9bcd70b98fcd7b9b8ac367a": "fn",
+        "cf95a9e6e8332617106cc03cbf448de16ca3ee1e2403fa3b0c8fe7770ccc5506": "fp",
+        "47a45ac48380b294c584a499d996c325e77d3f38e408afd88ed322ec0cbb22c7": "fp"
+      }
+    }
+  }
+}

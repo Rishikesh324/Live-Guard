@@ -1,0 +1,30 @@
+{
+  "split": "followup",
+  "manifest_sha256": "d7add65e34d065dd18386c775981f853a27f3b39d37039f137a7c0005f7edacb",
+  "predictions_sha256": "762bd2633c00fc6688a7922a88cfdf14cbac597c0486117e548d60914b5ec3b0",
+  "results": {
+    "pycg": {
+      "files": 16,
+      "outside": 13,
+      "empty": 0,
+      "tp": 18,
+      "fp": 0,
+      "fn": 10,
+      "precision": 1.0,
+      "recall": 0.6429,
+      "labels_sha256": "6298da6da272ac1d6fe5b3eb369cfe87a4e17b9bca104ef509fc2a8f3a771029",
+      "mismatches": {
+        "0368b65fa310649737f64676d7ebf3a89edd351eca8ff822b3503904c3ea5e2b": "fn",
+        "220e784fa143bbcf26d1cc8006bbcdaebf2b9e98484e77af4e030a1377bd97b2": "fn",
+        "27896da9bb3fa206938cd95e1d8fe39821e30771bb899ca7187cba60de75a23c": "fn",
+        "2f0349043ff893e5234603675eb231f7779a2f16123b624dd43f7d5046de7e33": "fn",
+        "337f8ac8f43f1eee8d980ca3d4749f20cc92c373d650031293217d91553d3edb": "fn",
+        "68e519be67f0c23b67b8f1c670ffad3f6d64576247caf713524b1e00da5b1db7": "fn",
+        "8ad316d6d07a6ad77a93cc70bbe3841c30365524d5de4f0f608fec9003ccd438": "fn",
+        "9b358ad1367d2aa25623e5f3712589b3b55178b1444bd237bfc1a7dd41f634f7": "fn",
+        "a49545fd2c219a0575d5bf01540e1f26975f83aa8621b47b51cdc87a24679f82": "fn",
+        "ecf4becc7157eed45e8469c92a1f2e7c27bc115bfc2331f965e363256201ea60": "fn"
+      }
+    }
+  }
+}

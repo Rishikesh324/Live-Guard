@@ -67,3 +67,33 @@ def test_local_origin_and_no_cache():
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_rejected_posts_never_reach_analyzer(monkeypatch):
+    calls = []
+    monkeypatch.setattr("live_guard.analyze", calls.append)
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            cases = [(URL, [("Content-Length", "262145")], 413),
+                     (URL, [("Content-Length", "0")] * 2, 400),
+                     (URL, [("Transfer-Encoding", "chunked")], 400),
+                     (URL, [("Content-Length", "-1")], 400)]
+            cases.extend([("https://example.org", [("Content-Length", "4")], 403)] * 12)
+            for origin, headers, expected in cases:
+                conn = http.client.HTTPConnection(*server.server_address, timeout=3)
+                try:
+                    conn.putrequest("POST", "/check", skip_host=True)
+                    for name, value in [("Host", HOST), ("Origin", origin), ("X-Guard", "1"), *headers]:
+                        conn.putheader(name, value)
+                    conn.endheaders(b"pass")
+                    response = conn.getresponse()
+                    assert response.status == expected
+                    assert response.read()
+                finally:
+                    conn.close()
+        finally:
+            server.shutdown()
+            thread.join()
+    assert not calls

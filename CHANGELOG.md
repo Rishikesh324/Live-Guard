@@ -1,15 +1,23 @@
-# Live Guard changelog
+# Changelog
 
-## 1.6.0 candidate
+## [2.0.0](docs/releases/2.0.0.md)
 
-Measurements use Windows, CPython 3.14.10, one warm-up, medians of 21 in-process editor checks on openai_app.py and nine parse-and-detect passes on the five vulnerable fixtures. They exclude interpreter startup, rendering and the editor delay. Small timing differences may be noise. See [release gates](ROADMAP.md) for methodology. All rows passed local validation.
+### Added
 
-| Phase | Tests | Fixture alerts | Editor ms | Five files ms | Change |
-| --- | ---: | ---: | ---: | ---: | --- |
-| 1 | 245 | 41 | 1.98 | 13.49 | Recorded baseline and added repeatable package, security and quality checks. Six existing pairs cover just one rule each. |
-| 2 | 250 | 41 | 2.12 | 11.72 | Unified rule execution and incomplete-scan handling. Omitted raw source lines. |
-| 3 | 269 | 39 | 2.99 | 9.74 | Added branch, helper, module and output traces. Removed fixed interpolation and a duplicate injection warning. |
-| 4 | 278 | 39 | 1.74 | 10.00 | Added 192 rewrite checks, concurrent isolation tests and a pinned SDK dataset. Covered stream and raw-response calls. |
-| 5 | 286 | 39 | 1.47 | 8.27 | Reused AST indexes and bounded preview, analysis and editor concurrency costs. |
-| 6 | 291 | 39 | 0.92 | 7.25 | Added SARIF, atomic report writes, local charts, host and request controls and CI dependency checks. |
-| 7 | 296 | 39 | 1.00 | 8.50 | Built 1.6.0. Added typed key and Responses fixes, evidence labels, recovery checks and weekly CI. Windows desktop passed. |
+- Cross-function and cross-file traces for selected Python request flows, including callable objects, inherited methods and callbacks.
+- Tracking of mutable aliases, container updates, closures, exception values and context-manager cleanup.
+- Recognition of selected command-line, upload, retrieval, HTTP and database inputs.
+- Per-observation checks for issue placement, source-to-sink evidence and previously matched endpoints.
+
+### Changed
+
+- Separate trusted instructions from ordinary model input. Use validation evidence only on the relevant path.
+- Account for breaks, returns and cleanup before reporting repeated requests inside loops.
+- Report partial analysis when bounded control-flow or object tracking runs out of capacity.
+
+## 1.6.0
+
+- Unified the editor and project scanning paths. Added project reports in SARIF alongside HTML and JSON.
+- Added credential and token-limit fix previews, report privacy checks and desktop verification.
+
+See the [benchmark history](docs/benchmarks.md) for individual development checkpoints and measured limitations.

@@ -74,6 +74,7 @@ def parse_source(source: str, filename: str = "", *, limit: int = MAX_LIVE_BYTES
             stack.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
         # Immutable scan snapshots share one breadth-first index across rules.
         tree._guard_nodes = nodes
+        tree._guard_imports = tuple(n for n in nodes if isinstance(n, (ast.Import, ast.ImportFrom)))
         result.tree = tree
         result.source_lines = source.splitlines()
     except SyntaxError as exc:

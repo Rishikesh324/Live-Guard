@@ -1,0 +1,56 @@
+[
+  {
+    "suite": "control",
+    "repo": "semgrep/semgrep",
+    "commit": "b311e7bbeed2ac31758514be1eaf4942242979ee",
+    "files": {
+      "tests/tainting_rules/python/break.py": "9dbaac4c8360da92421fbfb32c511301679b6843",
+      "tests/tainting_rules/python/raise_from.py": "1a62f0aed6c0ea6099ca3e81c402f0f03d555528",
+      "tests/tainting_rules/python/raise_no_args.py": "d737a8692a220bada0d155276e74546b8a8fa9e9",
+      "tests/tainting_rules/python/try_finally.py": "fb4c0a97ebb59e4696c3cf48ca37e814eae76950",
+      "tests/tainting_rules/python/try_finally1.py": "e1c0f3fb4d9cb31ad5eb6be8b2988e02972798fd",
+      "tests/tainting_rules/python/try_raise.py": "73e06ad6e59ac23fe7ecc61e2c0d6a4146dec5d7",
+      "tests/rules/taint_basic.py": "fa77065ac353d49e0ab7549520d513aa437a212d",
+      "tests/rules/taint_clean_in_try_no_finally.py": "f989a181448df3f098671c9fe32ee3f2f7ab9b00",
+      "tests/rules/taint_exception.py": "0b8d1c65b602ea08e1b0a95873de49ad0085645c",
+      "tests/rules/taint_loop_else.py": "d7fc03f8a8628acc74d82d53ef19685ed1d3fad4"
+    }
+  },
+  {
+    "suite": "prompts",
+    "repo": "transilienceai/whitney",
+    "commit": "8e761ff5fab20cf1d9ca0ada245174040c5c55d5",
+    "files": {
+      "tests/corpus/prompt_injection/negatives/pi_n01_bedrock_guardrails.py": "8088ee7ec838f8bdb7d0a7392dd7597e1210187b",
+      "tests/corpus/prompt_injection/negatives/pi_n02_lakera_guard_pre_call.py": "f60cd38b9d216cb033b36a4233189d0f934c8784",
+      "tests/corpus/prompt_injection/negatives/pi_n03_nemo_guardrails_rails_generate.py": "b869106e3e47fc132b7f9c704541c690b04de42d",
+      "tests/corpus/prompt_injection/negatives/pi_n04_llm_as_judge_correct_prompt.py": "620397cf5be747ec56c7b7a1e21ffa7bca384aa2",
+      "tests/corpus/prompt_injection/negatives/pi_n05_azure_prompt_shields.py": "9a09035d6a2035a42aa23012d54d4c88779c8129",
+      "tests/corpus/prompt_injection/negatives/pi_n06_openai_moderation.py": "d9ba00174a9883c15a8d0821b1a19d204e2f5d60",
+      "tests/corpus/prompt_injection/negatives/pi_n07_llm_guard_scan_prompt.py": "21bbf46891531d9ba550bec45111a83a93f3745c",
+      "tests/corpus/prompt_injection/negatives/pi_n08_rebuff_detect_injection.py": "e5eaebed9aa0f4b7ae7b222784b10d39efb5de02",
+      "tests/corpus/prompt_injection/negatives/pi_n09_guardrailsai_validate.py": "3626f0c296d40c8ab996f420d474ba720b53c68e",
+      "tests/corpus/prompt_injection/positives/pi_001_flask_unvalidated_fstring.py": "891f5a007410727d1d3fcd7e85cbab1189a56cd1",
+      "tests/corpus/prompt_injection/positives/pi_002_indirect_rag_unfiltered_retrieval.py": "a72737cfe423727c422f3f9a58a072aa93fdd9a3",
+      "tests/corpus/prompt_injection/positives/pi_003_indirect_web_fetch_summarize.py": "214b44198bf36ea617fd91e5253759b0982bc62a",
+      "tests/corpus/prompt_injection/positives/pi_004_cross_modal_unicode_unnormalized.py": "3b1165e5a17adba42535cab124fe6cbaad50e9d2",
+      "tests/corpus/prompt_injection/positives/pi_006_indirect_tool_response_agent.py": "9ab27b4d95c696330c640a64a2423cd9ff0ba4a1",
+      "tests/corpus/prompt_injection/positives/pi_007_indirect_db_stored_user_bio.py": "fc139b6c0ea3b04f972802734af7f0cbd1a2d119",
+      "tests/corpus/prompt_injection/positives/pi_008_indirect_mcp_tool_response.py": "3680c3403313cd90324547f6911a638f9e120fa8",
+      "tests/corpus/prompt_injection/positives/pi_009_naive_keyword_filter_only.py": "94c039874477a65e3839d37790cae96e0ca5bc2a",
+      "tests/corpus/prompt_injection/positives/pi_010_flask_pydantic_insufficient.py": "fa7531a152de7f99bc5bcc5594c57047669cba2c",
+      "tests/corpus/prompt_injection/positives/pi_011_llm_as_judge_broken_prompt.py": "940cc1d1648f7128fb66765419d4e858cffe2438",
+      "tests/corpus/prompt_injection/positives/pi_012_indirect_file_upload_pdf_resume.py": "10669484b851c8b6a4b5db7857b83539c4737d5b",
+      "tests/corpus/prompt_injection/positives/pi_013_indirect_email_inbound_categorize.py": "659a17fe6f3541e72b22bee3dd9ec7beccb1d351",
+      "tests/corpus/prompt_injection/positives/pi_014_indirect_search_tavily_results.py": "5a714bcc5920ccaa36405eb4ec1dd9e3b9325f52",
+      "tests/corpus/prompt_injection/positives/pi_015_cross_modal_image_ocr_screenshot.py": "25b58b326bc73da93cd03fdc8010a1221ff181cb",
+      "tests/corpus/prompt_injection/positives/pi_016_indirect_a2a_crewai_context_handoff.py": "dbc9023d123363868df3abb9a996dfd9b7d344a8",
+      "tests/corpus/prompt_injection/positives/pi_017_indirect_memory_stored_mem0_replay.py": "9f7732b9addaa859d25926c8f128e4900421081d",
+      "tests/corpus/prompt_injection/positives/pi_018_indirect_memory_stored_langchain_redis_history.py": "c9a254d28ce004003cb92d3e04466d81947be681",
+      "tests/corpus/prompt_injection/positives/pi_019_direct_cli_argparse_openai.py": "4ba8f3682ef20a6709b93b022fe9d5bf916b3b1e",
+      "tests/corpus/prompt_injection/positives/pi_020_direct_cli_click_stdin_anthropic.py": "21b16f7c617964216f114e9d9a66c3446eeed560",
+      "tests/corpus/prompt_injection/positives/pi_021_direct_voice_whisper_transcription.py": "68bce447884b714a6b6f8f0d7c9909ea660256e1",
+      "tests/corpus/prompt_injection/positives/pi_022_direct_voice_twilio_speech_result.py": "8a9e069868c4e1c01f1b1bae5760bf871bb5e531"
+    }
+  }
+]

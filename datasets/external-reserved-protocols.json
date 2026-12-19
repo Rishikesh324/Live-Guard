@@ -1,0 +1,24 @@
+{
+  "split": "reserved",
+  "manifest_sha256": "e98a67f571d5c3e994a988b6ba3d4ca9003d06ac6b1cb65c819400ccb8150ab1",
+  "predictions_sha256": "68d7021c4f0f1e0d61ebfc4fb34aa5623d4ead9c02e17e999d4a69f78ee4edf1",
+  "results": {
+    "pycg": {
+      "files": 18,
+      "outside": 12,
+      "empty": 0,
+      "tp": 31,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.8857,
+      "labels_sha256": "61feb679e48f5e30382c14f62f315a8ff000c540af4eb6e04abe957d8755367b",
+      "mismatches": {
+        "433071b1eab077396655c489da4a393704aa802140d0fc234ce549de81b23360": "fn",
+        "6d7059edf01b4849fe9c8aadd20645d0d028889cefc081cd1a95ea0aa2741baa": "fn",
+        "dcdddd71d49ab9344dc87bc74096a3f8985cd8c45bccb072e983556777a3f032": "fn",
+        "ee9366d07b9ef702d49bfd44ad3c7eb2dbff611efd4b779394b21c6d7ca82620": "fn"
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "repo": "meta/pyre-check",
+  "sha": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+  "files": [
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/attributes.py.pysa",
+      "blob": "505173377c498d4a3c68b5aca7fc67592f537c39"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/builder_pattern.py.pysa",
+      "blob": "566200b58f0f972014bb50df07a0ae5b5e4c8a64"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/callable_classes.py.pysa",
+      "blob": "9e521b0f24a552bb5ce799b75cb422d92456c194"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/class_flows.py.pysa",
+      "blob": "73dfe2b489c84bdaf14d8aabab53c9458c6217b4"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/class_methods.py.pysa",
+      "blob": "07770ef29598c07f7b21c8523da8354e1c24d820"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/constructors.py.pysa",
+      "blob": "704df1e9859ea59e1aebf0cf94f7ef5a3ee9150c"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/dictionary.py.pysa",
+      "blob": "2809c0e8b885bb15cd90608a86edcf9163603cc9"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/lists.py.pysa",
+      "blob": "a5025fdb1ae82010ab6b97bd824dc75733726e30"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/named_tuples.py.pysa",
+      "blob": "0ea946443df1c3c7edad91b16a96efd513686295"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/overrides.py.pysa",
+      "blob": "5a50f9c175f6bd273a8e8dbd4bd1a6d011967d2a"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/properties.py.pysa",
+      "blob": "8c4da4090faf1d63b501445bc0323dc1ef0294ae"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/self.py.pysa",
+      "blob": "a739af1d55421c28265bcf8d9f6f0e688ea7bc29"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/side_effects.py.pysa",
+      "blob": "0a15feace25f79985d4fdb1ab39bd736cac46b3e"
+    },
+    {
+      "path": "source/interprocedural_analyses/taint/test/integration/typed_dict.py.pysa",
+      "blob": "fe03ecdd46e6fddd96953181d54a20fc5b49c7b0"
+    }
+  ]
+}

@@ -1,0 +1,423 @@
+{
+  "pysa": {
+    "repo": "meta/pyre-check",
+    "commit": "d5614e0a75f539443225fce3c3c55a77cfbfb72c",
+    "files": {
+      "source/interprocedural_analyses/taint/test/integration/any_index.py": "7f1473a4c20477dadcc1da89378c337a5a0273e7",
+      "source/interprocedural_analyses/taint/test/integration/any_index.py.models": "5b0c511c5972373445e7919329946ab4c8913318",
+      "source/interprocedural_analyses/taint/test/integration/colliding_class_names.py": "59c42195c965a5945950667a0a721b2608c13860",
+      "source/interprocedural_analyses/taint/test/integration/colliding_class_names.py.models": "b76b6072bb74ca975344f68c37075eac54ff101a",
+      "source/interprocedural_analyses/taint/test/integration/constant_fields.py": "7fdb81c26b40764255c8256bb0365e3e630f228e",
+      "source/interprocedural_analyses/taint/test/integration/constant_fields.py.models": "d3faea797ac29b10a3c8a0f43a1fcaf56b2f0ebb",
+      "source/interprocedural_analyses/taint/test/integration/first_index.py": "8a4a839fde864fddff548bc1e7ec11a3f29d5e98",
+      "source/interprocedural_analyses/taint/test/integration/first_index.py.models": "51459408f04fcdad99a0cf9509ef22b154b08a1d",
+      "source/interprocedural_analyses/taint/test/integration/format.py": "67fa46179c32107a0d925faac2cdc5f558c26097",
+      "source/interprocedural_analyses/taint/test/integration/format.py.models": "20709ca0df5c29e134890c2a8cb74cd36f8a2640",
+      "source/interprocedural_analyses/taint/test/integration/format_stringify_redefinition.py": "a9e956d1ff9afa41092859fe9497f653cffc5b0c",
+      "source/interprocedural_analyses/taint/test/integration/format_stringify_redefinition.py.models": "47505cda7ff6c878fcc409de0dca3843658b9ad6",
+      "source/interprocedural_analyses/taint/test/integration/function_class.py": "3dfdf4b21ce19075791ca1a165a4f5d609337ffd",
+      "source/interprocedural_analyses/taint/test/integration/function_class.py.models": "2476ea0b650984784290a238827eacbca7a66965",
+      "source/interprocedural_analyses/taint/test/integration/global.py": "8f9a76a0ea55da997984164ea8eb8cb51faff335",
+      "source/interprocedural_analyses/taint/test/integration/global.py.models": "a76ba73232e1b1d30f51ca5fc56e269a9765e28d",
+      "source/interprocedural_analyses/taint/test/integration/joined_tito.py": "8cd9f4a407b53df4a86fb3fb2de6a4729c89e8cc",
+      "source/interprocedural_analyses/taint/test/integration/joined_tito.py.models": "e8de3d59f4f5413f1ef1d0b6f4b9460c9b5fcb73",
+      "source/interprocedural_analyses/taint/test/integration/optionals.py": "7e64fcdcdc2e22543d3cb13776c32dabdf50124c",
+      "source/interprocedural_analyses/taint/test/integration/optionals.py.models": "16aaaf901c94ea5e4c1b03a2628f91659e583094",
+      "source/interprocedural_analyses/taint/test/integration/overloads.py": "0f583a225f7f9e793e6e4e4d4f8ee3bbc3987c30",
+      "source/interprocedural_analyses/taint/test/integration/overloads.py.models": "f9dc306319512f339bbe6e7b02671f84aa55477c",
+      "source/interprocedural_analyses/taint/test/integration/raise.py": "de7a3331592713bcfd1f69e4d6146c1637de2d48",
+      "source/interprocedural_analyses/taint/test/integration/raise.py.models": "625e895f1e170bf0a85cb79cd8e6fdaf9f0e58c8",
+      "source/interprocedural_analyses/taint/test/integration/source_sink_flow.py": "449d6ed87c85f240d383680b1d17281ee9c10bea",
+      "source/interprocedural_analyses/taint/test/integration/source_sink_flow.py.models": "6bd162aec8a078f9dfe494d5e888850a16bcb039",
+      "source/interprocedural_analyses/taint/test/integration/top_level.py": "4d24182e6bc1f103b488439b9121021c77a446b7",
+      "source/interprocedural_analyses/taint/test/integration/top_level.py.models": "b84c97fd4d05d088a06aa2e163b4ed725fde6c6f",
+      "source/interprocedural_analyses/taint/test/integration/unknown_callee.py": "7e0075d4e5c21f8ba229c8d6ee9c29366fb99b92",
+      "source/interprocedural_analyses/taint/test/integration/unknown_callee.py.models": "a10549cfb09c11d4b86d3a469a22ce376b56b8a1"
+    }
+  },
+  "pycg": {
+    "repo": "vitsalis/PyCG",
+    "commit": "a159b6d8ee83542bef260c18472f47ff386268e4",
+    "prefix": "evaluation/micro-benchmark/snippets",
+    "cases": [
+      {
+        "group": "comprehensions",
+        "name": "dict_comprehension",
+        "source": "77f690c0839bece8bc57473d2032093c1fad980e",
+        "graph": "29adf88bb3353ec6ab530e75b1336876546fb233"
+      },
+      {
+        "group": "comprehensions",
+        "name": "dict_comprehension_lookup",
+        "source": "b8b2eda5573d705d635ba2594563cb2e525d3c90",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "comprehensions",
+        "name": "filtered_functions",
+        "source": "5fc5067bad3a4ad4969a7118ce299ba0d373f5bb",
+        "graph": "751a7e4c4b276cda0bf5728941ce1b7f9fcb3e2a"
+      },
+      {
+        "group": "comprehensions",
+        "name": "generator_expression",
+        "source": "ea7fdeba9f399f57a2fe9b9ffae1bac801fbb61d",
+        "graph": "95c4d9951fc0d9327356e5bed92c697c0962f167"
+      },
+      {
+        "group": "comprehensions",
+        "name": "generator_expression_consumed_elsewhere",
+        "source": "7246e68add1c5219da6b381bf5ec27ce8bd9dbe5",
+        "graph": "84aa5599b820c0661a1c0a3ba8adb32a65175a58"
+      },
+      {
+        "group": "comprehensions",
+        "name": "generator_short_circuit",
+        "source": "d1f47efa140596ff7d50320f7c55ccedb21e1a98",
+        "graph": "7dc313518a79a595d48f3eee814db8aee1b875ae"
+      },
+      {
+        "group": "comprehensions",
+        "name": "in_class_body",
+        "source": "44cf3984b1b2f93c57272dfe575ebbb2eeaa4a9a",
+        "graph": "ea68f1cfa0e1cbbedb1e3b8dc99d5698d6afb239"
+      },
+      {
+        "group": "comprehensions",
+        "name": "iterable_calls",
+        "source": "02aa22d11ecc1bc29655c35ec2ff68b73e852fca",
+        "graph": "12f0db8e44db07a85b690241e37bba7e444423e7"
+      },
+      {
+        "group": "comprehensions",
+        "name": "lambda_in_generator_expression",
+        "source": "ea11afb84a2fd72f103623eaf98891dff0855457",
+        "graph": "6d7d1b24cb51ee80d4bcb351f4f137a3094f2f1c"
+      },
+      {
+        "group": "comprehensions",
+        "name": "lambda_late_binding",
+        "source": "8340387bd1b08d695085e0cf7d1586c439bf4a44",
+        "graph": "e29fede1938e330862386a0a00a3e0e05907a868"
+      },
+      {
+        "group": "comprehensions",
+        "name": "set_comprehension",
+        "source": "6fac4f478359a09e765441515779aa083b15b2a1",
+        "graph": "ea68f1cfa0e1cbbedb1e3b8dc99d5698d6afb239"
+      },
+      {
+        "group": "comprehensions",
+        "name": "variable_scope",
+        "source": "53e1c137984760ffead974e526c3cef87d8d8b6f",
+        "graph": "e0d82c2163e7f7888b0c3ebe602c9aa847018ca6"
+      },
+      {
+        "group": "comprehensions",
+        "name": "walrus",
+        "source": "7e0a6929057b390f6acc0d934cdb06722ec22d8b",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "context_managers",
+        "name": "class_based",
+        "source": "ba3fd03e82c4969221fb788135f838f8e68ce2b3",
+        "graph": "a4d87499d4198985caa3092ea647da5feb853cde"
+      },
+      {
+        "group": "context_managers",
+        "name": "closing",
+        "source": "37ae2d37ff3bc446792a5efa51e3470e7de1fb69",
+        "graph": "90193c37490be5c27adf58735f8731186c16dd92"
+      },
+      {
+        "group": "context_managers",
+        "name": "context_decorator",
+        "source": "188810e0acdda26c8b3dffa9dd016007c75170f4",
+        "graph": "0707bef2a67591a2d64e7116ae338cfc70be600c"
+      },
+      {
+        "group": "context_managers",
+        "name": "contextmanager_generator",
+        "source": "e42f66e644d7a0d18a39617e940225208492223b",
+        "graph": "e07734a96eb96ac3321d9785d5ca4345e0901497"
+      },
+      {
+        "group": "context_managers",
+        "name": "contextmanager_handles_exception",
+        "source": "c052fa94e0a6fb5d587d332aec24d0e2e6f27f63",
+        "graph": "0bf6c2516b2c7df0a2c052dbdd8f5f4727183b15"
+      },
+      {
+        "group": "context_managers",
+        "name": "enter_returns_other",
+        "source": "13dda58001152a35831e9f301c9750e22e88dea5",
+        "graph": "0e1c58a4e9470fe7d21b15913c510006c68253b4"
+      },
+      {
+        "group": "context_managers",
+        "name": "exit_stack_callbacks",
+        "source": "42bfdcdd10cc83a4280a31d3882839666368813d",
+        "graph": "dcded61da65872e497e87906bf69b2710a08c278"
+      },
+      {
+        "group": "context_managers",
+        "name": "exit_suppresses",
+        "source": "511fd7ebfcb684054ec9340637390a8f3f932e5f",
+        "graph": "42ebb2e70ae6676cbd6e95fc617b6348d7c9d5bf"
+      },
+      {
+        "group": "context_managers",
+        "name": "inherited_enter_exit",
+        "source": "43c43c5e20956dea02310cbe02a9e0d9ceca8c08",
+        "graph": "434a17374f7af5474a466de2e23889f75c35e21f"
+      },
+      {
+        "group": "context_managers",
+        "name": "multiple_items",
+        "source": "1338685a182a2c6a0543cb009ac36e91ddd1494e",
+        "graph": "49bacea8db9c17875857742a3d68218657b1743d"
+      },
+      {
+        "group": "context_managers",
+        "name": "nested_with",
+        "source": "ae5b8ec0a952c474b0819269b004406563a77c81",
+        "graph": "3a240fd0b944d2309562a5cf5a5c3bf703fbf897"
+      },
+      {
+        "group": "context_managers",
+        "name": "parenthesized_items",
+        "source": "4843010449f3f2085f3ba67a9e4d865cea3c8315",
+        "graph": "f14ee00f4cd8f74aaf0bab6d0d05d8f33931d749"
+      },
+      {
+        "group": "exceptions",
+        "name": "assert_message_not_evaluated",
+        "source": "54491295bf1b1e6cff47c70c777d6eebeff2949e",
+        "graph": "b1245e2e3db3c53ea1a0273985c8a68640f455d2"
+      },
+      {
+        "group": "exceptions",
+        "name": "assert_message_on_failure",
+        "source": "b4487393b16c01d621231d0e57cdd377821fa1a3",
+        "graph": "2c3c36dc0d8fd7701f2e91a61bbf7f115bc99f52"
+      },
+      {
+        "group": "exceptions",
+        "name": "custom_init_super",
+        "source": "b5cdae595590df8a7db842a497abcf8fe6a61d81",
+        "graph": "c94f92063ad954fa4cc877e39f1521252fcf2ff9"
+      },
+      {
+        "group": "exceptions",
+        "name": "custom_str",
+        "source": "a4b04b15b176744ac870998540eff3c147bb148d",
+        "graph": "f128da36b6c30ab162b006b8de25a8ca1ede1879"
+      },
+      {
+        "group": "exceptions",
+        "name": "except_star",
+        "source": "b062ec932f4ed68cb54604e2f87a0d07d98682a6",
+        "graph": "c1149c373a0368ba3660f384f63e2d295d67a66e"
+      },
+      {
+        "group": "exceptions",
+        "name": "exception_carries_callback",
+        "source": "c010c9ec111444ba0298750817954145b8a98622",
+        "graph": "694540b80cf1c0c9a3f5113c2fd8d40778fb1cfe"
+      },
+      {
+        "group": "exceptions",
+        "name": "finally_after_return",
+        "source": "25fdfcecb752c720cfbfe9546cbc9b8d41c5a533",
+        "graph": "b6003f30db1862ebae13d088b8d5271b1d91b6a2"
+      },
+      {
+        "group": "exceptions",
+        "name": "handler_by_class",
+        "source": "9253d61719aca8a055fdce0833852a86d90d782c",
+        "graph": "c2395920d79920e3831de6d581e43a2acaae97d5"
+      },
+      {
+        "group": "exceptions",
+        "name": "handler_calls_exception_method",
+        "source": "019a14abfe0d6039ae1f8583d61f9329081bbd9c",
+        "graph": "3c15d00520327477ab37b4f4b6b1d70c94b4998e"
+      },
+      {
+        "group": "exceptions",
+        "name": "inherited_init",
+        "source": "93e1391d20baed5a30b6093e090528fda4896571",
+        "graph": "f628426be220033fd5d20cfca7319dd653589135"
+      },
+      {
+        "group": "exceptions",
+        "name": "raise",
+        "source": "5e126263e8c6dcb875e73be4bf4dffd02b302c54",
+        "graph": "40d0d5206991b2d69dd7e5aafe838a116a9acedc"
+      },
+      {
+        "group": "exceptions",
+        "name": "raise_assigned",
+        "source": "e0eb036fbe9e52d32fb0787d8a904b9bebebc0a0",
+        "graph": "40d0d5206991b2d69dd7e5aafe838a116a9acedc"
+      },
+      {
+        "group": "exceptions",
+        "name": "raise_attr",
+        "source": "1c23feba0f3eb08f310cf9b7dfdd15c5aa33dfa6",
+        "graph": "3ef66185236506aaecf25a6a536fa66bae5608c5"
+      },
+      {
+        "group": "exceptions",
+        "name": "raise_from",
+        "source": "569209866f522f92e4a3affe6c993c5a0185bacf",
+        "graph": "f7ea96a7e09c7be91d31bab0ff867c959ea0039e"
+      },
+      {
+        "group": "exceptions",
+        "name": "raised_in_callee",
+        "source": "ce626faf472d07a1fe1a15edfde8cad033533103",
+        "graph": "aac4255b3d7b922b1f4b33b9aec4d877fb85c7e4"
+      },
+      {
+        "group": "exceptions",
+        "name": "reraise",
+        "source": "849035dc5a5343e410dac5a178c00fb29ab1456f",
+        "graph": "5ab57aa82789e5a9bd7558e82d543bc4c8942c63"
+      },
+      {
+        "group": "exceptions",
+        "name": "try_except_else_finally",
+        "source": "33f98f8834224071832de64866ac7d813983a827",
+        "graph": "702f7b2802f0dfdb1eb2d1364555ca9c2916e4ae"
+      },
+      {
+        "group": "match",
+        "name": "as_pattern",
+        "source": "46d8e16ca24ce3aa4a3f8bcf67714968b951bf6b",
+        "graph": "e0d82c2163e7f7888b0c3ebe602c9aa847018ca6"
+      },
+      {
+        "group": "match",
+        "name": "capture_pattern",
+        "source": "4c8467b14c0398fe8c68b387be5344af17d74575",
+        "graph": "884f485f6d1342adbc63921b3ca5f0018af6b6e2"
+      },
+      {
+        "group": "match",
+        "name": "class_pattern_match_args",
+        "source": "7c9a2764354e3d152f4932cae3b82e1c545743f8",
+        "graph": "f20719cbcda34ee741d35ce9c183a9e5ab46c85b"
+      },
+      {
+        "group": "match",
+        "name": "class_pattern_property",
+        "source": "0417b475930a8322e023f7d75abb4fd53fcad65b",
+        "graph": "99b681daf5a151baacfe3db541c9749eae7e8180"
+      },
+      {
+        "group": "match",
+        "name": "guard_call",
+        "source": "280b6af3ea7e855d33a07d4db7b0c80ed167362b",
+        "graph": "dd713acac08b7fd7a6c979deceea37a8d91cb52e"
+      },
+      {
+        "group": "match",
+        "name": "literal_pattern",
+        "source": "bc17f12ab8c3cc045e949558813cf568439e2c6f",
+        "graph": "b6dbb9b7c2e2ac1373304e27c6e3365b8266f9d3"
+      },
+      {
+        "group": "match",
+        "name": "mapping_custom",
+        "source": "905e3b9dd4b9f3f4ce9b0c0bf7c7b7f5ab9669e0",
+        "graph": "7ad6d15f03a3ab07c37ade60154513590b290af7"
+      },
+      {
+        "group": "match",
+        "name": "mapping_pattern",
+        "source": "7765f73cc2fbf45b16be5a6d58862d3fb8af12f0",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "match",
+        "name": "mapping_rest",
+        "source": "3272b1e65f4c1384760ed83cc08c41bb05c44f4c",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "match",
+        "name": "or_pattern",
+        "source": "13d2e7d1d36e26e929cacf6ffb0d950aa1e19491",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "match",
+        "name": "sequence_custom",
+        "source": "4a8e23fcd6231b10a580564b77f9cf24917831ec",
+        "graph": "0cb05084a3b879946916259f01ecaa561a844ca4"
+      },
+      {
+        "group": "match",
+        "name": "sequence_pattern",
+        "source": "742f379c3e55af3706b0773c983289e85e965c80",
+        "graph": "0568624e8d37de546cf5b2543c4bcf66481bf3af"
+      },
+      {
+        "group": "match",
+        "name": "string_not_sequence",
+        "source": "5213b101be021bf1e1c39e3bcde7c94ae0e377b7",
+        "graph": "b4b58bd5d38a8597e0c49c8de556201b20e9e449"
+      },
+      {
+        "group": "match",
+        "name": "value_pattern_eq",
+        "source": "adca807846dae15d686e90bc297dad504d5113d2",
+        "graph": "b733898c7f5f3c1cd0b73056b31dace642cbc84e"
+      },
+      {
+        "group": "tuples",
+        "name": "concatenation",
+        "source": "c07d90ac9280ecbb09f463189abc62a250177f85",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "tuples",
+        "name": "constructor",
+        "source": "878dd8fe239576e759729ab4d4c587d1ff89fd90",
+        "graph": "9d570a091899e5717cdcd4de5f76ddd5319589fc"
+      },
+      {
+        "group": "tuples",
+        "name": "index",
+        "source": "830467c3f15059b834abefdedb92bfa8b3381673",
+        "graph": "6365628e8d366820d6f6aa666939ee21bae28a78"
+      },
+      {
+        "group": "tuples",
+        "name": "nested_index",
+        "source": "4eb18947c09ccc90a41d795e423313e0067e8753",
+        "graph": "559b380a46810efb4c5f4c3fc97900990db826ea"
+      },
+      {
+        "group": "tuples",
+        "name": "returned_and_indexed",
+        "source": "991cd87608094c357f3736c94aa1e63612ad8bd2",
+        "graph": "ba1fdfc2f8d84a2f18a43022184f9949f208d04d"
+      },
+      {
+        "group": "tuples",
+        "name": "slice",
+        "source": "d93fe68fb8dfc38c8a00ca3412a542897840d61e",
+        "graph": "0568624e8d37de546cf5b2543c4bcf66481bf3af"
+      },
+      {
+        "group": "tuples",
+        "name": "unpack_in_for",
+        "source": "fec3364c4524c1a47e5c585bcc7ba63586ac05df",
+        "graph": "ea68f1cfa0e1cbbedb1e3b8dc99d5698d6afb239"
+      }
+    ]
+  }
+}

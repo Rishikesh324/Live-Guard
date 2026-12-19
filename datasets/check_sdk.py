@@ -2,8 +2,11 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,13 +17,55 @@ from llm_sast.parser import parse_source
 from llm_sast.rules import is_request
 
 
+MAX_CACHE_BYTES = 32 * 1024 * 1024
+MAX_BLOB_BYTES = 256 * 1024
+
+
+def read_cache(path):
+    """Only omission of the option permits a network fetch."""
+    if path is None:
+        return None
+
+    def unique(pairs):
+        result = dict(pairs)
+        if len(pairs) != len(result):
+            raise ValueError("Duplicate cache key")
+        return result
+
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_CACHE_BYTES + 1)
+    if len(raw) > MAX_CACHE_BYTES:
+        raise ValueError("Fixture cache is too large")
+    try:
+        data = json.loads(raw.decode("utf8"), object_pairs_hook=unique)
+    except (UnicodeError, ValueError, RecursionError):
+        raise ValueError("Malformed offline fixture cache") from None
+    if not isinstance(data, dict) or not data:
+        raise ValueError("Expected a nonempty offline fixture map")
+    if not all(re.fullmatch("[0-9a-f]{40}", key) and isinstance(text, str)
+               for key, text in data.items()):
+        raise ValueError("Invalid fixture key or value")
+    return data
+
+
 def load(case, cache):
     if cache is None:
         url = "https://raw.githubusercontent.com/{repo}/{sha}/{path}".format(**case)
-        with urlopen(url, timeout=20) as response:
-            raw = response.read(262145)
+        for attempt in range(3):
+            try:
+                with urlopen(url, timeout=20) as response:
+                    raw = response.read(MAX_BLOB_BYTES + 1)
+                break
+            except (URLError, TimeoutError) as exc:
+                if attempt == 2 or (isinstance(exc, HTTPError) and exc.code < 500 and exc.code != 429):
+                    raise
+                sleep(2 ** attempt)
     else:
+        if case["blob"] not in cache:
+            raise ValueError(f"Missing cached fixture for {case['path']}")
         raw = cache[case["blob"]].encode("utf8")
+    if len(raw) > MAX_BLOB_BYTES:
+        raise ValueError(f"Fixture exceeds byte limit for {case['path']}")
     # Compare with the upstream Git object before passing any text to the parser.
     digest = hashlib.sha1(b"blob %d\0" % len(raw) + raw, usedforsecurity=False)
     if digest.hexdigest() != case["blob"]:
@@ -57,6 +102,6 @@ if __name__ == "__main__":
     parser.add_argument("--cache", type=Path, help="Offline JSON map of Git blob ID to UTF-8 text")
     parser.add_argument("--group", choices=["development", "held-out", "all"], default="all")
     args = parser.parse_args()
-    cache = json.loads(args.cache.read_text(encoding="utf8")) if args.cache else None
+    cache = read_cache(args.cache)
     groups = ["development", "held-out"] if args.group == "all" else [args.group]
     sys.exit(0 if all([check(g, cache) for g in groups]) else 1)

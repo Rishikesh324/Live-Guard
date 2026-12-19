@@ -3,13 +3,14 @@
   "publisher": "nandipati-rishikesh-reddy",
   "displayName": "Live Guard for Python",
   "description": "Review Python integrations with OpenAI, Anthropic and Gemini. Trace prompt flows, inspect OWASP 2026 findings and export local project reports.",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "icon": "icon.png",
   "keywords": [
     "python",
     "security",
     "llm",
-    "langchain",
+    "gemini",
+    "anthropic",
     "openai",
     "static analysis"
   ],
@@ -137,6 +138,7 @@
       }
     }
   },
+  "homepage": "https://github.com/Rishikesh324/Live-Guard#readme",
   "repository": {
     "type": "git",
     "url": "https://github.com/Rishikesh324/Live-Guard.git"

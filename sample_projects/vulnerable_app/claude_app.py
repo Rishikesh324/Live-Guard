@@ -6,7 +6,7 @@ import anthropic
 import subprocess
 
 # VULN: Hardcoded API Key (LLM-SEC-001)
-client = anthropic.Anthropic(api_key="sk-ant-api03-abc123def456ghi789jkl012mno345pqr678stu901vwx234yz")
+client = anthropic.Anthropic(api_key="sk-ant-EXAMPLEONLYDONOTUSE0000000000000000")
 
 # VULN: Excessive Tool Permissions (LLM-SEC-007)
 tools = [
