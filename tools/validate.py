@@ -63,6 +63,7 @@ def validate_cached(directory):
     check("independent.py", "independent-v2.json", "--check", "datasets/expected-v2.json")
     check("fresh.py", "fresh.json", "--check", "datasets/fresh-loops.json")
     check("unseen.py", "unseen.json", "--check", "datasets/unseen-conditions.json")
+    check("unseen.py", "holdout.json", "--holdout", "--check", "datasets/holdout-candidate.json")
     for split, reference in (("initial", "current"), ("reserved", "reserved-scopes"),
                              ("followup", "followup-protocols")):
         check("external.py", f"external-{split}.json", split,

@@ -53,3 +53,20 @@ def test_no_label_read_before_both_predictions_are_frozen(monkeypatch):
     with pytest.raises(ValueError, match="changed before scoring"):
         unseen.evaluate({}, holdout=True, seal=load("-candidate-seal"))
     assert requested == [".py", "graph"]
+
+
+def test_first_paired_result_retains_every_match():
+    before, after = load("-before"), load("-candidate")
+    for stage, report in (("before", before), ("candidate", after)):
+        assert load(f"-{stage}-seal").items() <= report.items()
+        assert report["pysa"]["files"] == 15
+        assert {key: row["files"] for key, row in report["pycg"].items()} == unseen.HOLDOUT
+    unseen.verify(before, after)
+
+
+@pytest.mark.parametrize("kind", ["fp", "fn"])
+def test_new_mismatch_in_any_group_cannot_be_hidden_by_gains(kind):
+    report = load("-candidate")
+    report["pycg"]["context_managers"]["mismatches"]["new"] = kind
+    with pytest.raises(ValueError, match="individual"):
+        unseen.verify(load("-before"), report)

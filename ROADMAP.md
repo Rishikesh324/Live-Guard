@@ -323,3 +323,10 @@ All 1,176 tests, updated offline comparisons, privacy, packaging and dependency 
 [Reviewed call edges](datasets/README.md#branch-and-expression-regression) lost eleven extra reports while retaining every prior match. Open classes, alternative callable bindings and nonliteral while headers remain conservative. A prototype that pruned the first iteration of a general loop lost an earlier hit and was discarded.
 
 The isolated project environment passed all 1,200 tests, cached comparisons, package, privacy and dependency metadata checks. Medians were 22.46 ms for 100 loops and 22.96 ms for 100 five-trip loops. The two historical release comparisons are still blocked. The next comparison freezes the starting and updated engine on new projects before scoring.
+
+
+## 2.0 milestone 43 - independent paired control-flow validation
+
+[First results](datasets/README.md#first-control-flow-holdout-results) on 63 single-file PyCG projects raised matched named edges from 89 to 112 of 140 with ten remaining extra edges. The 15 Pysa modules had 12 of 14 issue locations matched with three extras in both versions. The gains were concentrated in context protocols and literal matching. These are new projects in known upstream benchmark families.
+
+All 1,210 tests, offline comparisons, package, privacy and dependency metadata checks passed. The package is unchanged since milestone 42. The 100-loop median was 21.34 ms. Raw Pysa release holds remain. Review standard-library context adapters and cleanup scheduling while keeping the first-run comparisons immutable.

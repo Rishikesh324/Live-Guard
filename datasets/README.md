@@ -116,6 +116,7 @@ Each file below is a UTF-8 JSON object keyed by 40-character lowercase Git blob 
 | --- | --- |
 | `sdk-cache.json` | SDK examples |
 | `pysa-inputs.json` | Fourteen declarative model inputs for the [constructor comparison](BLIND.md#constructor-policy-sensitivity) |
+| `holdout.json` | Source and expected-result objects for the [78-project manifest](holdout.json) |
 | `unseen.json` | Python sources, Pysa snapshots and PyCG call graphs from the [sealed manifest](unseen.json) |
 | `fresh.json` | All 62 Python sources and 56 DataFlowBench case files from [the fresh manifest](fresh.json) |
 | `independent-v2.json` | Independent control and prompt examples |
@@ -275,3 +276,21 @@ The [control-flow reference](unseen-conditions.json) retains all 85 previously m
 The [78-project manifest](holdout.json) uses previously unused projects from the pinned Pysa and PyCG suites. Selection used names, file sizes and public index metadata. It includes 15 Pysa modules without sibling policy files and all 63 single-file PyCG projects across context managers, exceptions, comprehensions, structural matching and tuples. The loader checks disjointness against the earlier split and graph inventories, including the original 65-project suite. This is transfer within two known benchmark families.
 
 The [before seal](holdout-before-seal.json) uses the engine archived from 0e45e49. The [candidate seal](holdout-candidate-seal.json) uses e9d84dd. Both engines ran on the same 78 sources through the same adapter before expected results were fetched. Both completed all projects. The first pass is `python -B datasets/unseen.py --holdout --cache tmp/holdout-sources.json --seal-only --output tmp/candidate.json`. The cache contains inert text keyed by verified Git object ID. The runner never imports a sample.
+
+
+### First control-flow holdout results
+
+Commit 519b0ed recorded both sets of predictions before fetching the reference files. The [starting report](holdout-before.json) and [candidate report](holdout-candidate.json) share the same manifest and expected positions. Every matched observation was retained. The comparison uses the same scoring code for both versions. Independent labels here mean third-party synthetic test expectations, with no end-user code or production vulnerability estimates.
+
+| Scope | Projects | Before matched / extra / missed | Candidate matched / extra / missed |
+| --- | ---: | ---: | ---: |
+| PyCG context managers | 12 | 13 / 1 / 33 | 36 / 0 / 10 |
+| PyCG exceptions | 17 | 32 / 4 / 7 | 32 / 4 / 7 |
+| PyCG matching | 14 | 16 / 4 / 10 | 16 / 2 / 10 |
+| PyCG comprehensions | 13 | 19 / 3 / 1 | 19 / 3 / 1 |
+| PyCG tuples | 7 | 9 / 1 / 0 | 9 / 1 / 0 |
+| Pysa exact issue positions | 15 | 12 / 3 / 2 | 12 / 3 / 2 |
+
+PyCG named local edges improved from 89 to 112 of 140. Extra edges fell from 13 to 10. These totals exclude 38 out-of-scope edges. Two projects without eligible expected edges remain in the denominator for extra calls. Pysa direct arguments stayed at 9 TP, 6 FP, 1 FN and 24 TN. All three proposed Pysa caller paths matched the upstream source, caller and sink. Do not combine argument, issue and call-edge counts.
+
+Reproduce the candidate at 519b0ed with `python -B datasets/unseen.py --holdout --cache tmp/holdout.json --seal datasets/holdout-candidate-seal.json --check datasets/holdout-candidate.json`. The first-run cache comprises 78 source objects and 78 label files, with duplicate graph objects stored once. The original engine can be imported from a local Git archive of the 0e45e49 `llm_sast` directory with the same harness. The new cases have now been reviewed.

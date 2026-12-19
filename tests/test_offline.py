@@ -57,13 +57,13 @@ def test_combined_command_always_provides_cache_paths(monkeypatch, tmp_path):
     commands = []
     monkeypatch.setattr(validate, "run", lambda *args: commands.append(args))
     validate.validate_cached(tmp_path)
-    assert len(commands) == 14
+    assert len(commands) == 15
     for command in commands:
         grouped = {"datasets/pysa_review.py", "datasets/reconcile.py", "datasets/contracts.py", "datasets/locations.py"}
         option = "--cache-dir" if command[2] in grouped else "--cache"
         directory = command[command.index(option) + 1]
         assert (directory if option == "--cache-dir" else directory.parent) == tmp_path
-    assert len({cmd[cmd.index("--check") + 1] for cmd in commands if "--check" in cmd}) == 12
+    assert len({cmd[cmd.index("--check") + 1] for cmd in commands if "--check" in cmd}) == 13
 
 
 def test_historical_comparisons_report_both_failures(monkeypatch):
