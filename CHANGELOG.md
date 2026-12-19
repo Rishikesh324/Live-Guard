@@ -29,6 +29,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 21 | 704 | 39 | 1.27 | 11.81 | Model ordinary dictionary unions and restore precision on the reviewed graph cases. |
 | 22 | 724 | 39 | 1.24 | 8.76 | Reject demonstrably incompatible callback alternatives and retain conservative behavior for unknown signatures. |
 | 23 | 725 | 39 | 1.04 | 8.04 | Confirm additional call graphs and preserve the separate inspected case in the audit. |
+| 24 | 766 | 39 | 1.01 | 7.43 | Follow implicit calls for text conversion, iteration, comparisons, membership and dictionary keys. |
 
 ## 1.6.0 candidate
 

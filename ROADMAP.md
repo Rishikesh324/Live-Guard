@@ -193,3 +193,9 @@ All 724 tests passed, including true recursion and incompatible alternatives. Se
 [Results and timing](datasets/README.md#additional-results) for the frozen candidate b5ee625 show 16/26 matches on 15 uninspected cases, up from 6/26. The inspected program improved from 1/2 to 2/2. Neither engine added extra edges. Both prediction hashes matched. The ten misses were in the operator group. Treat these cases as regression data going forward.
 
 The 725 tests, privacy and package checks, 9 SDK samples, 76 earlier labels, 563 project observations and three external graph groups passed routine local checks. Historical Pysa release checks still block release. Medians were 18.86 ms for 100 loops, 1.81 ms for 100 aliased fields, 12.04 ms for 100 polymorphic calls and 9.85 ms for 500 pre-parsed modules.
+
+## 2.0 milestone 24 - Python protocol calls
+
+The analyzer now follows selected type-level operations without using instance-level shadows. It separates the conversion result from stored data, preserves optional comparison effects and follows iterators through unpacking, list expansion and comprehensions. Generator values are merged. Exact suspension order, native hooks and precise hash collisions remain outside the model.
+
+[Reviewed graph results](datasets/README.md#implicit-method-regression-checks) improved to 31/35 and 28/28 with zero extra edges. The four remaining misses involve nested functions and bases chosen by function calls. All 766 tests, privacy and packaging, Windows desktop verification and the previous datasets passed routine checks. Both Pysa release holds remain. Medians were 17.22 ms for 100 loops, 1.76 ms for 100 aliased fields, 11.32 ms for 100 polymorphic calls and 9.53 ms for 500 pre-parsed modules. VSIX SHA-256 is `6d7616f86443e581a8bd3f46f88994c5dc2cc37cd2bc24b39ce4876f90460181`.

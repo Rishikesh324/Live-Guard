@@ -89,3 +89,9 @@ No earlier match was lost. The 10 remaining misses were in the operator group. R
 ### Timing comparison
 
 On the same Windows CPython 3.14.10 installation, six paired runs alternated the order of 2ae46a2 and b5ee625. Each fresh process warmed up once and used 21 editor and nine five-file project samples from the validation fixture. The median of run medians increased from 1.156 to 1.288 ms for editor analysis and from 8.390 to 8.846 ms for project scanning. Both engines produced 39 project findings. These local timings exclude editor startup and vary with host load.
+
+### Implicit method regression checks
+
+After reviewing the first runs, implicit method analysis recovered the two dictionary key edges in the [reserved programs](external-reserved-protocols.json) and the ten remaining edges in the [operator and list programs](external-followup-protocols.json). The reruns matched 31/35 and 28/28 local edges with no extras. Reproduce these with `python -B datasets/external.py reserved --check datasets/external-reserved-protocols.json` and `python -B datasets/external.py followup --check datasets/external-followup-protocols.json`. The earlier results remain available for comparison. These are now development checks.
+
+The model distinguishes actual return values from receiver fields and follows selected implicit calls without executing scanned code. Possible equality comparisons preserve the path where no comparison occurred. Generator yields are merged, so this does not model suspension order, infinite iterators, exact numbers of equality probes, arbitrary descriptors or custom native behavior.

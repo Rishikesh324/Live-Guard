@@ -345,7 +345,31 @@ class Heap:
     def mapping_iterable(value):
         return value.namespace or any(r.kind == "dict" or r.kind in VIEWS for r in value.refs)
 
+    def expanded_sequence(self, path, node, env):
+        items = []
+        exact = True
+        for part in node.elts:
+            if isinstance(part, ast.Starred):
+                source = self.expr(path, part.value, env)
+                state = self.sequence_snapshot(env, source, part)
+                if state.length is None:
+                    exact = False
+                    items.append(state.read(ANY))
+                else:
+                    self.charge(state.length)
+                    items.extend(state.read(i) for i in range(state.length))
+            else:
+                items.append(self.expr(path, part, env).at(path, node.lineno))
+            if len(items) > MAX_FIELDS:
+                raise LimitReached
+        if exact:
+            return self.allocate(env, node, "list", dict(enumerate(items)), length=len(items))
+        return self.allocate(env, node, "list", {ANY: join(items)})
+
     def sequence_snapshot(self, env, source, node):
+        iterator = self.protocol(env, source, node, ("__iter__",))
+        if iterator is not None:
+            source = iterator
         if self.mapping_iterable(source):
             return State({ANY: self.iteration(env, source, node)})
         return self.snapshot(env, source)
@@ -353,6 +377,14 @@ class Heap:
     def iteration(self, env, iterable, node):
         if not iterable.refs:
             return iterable
+        iterator = self.protocol(env, iterable, node, ("__iter__",))
+        if iterator is not None:
+            item = self.protocol(env, iterator, node, ("__next__",))
+            if item is not None:
+                return item
+            if not iterator.refs:
+                return iterator
+            iterable = iterator
         elements = []
         for ref in iterable.refs:
             if iterable.namespace:
@@ -413,6 +445,9 @@ class Heap:
         return [state.read(i) for i in range(state.length)]
 
     def unpack(self, env, target, value):
+        iterator = self.protocol(env, value, target, ("__iter__",))
+        if iterator is not None:
+            value = iterator
         size = len(target.elts)
         self.charge(size)
         if not value.refs or not all(r.kind in {"list", "record"} for r in value.refs):
@@ -479,6 +514,7 @@ class Heap:
         indexed = bool(args) and method in {"__getitem__", "__delitem__", "__setitem__"}
         if indexed or method == "pop" or (kinds == {"dict"} and method in {"get", "setdefault"}):
             offset = args[0] if args else FIXED
+            self.mapping_access(env, receiver, offset, node)
             key = key_of(node.args[0]) if args else -1
 
             def apply(local, index):
@@ -498,6 +534,8 @@ class Heap:
                 return result
 
             return self.selected(env, key, offset, apply)
+        if kinds == {"list"} and method in {"count", "index", "remove"} and args:
+            self.search_sequence(env, receiver, args[0], node)
         if kinds == {"list"} and method in {"reverse", "sort", "remove"}:
             self.sequence_edit(env, receiver, method)
             return FIXED

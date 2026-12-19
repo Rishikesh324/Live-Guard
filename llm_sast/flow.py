@@ -9,6 +9,7 @@ from llm_sast.config import DANGEROUS_SINKS
 from llm_sast.origins import SOURCES, adapter, canonical, mapping_parameter
 from llm_sast.values import FIXED, UNKNOWN, Trace, Value, join, literal_string, sum_value
 from llm_sast.dispatch import Dispatch
+from llm_sast.protocols import Protocols
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
 from llm_sast.validation import paired_result, passing_verdict
 from llm_sast.utils import get_attribute_chain, get_string_value
@@ -53,7 +54,7 @@ def sink_for(name):
     return None
 
 
-class ProjectFlow(Heap, Dispatch):
+class ProjectFlow(Heap, Dispatch, Protocols):
     """Resolve unambiguous local imports solely within the supplied snapshots."""
 
     def __init__(self, files, matches):
@@ -175,6 +176,9 @@ class ProjectFlow(Heap, Dispatch):
             returns = []
             if self.block(path, function.body, local, returns):
                 returns.append(FIXED)
+            if "$yield" in local:
+                stream = self.allocate(local, function, "list", {ANY: local["$yield"]})
+                returns = [stream]
             if caller is not None:
                 self.charge(len(local))
                 caller.update((k, v) for k, v in local.items() if isinstance(k, Site))
@@ -394,6 +398,7 @@ class ProjectFlow(Heap, Dispatch):
                         offset = self.expr(path, item.slice, env)
                         if self.index_call(env, owner, "__delitem__", item, [offset]) is not None:
                             continue
+                        self.mapping_access(env, owner, offset, item)
                         if (isinstance(item.slice, ast.Slice) and owner.refs
                                 and all(r.kind == "list" for r in owner.refs)):
                             self.sequence_edit(env, owner, "delete", literal_slice(item.slice))
@@ -423,6 +428,7 @@ class ProjectFlow(Heap, Dispatch):
         result = self.index_call(env, owner, "__getitem__", node, [offset])
         if result is not None:
             return result
+        self.mapping_access(env, owner, offset, node)
         if owner.exact_names:
             index = literal_slice(node.slice) if isinstance(node.slice, ast.Slice) else key_of(node.slice)
             if isinstance(index, slice) or (isinstance(index, int) and
@@ -452,6 +458,7 @@ class ProjectFlow(Heap, Dispatch):
                 offset = location[1] if location else self.expr(path, target.slice, env)
                 if self.index_call(env, owner, "__setitem__", target, [offset, value]) is not None:
                     return
+                self.mapping_access(env, owner, offset, target)
             if owner.refs:
                 if isinstance(target, ast.Attribute) and self.descriptor_write(env, owner, key, target, value):
                     return
@@ -501,15 +508,28 @@ class ProjectFlow(Heap, Dispatch):
                     return self.class_value(symbol, env)
                 return Value(fixed=True, targets=((*symbol, None),))
             return UNKNOWN
+        if isinstance(node, ast.Compare):
+            return self.comparison(path, node, env)
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            value = self.expr(path, node.value, env)
+            if isinstance(node, ast.YieldFrom):
+                value = self.iteration(env, value, node)
+            env["$yield"] = join((env["$yield"], value)) if "$yield" in env else value
+            return UNKNOWN
         if isinstance(node, ast.JoinedStr):
             # Only simple string substitutions have exact names. Format specs
             # and conversions still evaluate their inputs and propagate evidence.
             result = literal_string("")
             for part in node.values:
-                if (isinstance(part, ast.FormattedValue) and part.conversion in {-1, 115}
-                        and part.format_spec is None):
-                    part = part.value
-                value = self.contents(env, self.expr(path, part, env))
+                if isinstance(part, ast.FormattedValue):
+                    raw = self.expr(path, part.value, env)
+                    spec = self.expr(path, part.format_spec, env) if part.format_spec else None
+                    value = self.render(env, part, raw, part.conversion, spec)
+                    if value is None:
+                        value = raw if part.conversion in {-1, 115} else raw.without_names()
+                else:
+                    value = self.expr(path, part, env)
+                value = self.contents(env, value)
                 result = sum_value(result, value)
             return result
         if isinstance(node, ast.NamedExpr):
@@ -545,6 +565,8 @@ class ProjectFlow(Heap, Dispatch):
                 return sum_value(left, right)
             return join((left, right)).without_names()
         if isinstance(node, (ast.List, ast.Tuple)):
+            if any(isinstance(n, ast.Starred) for n in node.elts):
+                return self.expanded_sequence(path, node, env)
             items = [self.expr(path, n, env).at(path, node.lineno) for n in node.elts]
             if any(item.proof == ("prompt_scanner",) for item in items):
                 return replace(join(items), proof=("scanners",))
@@ -604,6 +626,10 @@ class ProjectFlow(Heap, Dispatch):
                 key = key_of(k)
                 key_data = self.expr(path, k, env) if k is not None else FIXED
                 value = self.expr(path, v, env).at(path, node.lineno)
+                if key_data.refs:
+                    self.protocol(env, key_data, node, ("__hash__",))
+                    if state.key_data.refs:
+                        self.compare_elements(env, state.key_data, key_data, node)
                 if key is ANY:
                     state = self.overlay(state, State(fields))
                     fields = {}
@@ -676,6 +702,13 @@ class ProjectFlow(Heap, Dispatch):
         implicit = argv is None or (isinstance(argv, ast.Constant) and argv.value is None)
         if qualified == "type" and len(args) == 1 and not keywords and name not in env:
             return self.runtime_type(env, args[0])
+        if (len(args) == 1 and not keywords and args[0].refs and name not in self.shadowed[path]
+                and not isinstance(node.args[0], ast.Starred)):
+            converted = self.conversion(env, qualified, node, args[0])
+            if converted is not None:
+                return converted.at(path, line)
+        if qualified == "format" and len(args) == 2 and args[0].refs and not keywords:
+            return self.render(env, node, args[0], spec=args[1])
         if qualified == "collections.namedtuple" and len(node.args) >= 2:
             fields = node.args[1]
             names = ()
@@ -724,7 +757,8 @@ class ProjectFlow(Heap, Dispatch):
             base = self.mapping_state(env, node.args[0], args[0]) if args else State({})
             named = State({ANY if k is None else k: v.at(path, line) for k, v in keywords.items()})
             return self.allocate(env, node, "dict", self.overlay(base, named))
-        if qualified == "iter" and len(args) == 1 and self.mapping_iterable(args[0]):
+        if qualified == "iter" and len(args) == 1 and (self.mapping_iterable(args[0]) or (
+                args[0].refs and all(r.kind == "list" for r in args[0].refs))):
             return args[0]
         if qualified == "next" and args and self.mapping_iterable(args[0]):
             return join((self.iteration(env, args[0], node), *args[1:]))

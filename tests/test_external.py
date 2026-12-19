@@ -68,6 +68,7 @@ def test_external_projects_are_fresh_and_pinned():
     assert {c["group"] for c in cases if c["split"] == "initial"} == {"classes", "dynamic"}
     assert {c["group"] for c in cases if c["split"] == "reserved"} == {"mro", "dicts"}
 
+
 def test_development_reference_preserves_every_prior_success():
     def report(name):
         return json.loads((external.HERE / name).read_text(encoding="utf8"))
@@ -76,6 +77,7 @@ def test_development_reference_preserves_every_prior_success():
     external.verify(report("external-initial.json"), reference)
     assert reference["manifest_sha256"] == external.digest(report("external.json"))
     assert all(row["mismatches"] == {} for row in reference["results"].values())
+
 
 def test_reserved_evaluation_matches_prelabel_fingerprints():
     def read(name):
@@ -108,6 +110,7 @@ def test_additional_graph_selection_is_disjoint():
     for group in ("operators", "lists"):
         assert sum(case["group"] == group and case["split"] == "followup" for case in cases) == 8
 
+
 def test_corrected_unions_match_both_reserved_references():
     def report(name):
         return json.loads((external.HERE / name).read_text(encoding="utf8"))
@@ -116,6 +119,7 @@ def test_corrected_unions_match_both_reserved_references():
     for name in ("external-reserved-before.json", "external-reserved.json"):
         external.verify(report(name), fixed)
     assert fixed["results"]["pycg"]["fp"] == 0
+
 
 def test_additional_predictions_match_prelabel_fingerprints():
     def read(name):
@@ -137,3 +141,14 @@ def test_additional_predictions_match_prelabel_fingerprints():
         assert row["fp"] == 0 and row["tp"] + row["fn"] == 28
         assert len(reviewed_edges - row["mismatches"].keys()) == reviewed
         assert row["tp"] - reviewed == matches
+
+@pytest.mark.parametrize("split, matches", [("reserved", 31), ("followup", 28)])
+def test_protocol_references_preserve_each_earlier_edge(split, matches):
+    def report(stage):
+        path = external.HERE / f"external-{split}-{stage}.json"
+        return json.loads(path.read_text(encoding="utf8"))
+
+    revised = report("protocols")
+    external.verify(report("current"), revised)
+    assert revised["results"]["pycg"]["tp"] == matches
+    assert revised["results"]["pycg"]["fp"] == 0
