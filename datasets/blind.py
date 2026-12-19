@@ -72,7 +72,7 @@ def origin_columns(tree):
     return columns
 
 
-def predict(files, *, origins=None):
+def predict(files, *, origins=None, prepare=None):
     trees, points = {}, {}
     for path, source in files.items():
         parsed = parse_source(source, path)
@@ -81,6 +81,8 @@ def predict(files, *, origins=None):
         mask = Mask()
         trees[path] = ast.Module(body=mask.visit(parsed.tree).body, type_ignores=[])
         points[path] = mask.points
+        if prepare is not None:
+            prepare(path, trees[path])
     flow = ProbeFlow(trees, lambda n: call_name(n) == PROBE)
     predictions = {}
     for path, facts in flow.facts.items():

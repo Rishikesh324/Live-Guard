@@ -108,13 +108,14 @@ The local [scope controls](../tests/test_scopes.py) generate 108 small functions
 
 ### Offline verification
 
-From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups the Pysa reviews and the two fresh synthetic cohorts. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
+From the repository root run `python -B tools/validate.py --cache-dir tmp` to use local fixture caches. Supply a different directory if needed. The command checks the package, tests, workloads, pinned SDK and independent examples, all three graph groups, all three project groups the Pysa reviews and constructor comparison, and the two fresh synthetic cohorts. Add `--release-checks` to run both historical project comparisons after the routine checks. The desktop smoke test and live dependency audit remain separate.
 
 Each file below is a UTF-8 JSON object keyed by 40-character lowercase Git blob IDs. Values are the exact text of the upstream files including line endings. Caches are local inputs excluded from version control. Supply both the Python inputs and the graph or model labels when required.
 
 | Files | Contents |
 | --- | --- |
 | `sdk-cache.json` | SDK examples |
+| `pysa-inputs.json` | Fourteen declarative model inputs for the [constructor comparison](BLIND.md#constructor-policy-sensitivity) |
 | `fresh.json` | All 62 Python sources and 56 DataFlowBench case files from [the fresh manifest](fresh.json) |
 | `independent-v2.json` | Independent control and prompt examples |
 | `external-initial.json`, `external-reserved.json`, `external-followup.json` | PyCG inputs and reference graphs, plus Joern assertions for the initial group |

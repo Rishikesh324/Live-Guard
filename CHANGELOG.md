@@ -36,6 +36,7 @@ Windows CPython 3.14.10. Timings follow the 1.6 methodology below. See [external
 | 28 | 826 | 39 | 0.99 | 7.38 | Reconcile Pysa caller reports against exact graph endpoints while preserving the historical release checks. |
 | 29 | 855 | 39 | 1.06 | 8.13 | Reject out-of-range list writes at known lengths and follow indexed parameters and inherited abstract methods. |
 | 30 | 882 | 39 | 1.04 | 7.41 | Freeze 56 DataFlowBench cases and 124 CodeQL arguments from four additional directories. |
+| 31 | 902 | 39 | 1.04 | 7.49 | Isolate explicit constructor contract effects and check mutable object controls against CPython. |
 
 ## 1.6.0 candidate
 

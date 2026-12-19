@@ -166,3 +166,24 @@ Milestone 29 preserves every previously detected direct positive and all 12 earl
 | Sink reachability | 80 / 11 / 48 / 130 | 82 / 10 / 46 / 131 |
 
 Routine validation now compares against the [updated path evidence](pysa-reachable-current.json). A separate regression test checks it against the original milestone 28 evidence. The remaining ten unsupported reports include five alias writes, three shared fields, one shallow copy and one opaque initializer. The first nine can transfer data in Python. An implementation or external contract is needed to make a stronger decision on the last. Absence of an issue at a particular position does not establish safety.
+
+### Constructor policy sensitivity
+
+One unresolved constructor disagreement has an explicit [upstream policy](https://github.com/meta/pyre-check/blob/d5614e0a75f539443225fce3c3c55a77cfbfb72c/source/interprocedural_analyses/taint/test/integration/constructors.py.pysa). Its stub leaves both inputs unexplained. The declaration identifies a single parameter that carries information into the constructed object. Guessing from a parameter name would risk suppressing real flows.
+
+[The comparison](contracts.py) uses all 14 sibling `.py.pysa` input files present for the 18 pinned modules. It runs as a separate experiment on the existing 269 positions. Only an exact module, class, method, receiver and supported parameter match can activate a declaration. Four supported declarations describe a constructor source or argument propagation. The adapter lowers them to synthetic object state in memory. Only explicit `@SkipObscure` declarations can replace ellipsis bodies. A missing, ambiguous or unsupported declaration leaves the original behavior in place. No fixture, policy or transformed syntax tree is executed.
+
+The adapter does not implement arbitrary Pysa queries, field paths, external sources, sanitizer rules or the full Pysa language. It models whole-object constructor contents. It never supplies policy to the editor, production scanner, fresh cohorts, original benchmark or release checks.
+
+| Same exact positions | TP | FP | FN | TN |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary analysis | 68 | 24 | 38 | 139 |
+| With explicit constructor inputs | 72 | 23 | 34 | 140 |
+
+All five changes were in the confirmation group. The comparison rejects any newly incorrect observation relative to ordinary analysis or the [frozen experiment](pysa-contracts.json). Verify with `python -B datasets/contracts.py --cache-dir tmp --check datasets/pysa-contracts.json`. Policy inputs and predictions are fixed before loading the output snapshots. These scores are separate from the caller comparison and are not default extension results.
+
+### Object identity controls
+
+The [local controls](../tests/test_python_witnesses.py) exercise the three remaining disagreement families. CPython assigns a unique token through chained or distinct receivers, class state and a shallow dictionary copy. Nine observed arguments contained the token and nine did not. The static check matched the union of actual outcomes at each site. These controls support retaining the warnings. They are hand-written analogues and cannot establish upstream truth or replace any verdict.
+
+Of the 24 exact-position negatives currently reported, 14 have matching Pysa caller traces, nine belong to the object-identity families and one depends on the constructor declaration. This accounts for the observed differences without changing the release criteria. The approach does not resolve every missing positive.
