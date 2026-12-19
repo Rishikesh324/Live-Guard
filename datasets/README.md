@@ -268,3 +268,10 @@ The old strict comparison reports that extra position. It remains in both mismat
 ### Branch and expression regression
 
 The [control-flow reference](unseen-conditions.json) retains all 85 previously matched local PyCG edges on the 51 reviewed projects and reduces extra edges from 20 to nine. The separate diagnostic project retains all four edges. The Pysa results are unchanged. Boolean expressions now retain distinct possible stopping states and resolve proven scalar conditions. Simple literal matches, unambiguous function identity and closed local callable checks can select a branch. Nonliteral while headers keep both successors. Pruning those headers using their first incoming values lost an existing independently labeled hit and was rejected.
+
+
+### Paired control-flow holdout
+
+The [78-project manifest](holdout.json) uses previously unused projects from the pinned Pysa and PyCG suites. Selection used names, file sizes and public index metadata. It includes 15 Pysa modules without sibling policy files and all 63 single-file PyCG projects across context managers, exceptions, comprehensions, structural matching and tuples. The loader checks disjointness against the earlier split and graph inventories, including the original 65-project suite. This is transfer within two known benchmark families.
+
+The [before seal](holdout-before-seal.json) uses the engine archived from 0e45e49. The [candidate seal](holdout-candidate-seal.json) uses e9d84dd. Both engines ran on the same 78 sources through the same adapter before expected results were fetched. Both completed all projects. The first pass is `python -B datasets/unseen.py --holdout --cache tmp/holdout-sources.json --seal-only --output tmp/candidate.json`. The cache contains inert text keyed by verified Git object ID. The runner never imports a sample.

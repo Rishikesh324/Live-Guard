@@ -20,6 +20,9 @@ def locate(path, source, prepare=None):
     previews = defaultdict(set)
 
     class RecordingFlow(blind.ProbeFlow):
+        # Engines before receiver attribution never flagged speculative traces.
+        preview_origins = frozenset()
+
         def record_request(self, filename, node, value, caller):
             super().record_request(filename, node, value, caller)
             if not value.external or blind.call_name(node) != blind.PROBE:
