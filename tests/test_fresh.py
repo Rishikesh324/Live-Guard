@@ -151,3 +151,6 @@ def test_check_rejects_substitution_or_loss(change):
         row["labels_sha256"] = "drift"
     with pytest.raises(ValueError):
         fresh.verify(after, before)
+
+def test_guard_reference_retains_each_original_observation():
+    fresh.verify(read("fresh-guards.json"), read("fresh-before.json"))

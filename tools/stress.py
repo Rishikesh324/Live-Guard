@@ -16,6 +16,15 @@ def main():
         print(json.dumps(dict(workload=name, median_ms=measure(lambda: analyze(source), 3),
                               diagnostics=len(result["items"]),
                               previews=sum(bool(i.get("patch")) for i in result["items"]))))
+    guard = ("def supported(value): return value in ('short', 'long')\n"
+             + ("s = input()\nif supported(s):\n client.responses.create(instructions=s)\n"
+                "else:\n client.responses.create(instructions=s)\n") * 100)
+    guarded = [parse_source(guard, "guards.py")]
+    result = detect(guarded)
+    lines = {f.line_number for f in result.findings_by_rule().get("LLM-SEC-002", [])}
+    if result.errors or lines != set(range(6, 502, 5)):
+        raise SystemExit("Guard branch regression")
+    print(json.dumps(dict(workload="100 scalar guards", median_ms=measure(lambda: detect(guarded), 5))))
     loop = ("a = b = 'fixed'\nwhile more:\n"
             " client.responses.create(instructions=b)\n b = a\n a = input()\n")
     loops = [parse_source(loop * 100, "loops.py")]

@@ -149,3 +149,18 @@ python -B datasets/fresh.py --cache tmp/fresh.json --seal tmp/predictions.json -
 ```
 
 Both the offline suite and CI compare label hashes, coverage and individual disagreements. A lost detection cannot be offset with a gain elsewhere. The first results are now a regression set.
+
+## Scalar validation regression checks
+
+Milestone 32 reuses the [first synthetic evaluation](fresh-before.json) as a regression suite. The [guard results](fresh-guards.json) cover identical files, labels and positions. These results measure changes on reviewed fixtures. They cannot establish generalization to unseen repositories.
+
+| CodeQL group | TP | FP before | FP now | FN | TN now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Common sanitizer | 29 | 9 | 2 | 0 | 13 |
+| Custom sanitizer | 36 | 35 | 6 | 0 | 29 |
+| Instance tests | 2 | 1 | 1 | 0 | 0 |
+| Global propagation | 1 | 0 | 0 | 1 | 4 |
+
+DataFlowBench and the original three Pysa and CodeQL project splits were unchanged. Guards require literal equality, finite membership or the appropriate inverse condition. A simple local validator may raise on rejection. A caught failure keeps the original evidence. Direct scalar copies and stored verdicts require the same two bindings. Joins discard these relationships and a 16-entry cap limits memory.
+
+Unknown predicates, comparisons against uncontrolled values and escaping for a different context remain untrusted. A repeated transformation or field read may produce a different value. The six custom disagreements involve these cases. The scanner does not learn policies from benchmark labels or function names. Python's dynamic rebinding and custom equality on unknown values remain limitations.

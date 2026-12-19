@@ -41,7 +41,7 @@ jobs:
       - name: Compare pinned third-party labels with the baseline
         run: python -B datasets/independent.py --check datasets/expected-v2.json
       - name: Reject new errors on paired synthetic flows and annotated guards
-        run: python -B datasets/fresh.py --check datasets/fresh-before.json
+        run: python -B datasets/fresh.py --check datasets/fresh-guards.json
       - name: Compare third-party call edges and flow assertions
         run: python -B datasets/external.py initial --check datasets/external-current.json
       - name: Check reserved graphs after the dictionary union correction

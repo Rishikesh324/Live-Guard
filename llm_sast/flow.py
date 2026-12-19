@@ -12,7 +12,8 @@ from llm_sast.dispatch import Dispatch
 from llm_sast.protocols import Protocols
 from llm_sast.scopes import Scopes
 from llm_sast.heap import ANY, Heap, Site, State, key_of, literal_slice, merge_state
-from llm_sast.validation import paired_result, passing_verdict
+from llm_sast.validation import (checked_branch, checked_call, paired_result, passing_verdict,
+                                 remember_assignment, restrict_scalar, validators)
 from llm_sast.utils import get_attribute_chain, get_string_value
 
 CONTENT = {"messages", "contents", "input", "prompt", "message", "tools", "functions", "config"}
@@ -27,17 +28,13 @@ class Facts:
     error: str = ""
 
 
-def split_guard(test, env, shadowed=()):
+def split_guard(test, env, shadowed=(), guards=None):
     """Narrow the accepted branch of a literal allowlist, including early returns."""
     yes, no = env.copy(), env.copy()
-    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Name):
-        options = test.comparators[0]
-        if isinstance(options, (ast.Tuple, ast.Set, ast.List)) and all(
-                isinstance(v, ast.Constant) for v in options.elts):
-            if isinstance(test.ops[0], ast.In):
-                yes[test.left.id] = FIXED
-            if isinstance(test.ops[0], ast.NotIn):
-                no[test.left.id] = FIXED
+    accepted = checked_branch(test, env, guards)
+    if accepted:
+        name, positive = accepted
+        restrict_scalar(yes if positive else no, name)
     decision = passing_verdict(test, env, shadowed)
     if decision:
         name, positive = decision
@@ -77,6 +74,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         self.captures = {}
         self.base_values = {}
         self.shadowed = {}
+        self.validators = {}
         self.modules = {}
         self.aliases = {}
         self.active = set()
@@ -94,6 +92,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
             for depth in range(1, min(12, len(parts)) + 1):
                 key = ".".join(parts[-depth:])
                 self.modules[key] = None if key in self.modules else path
+            self.validators[path] = validators(tree)
             self.aliases[path] = self.imports(path, tree)
             self.shadowed[path] = self.aliases[path].keys() | self.functions[path].keys()
         for path, tree in self.module_order(files):
@@ -311,7 +310,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         if kind == "test":
             self.expr(path, stmt, env)
             self.charge(2 * len(env))
-            yes, no = split_guard(stmt, env, self.shadowed[path])
+            yes, no = split_guard(stmt, env, self.shadowed[path], self.validators[path])
             send(edges[0], yes)
             send(edges[1], no)
             return
@@ -431,6 +430,8 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
             for target in targets:
                 if not paired_result(target, value, env):
                     self.bind(target, value, env, path, location)
+            if len(targets) == 1 and not isinstance(stmt, ast.AugAssign):
+                remember_assignment(env, target, stmt.value, self.validators[path])
         elif isinstance(stmt, ast.Delete):
             for item in stmt.targets:
                 if isinstance(item, ast.Name):
@@ -460,6 +461,9 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                         env[item.value.id] = replace(owner, proof=())
         elif isinstance(stmt, ast.Expr):
             self.expr(path, stmt.value, env)
+            check = checked_call(stmt.value, env, self.validators[path], "require")
+            if check:
+                restrict_scalar(env, check[0])
 
     def load_target(self, path, target, env):
         """Capture an augmented assignment's location once, before its RHS."""
@@ -591,7 +595,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                 return self.expr(path, node.body if node.test.value else node.orelse, env)
             self.expr(path, node.test, env)
             self.charge(2 * len(env))
-            yes, no = split_guard(node.test, env, self.shadowed[path])
+            yes, no = split_guard(node.test, env, self.shadowed[path], self.validators[path])
             result = join([self.expr(path, node.body, yes), self.expr(path, node.orelse, no)])
             merged = self.merge_env(yes, no)
             env.clear()
@@ -628,7 +632,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
                 for condition in generator.ifs:
                     self.expr(path, condition, scope)
                     self.charge(2 * len(scope))
-                    scope, _ = split_guard(condition, scope, self.shadowed[path])
+                    scope, _ = split_guard(condition, scope, self.shadowed[path], self.validators[path])
             mapping = isinstance(node, ast.DictComp)
             if mapping:
                 keys = self.expr(path, node.key, scope)

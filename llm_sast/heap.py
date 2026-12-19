@@ -3,6 +3,7 @@ import ast
 from dataclasses import dataclass, replace
 
 from llm_sast.control import LimitReached
+from llm_sast.validation import LINKS
 from llm_sast.values import FIXED, UNKNOWN, Value, join, literal_string, merge_binding
 
 ANY = object()
@@ -94,6 +95,10 @@ class Heap:
         self.charge(len(a) + len(b))
         result = {}
         for key in a.keys() | b.keys():
+            # Joined values can have identical source lines but distinct
+            # runtime identities. Do not carry conditional copy facts across.
+            if key == LINKS:
+                continue
             if isinstance(key, Site):
                 left, right = a.get(key), b.get(key)
                 # A closure may first capture a name on just one branch.
