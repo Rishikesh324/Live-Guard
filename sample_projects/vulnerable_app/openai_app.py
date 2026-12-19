@@ -6,8 +6,8 @@ import openai
 from openai import OpenAI
 
 # VULN: Hardcoded API Key (LLM-SEC-001)
-api_key = "sk-proj-abc123def456ghi789jkl012mno345pqr678stu901vwx234"
-client = OpenAI(api_key="sk-1234567890abcdefghijklmnopqrstuvwxyz")
+api_key = "sk-proj-EXAMPLEONLYDONOTUSE0000000000000000"
+client = OpenAI(api_key="sk-EXAMPLEONLYDONOTUSE0000000000000000")
 
 # VULN: Missing Input Validation (LLM-SEC-004)
 user_input = input("Enter your question: ")

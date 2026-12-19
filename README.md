@@ -80,7 +80,7 @@ Project budgets are 1 MiB per file, 32 MiB of UTF-8 source, 750,000 AST nodes an
 
 ## Research and verification
 
-This repository implements the single-file Python framework described in [the project paper](IEEE.pdf), *Semantic Flow Analysis Framework for Mitigating Security Misconfigurations in Large Language Model API Integrations*. The paper's Flask case study is covered by a regression test, alongside equivalent OpenAI Responses, Anthropic and Gemini instruction arguments.
+This repository implements the single-file Python framework described in the project paper, *Semantic Flow Analysis Framework for Mitigating Security Misconfigurations in Large Language Model API Integrations*. The paper's Flask case study is covered by a regression test, alongside equivalent OpenAI Responses, Anthropic and Gemini instruction arguments.
 
 The checked-in five-file vulnerable fixture produced **39 findings** in this candidate, comprising **14 critical, 6 high, 17 medium and 2 low**. The paper reports **12 critical, 18 high and 11 medium**. Its reported F1 of 0.951 and 92% fix-resolution rate belong to the experiment in the paper. The original per-finding annotations, baseline tool configurations and fix adjudications are unavailable here for independent reproduction.
 

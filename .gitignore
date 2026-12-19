@@ -16,3 +16,29 @@ tmp/
 
 # Local Flask configuration
 .env
+
+
+# Developer environments and credentials
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Local exercises, research material and exported reports
+/basic_tests/
+/IEEE.pdf
+/reports/
+*.sarif
+*.sarif.json
+/LiveGuard-Marketplace.vsix
+/dist/
+/build/
+*.egg-info/

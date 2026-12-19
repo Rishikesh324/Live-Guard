@@ -5,14 +5,14 @@
 import google.generativeai as genai
 
 # VULN: Hardcoded API Key (LLM-SEC-001)
-genai.configure(api_key="AIzaSyA1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S")
+genai.configure(api_key="AIzaEXAMPLEONLYDONOTUSE0000000000000000")
 
 model = genai.GenerativeModel("gemini-pro")
 
 # VULN: Sensitive Data Leakage (LLM-SEC-006) — PII in prompt
-ssn = "123-45-6789"
-email = "patient@hospital.com"
-password = "SuperSecret123"
+ssn = "000-00-0000"
+email = "person@example.invalid"
+password = "EXAMPLE_ONLY_DO_NOT_USE"
 
 # VULN: Prompt Injection via f-string (LLM-SEC-002)
 # VULN: Sensitive variable in prompt (LLM-SEC-006)

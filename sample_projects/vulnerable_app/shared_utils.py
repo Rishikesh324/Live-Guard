@@ -9,7 +9,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 # VULN: Hardcoded API Key (LLM-SEC-001)
-OPENAI_API_KEY = "sk-abcdefghijklmnopqrstuvwxyz1234567890ABCDEF"
+OPENAI_API_KEY = "sk-EXAMPLEONLYDONOTUSE0000000000000000"
 client = OpenAI(api_key=OPENAI_API_KEY)
 
 
