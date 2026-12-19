@@ -207,3 +207,9 @@ Local helpers now carry references to their enclosing bindings. Sibling closures
 The [scope rerun](datasets/README.md#scope-and-base-resolution-rerun) matched all 35 reserved edges. Across all three reviewed PyCG groups the engine matched 127 expected local edges with no extra edges. The callbacks also corrected one CodeQL false positive on a locally shadowed constructor. The other 562 observations stayed unchanged across three extra hash seeds. The original Pysa holds still block release. The 786 tests, package and privacy checks, Windows desktop verification, SDK cases and prior labels passed routine validation.
 
 Medians were 17.31 ms for 100 loops, 1.66 ms for 100 aliased fields, 11.47 ms for 100 polymorphic calls and 9.54 ms for 500 pre-parsed modules. VSIX SHA-256 is `f142da2b0ef62bd3184fceb5e27f4b82869b3329299ded6f947e049a717d0ee3`.
+
+## 2.0 milestone 26 - closure branch isolation
+
+A one-sided capture could replace the other branch's local value after an unrelated call. The join now includes the uncaptured local only from the same invocation. Global declarations stay within their defining function. [Generated branch controls](datasets/README.md#branch-isolation-checks) passed all 216 reads in 108 programs. All 799 tests, security and package checks, Windows VS Code diagnosis and refresh, SDK fixtures and cached project and graph references passed. Predictions were stable under three additional hash seeds. The release blockers remain.
+
+Medians were 17.31 ms for 100 loops, 1.69 ms for 100 aliased fields, 11.53 ms for 100 polymorphic calls, 16.01 ms for 100 returned closures and 9.36 ms for 500 pre-parsed modules. VSIX SHA-256 is `97f5087592f071e6d2cc4015cdbc6dc8705758c638131500ac86dd3e12f434a9`.

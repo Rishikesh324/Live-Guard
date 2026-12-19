@@ -101,3 +101,7 @@ The model distinguishes actual return values from receiver fields and follows se
 Following local helper calls and resolving single-class base expressions matched the remaining four named calls on the [reviewed reserved cases](external-reserved-scopes.json). This is a development rerun on the same 35 edges. Use `python -B datasets/external.py reserved --check datasets/external-reserved-scopes.json`. The call recorder forwards the closure environment to the engine. The scoring rule, graph labels and original prediction seals are unchanged.
 
 The [project confirmation report](confirmation-current.json) also removed one CodeQL false positive. A nested function named like a built-in constructor returns a fixed value and ignores its argument. The previous analyzer propagated the argument. CodeQL confirmation changed from 57 true positives, seven false positives and one miss to 57, six and one. All other observations, including every Pysa position, were unchanged.
+
+### Branch isolation checks
+
+The local [scope controls](../tests/test_scopes.py) generate 108 small functions from two initial states, three possible actions on each branch, two placements for a nested callback and three possible final updates. The independent Boolean model checks both paths before and after the final update, giving 216 selected reads. No generated source is executed. These authored regression cases complement upstream results. The stress runner separately checks that 100 returned closures keep 50 input-bearing and 50 fixed calls distinct.

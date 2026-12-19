@@ -40,6 +40,18 @@ def main():
     if result.errors or len(result.findings_by_rule().get("LLM-SEC-002", [])) != 100:
         raise SystemExit("Dispatch convergence regression")
     print(json.dumps(dict(workload="100 polymorphic calls", median_ms=measure(lambda: detect(calls), 5))))
+    factory = ("def bind(value):\n"
+               " def read(): return value\n"
+               " return read\n")
+    body = ("read = bind(input())\nclient.responses.create(instructions=read())\n"
+            "read = bind('plain')\nclient.responses.create(instructions=read())\n")
+    callbacks = [parse_source(factory + body * 50, "closures.py")]
+    result = detect(callbacks)
+    expected = {len(factory.splitlines()) + 2 + len(body.splitlines()) * i for i in range(50)}
+    actual = {f.line_number for f in result.findings_by_rule().get("LLM-SEC-002", [])}
+    if result.errors or actual != expected:
+        raise SystemExit("Closure isolation regression")
+    print(json.dumps(dict(workload="100 returned closures", median_ms=measure(lambda: detect(callbacks), 5))))
     files = [parse_source("def plain():\n return 'fixed'", f"src/mod{i}.py") for i in range(500)]
     result = detect(files)
     if result.errors or result.files_analyzed != len(files) or result.findings:

@@ -72,6 +72,7 @@ class ProjectFlow(Heap, Dispatch, Protocols, Scopes):
         self.frame = None
         self.enclosing = {}
         self.locals_by_function = {}
+        self.declared_globals = {}
         self.free_names = {}
         self.captures = {}
         self.base_values = {}

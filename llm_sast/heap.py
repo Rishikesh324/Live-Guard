@@ -96,6 +96,15 @@ class Heap:
         for key in a.keys() | b.keys():
             if isinstance(key, Site):
                 left, right = a.get(key), b.get(key)
+                # A closure may first capture a name on just one branch.
+                # Include the ordinary local on the other branch, but never
+                # substitute a caller's same-named variable for an escaped cell.
+                if key.kind == "binding" and key.context == self.context:
+                    name = key.columns[0]
+                    if left is None:
+                        left = State({0: a.get(name, UNKNOWN)})
+                    if right is None:
+                        right = State({0: b.get(name, UNKNOWN)})
                 if left and right and left is not right:
                     self.charge(len(left.fields) + len(right.fields))
                 result[key] = merge_state(left, right)

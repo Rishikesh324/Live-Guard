@@ -220,3 +220,114 @@ def test_local_and_outer_names_do_not_share_a_slot():
             return clear, read
         a, b = outer()
     """, "a()", "b()") == [False, True]
+
+@pytest.mark.parametrize("capture_first", [True, False])
+@pytest.mark.parametrize("first, second, expected", [
+    ("'fixed'", "input()", True),
+    ("input()", "'fixed'", True),
+    ("'fixed'", "'other'", False),
+    ("input()", "input()", True),
+])
+def test_only_one_path_has_a_closure(capture_first, first, second, expected):
+    capture = f"value = {first}\n        def read(): return value"
+    plain = f"value = {second}"
+    yes, no = (capture, plain) if capture_first else (plain, capture)
+    code = f"""def tick(): pass
+def outer():
+    if flag:
+        {yes}
+    else:
+        {no}
+    tick()
+    return value"""
+    assert flags(code, "outer()") == [expected]
+
+
+def test_mutation_after_branch_synchronizes_newly_shared_cell():
+    assert flags("""
+        def outer():
+            value = ''
+            if condition:
+                def first(): return value
+            else:
+                value = input()
+            def other(): return value
+            snapshot = other()
+            value = 'reset'
+            return snapshot, other()
+        old, new = outer()
+    """, "old", "new") == [True, False]
+
+
+def test_branch_local_nonlocal_write_cannot_clear_opposite_path():
+    assert flags("""
+        def outer():
+            value = input()
+            if flag:
+                def clear():
+                    nonlocal value
+                    value = ''
+                clear()
+            def read(): return value
+            return read()
+    """, "outer()") == [True]
+
+
+def test_global_in_grandchild_does_not_rebind_parent_capture():
+    assert flags("""
+        word = 'safe'
+        def outer(word):
+            def nested():
+                def other():
+                    global word
+                    return word
+                return word, other()
+            return nested
+        get = outer(input())
+        a, b = get()
+    """, "a", "b") == [True, False]
+
+
+def test_shadowed_global_remains_separate_across_callback_factories():
+    assert flags("""
+        x = input()
+        def make(x):
+            def read(): return x
+            return read
+        if condition:
+            cb = make('')
+        else:
+            cb = make('fixed')
+    """, "cb()") == [False]
+
+def test_independent_branch_model_checks_captures_writes_and_final_overwrites():
+    from itertools import product
+
+    # A concrete state is just a Boolean. Enumerate both possible branches
+    # for each generated source without importing or running that source.
+    tokens = ("keep", "clean", "read")
+    expressions = {"clean": "'fixed'", "read": "input()"}
+
+    def outcome(initial, action):
+        return initial if action == "keep" else action == "read"
+
+    def branch(action, callback):
+        if action == "keep":
+            effect = "pass"
+        else:
+            effect = "value = " + expressions[action]
+        if callback:
+            return ["def change():", "    nonlocal value", "    " + effect, "change()"]
+        return [effect]
+
+    for initial, yes, no, first, final in product((False, True), tokens, tokens, (False, True), tokens):
+        source = ["def outer():", "    value = " + ("input()" if initial else "'fixed'"), "    if flag:"]
+        source += ["        " + line for line in branch(yes, first)]
+        source += ["    else:"]
+        source += ["        " + line for line in branch(no, not first)]
+        source += ["    def get(): return value", "    old = get()"]
+        source += ["    " + line for line in branch(final, False)]
+        source += ["    return old, get()", "before, after = outer()"]
+        states = [outcome(initial, action) for action in (yes, no)]
+        expected = [any(states), any(outcome(s, final) for s in states)]
+        assert flags("\n".join(source), "before", "after") == expected, source

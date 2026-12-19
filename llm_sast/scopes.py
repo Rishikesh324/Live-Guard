@@ -13,6 +13,7 @@ class Scopes:
         names = {p.arg for p in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
         names.update(p.arg for p in (args.vararg, args.kwarg) if p)
         excluded = set()
+        globals_here = set()
         stack = list(function.body)
         while stack:
             self.tick()
@@ -21,10 +22,13 @@ class Scopes:
                 names.add(stmt.name)
             elif isinstance(stmt, (ast.Global, ast.Nonlocal)):
                 excluded.update(stmt.names)
+                if isinstance(stmt, ast.Global):
+                    globals_here.update(stmt.names)
             elif isinstance(stmt, ast.Name) and isinstance(stmt.ctx, ast.Store):
                 names.add(stmt.id)
             elif not isinstance(stmt, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
                 stack.extend(ast.iter_child_nodes(stmt))
+        self.declared_globals[function] = globals_here
         self.locals_by_function[function] = names - excluded
         return self.locals_by_function[function]
 
@@ -41,9 +45,9 @@ class Scopes:
                         used.add(node.id)
                     elif isinstance(node, ast.Nonlocal):
                         used.update(node.names)
-                    elif isinstance(node, ast.Global):
-                        available = available.difference(node.names)
-            self.free_names[stmt] = sorted((available & used) - self.local_names(stmt))
+            # A global declaration in a child applies only to that child.
+            local = self.local_names(stmt)
+            self.free_names[stmt] = sorted((available & used) - local - self.declared_globals[stmt])
         names = self.free_names[stmt]
         fields = {}
         for name in names:
